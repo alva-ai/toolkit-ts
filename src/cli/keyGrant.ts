@@ -6,6 +6,8 @@
  * through.
  */
 
+import type { AlvaError } from '../error.js';
+
 /** The OAuth scope token of the read-only preset. */
 export const READ_ONLY_PRESET = 'preset:read_only';
 export const DEFAULT_KEY_LIFETIME_DAYS = 90;
@@ -152,4 +154,30 @@ export function expiryWarning(
   return at <= now.getTime()
     ? `Your API key expired on ${date}. Run \`alva auth login\` to get a new one.`
     : `Your API key expires on ${date}. Run \`alva auth login\` to renew it.`;
+}
+
+/**
+ * The hint printed with an error from a key limited to chosen permissions:
+ * how to get the permission it lacks, or a full-access key. A scope denial
+ * is a problem reason on /api/v2 and an error code on /api/v1.
+ */
+export function limitedKeyHint(
+  error: Pick<AlvaError, 'code' | 'reason' | 'requiredPermission'>,
+  keyPermissions: string[] | undefined,
+  profile: string | undefined
+): string | undefined {
+  if (error.requiredPermission) {
+    return missingPermissionHint(
+      error.requiredPermission,
+      keyPermissions,
+      profile
+    );
+  }
+  if (
+    error.code === 'API_KEY_SCOPE_DENIED' ||
+    error.reason === 'API_KEY_SCOPE_DENIED'
+  ) {
+    return scopeDeniedHint(keyPermissions, profile);
+  }
+  return undefined;
 }

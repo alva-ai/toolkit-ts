@@ -7,11 +7,7 @@ import { Agent, setGlobalDispatcher } from 'undici';
 import { AlvaClient } from '../client.js';
 import { isArrayBuffer } from '../arrayBuffer.js';
 import { AlvaError, alvaErrorOutput, CliUsageError } from '../error.js';
-import {
-  expiryWarning,
-  missingPermissionHint,
-  scopeDeniedHint,
-} from './keyGrant.js';
+import { expiryWarning, limitedKeyHint } from './keyGrant.js';
 import { handleAuthLogin, handleAuthLoginNoBrowser } from './auth.js';
 import { loadConfig, writeConfig } from './config.js';
 import {
@@ -159,28 +155,6 @@ export async function handleConfigure(
 function booleanFlag(value: string | undefined): boolean | undefined {
   if (value === 'true') return true;
   if (value === 'false') return false;
-  return undefined;
-}
-
-/**
- * The hint printed with an error from a key limited to chosen permissions:
- * how to get the permission it lacks, or a full-access key.
- */
-function limitedKeyHint(
-  error: AlvaError,
-  keyPermissions: string[] | undefined,
-  profile: string | undefined
-): string | undefined {
-  if (error.requiredPermission) {
-    return missingPermissionHint(
-      error.requiredPermission,
-      keyPermissions,
-      profile
-    );
-  }
-  if (error.code === 'API_KEY_SCOPE_DENIED') {
-    return scopeDeniedHint(keyPermissions, profile);
-  }
   return undefined;
 }
 

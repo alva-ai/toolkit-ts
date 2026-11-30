@@ -3,6 +3,7 @@ import {
   authorizeScope,
   expiryWarning,
   grantedPermissions,
+  limitedKeyHint,
   missingPermissionHint,
   parseKeyRequest,
   scopeDeniedHint,
@@ -126,5 +127,30 @@ describe('expiryWarning', () => {
     );
     expect(expiryWarning(undefined, now)).toBeUndefined();
     expect(expiryWarning('not a date', now)).toBeUndefined();
+  });
+});
+
+describe('limitedKeyHint', () => {
+  const granted = ['market:read'];
+
+  it('reads requiredPermission, and a scope denial as a code or a reason', () => {
+    expect(
+      limitedKeyHint(
+        { code: 'PERMISSION_DENIED', requiredPermission: 'portfolio:read' },
+        granted,
+        'default'
+      )
+    ).toContain('--permissions market:read,portfolio:read');
+    for (const error of [
+      { code: 'API_KEY_SCOPE_DENIED' },
+      { code: 'PERMISSION_DENIED', reason: 'API_KEY_SCOPE_DENIED' },
+    ]) {
+      expect(limitedKeyHint(error, granted, 'default')).toContain(
+        'full-access key'
+      );
+    }
+    expect(
+      limitedKeyHint({ code: 'NOT_FOUND' }, granted, 'default')
+    ).toBeUndefined();
   });
 });
