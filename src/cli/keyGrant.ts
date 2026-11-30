@@ -42,6 +42,11 @@ export function parseKeyRequest(flags: {
   const names = (flags.permissions ?? '')
     .split(/[\s,]+/)
     .filter((name) => name !== '');
+  if (flags.permissions !== undefined && names.length === 0) {
+    // An empty list (an unset shell variable) must never fall back to a
+    // full-access key.
+    throw new Error('--permissions needs at least one permission.');
+  }
   if (flags.readOnly && names.length > 0) {
     throw new Error('Use either --read-only or --permissions, not both.');
   }
@@ -54,7 +59,7 @@ export function parseKeyRequest(flags: {
     return undefined;
   }
   for (const name of names) {
-    if (!/^[a-z_]+:[a-z_]+$/.test(name)) {
+    if (!/^[a-z0-9_]+:[a-z0-9_]+$/.test(name)) {
       throw new Error(
         `"${name}" is not a permission name (resource:level, such as market:read).`
       );

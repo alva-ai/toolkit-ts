@@ -30,6 +30,9 @@ describe('parseKeyRequest', () => {
     expect(
       parseKeyRequest({ permissions: 'files:read', expiresIn: '365' })
     ).toEqual({ tokens: ['files:read'], expiresInDays: 365 });
+    expect(parseKeyRequest({ permissions: 'oauth2:read' })?.tokens).toEqual([
+      'oauth2:read',
+    ]);
   });
 
   it('refuses conflicting or malformed flags', () => {
@@ -42,6 +45,12 @@ describe('parseKeyRequest', () => {
     expect(() => parseKeyRequest({ permissions: 'market' })).toThrow(
       /not a permission name/
     );
+    // An empty list never becomes a full-access key.
+    for (const permissions of ['', ' ', ',,']) {
+      expect(() => parseKeyRequest({ permissions })).toThrow(
+        /needs at least one permission/
+      );
+    }
     for (const expiresIn of ['0', '366', 'soon', '1.5']) {
       expect(() => parseKeyRequest({ readOnly: true, expiresIn })).toThrow(
         /from 1 to 365/
