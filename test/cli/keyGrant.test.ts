@@ -126,6 +126,12 @@ describe('expiryWarning', () => {
       'expired on 2026-11-30'
     );
     expect(expiryWarning(undefined, now)).toBeUndefined();
+    // Renewing keeps a limited key limited, in its own profile.
+    expect(
+      expiryWarning('2026-12-07T00:00:00Z', now, ['market:read'], 'staging')
+    ).toContain(
+      '`alva auth login --profile staging --permissions market:read` to renew it'
+    );
     expect(expiryWarning('not a date', now)).toBeUndefined();
   });
 });

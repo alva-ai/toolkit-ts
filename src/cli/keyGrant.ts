@@ -143,7 +143,9 @@ export function scopeDeniedHint(
 /** A warning when the stored key expires within a week; else undefined. */
 export function expiryWarning(
   expiresAt: string | undefined,
-  now: Date
+  now: Date,
+  permissions?: string[],
+  profile?: string
 ): string | undefined {
   if (!expiresAt) return undefined;
   const at = Date.parse(expiresAt);
@@ -151,9 +153,13 @@ export function expiryWarning(
     return undefined;
   }
   const date = new Date(at).toISOString().slice(0, 10);
+  // Renewal asks for the same permissions, so it keeps the key limited.
+  const renew = permissions
+    ? `${loginCommand(profile)} --permissions ${permissions.join(',')}`
+    : loginCommand(profile);
   return at <= now.getTime()
-    ? `Your API key expired on ${date}. Run \`alva auth login\` to get a new one.`
-    : `Your API key expires on ${date}. Run \`alva auth login\` to renew it.`;
+    ? `Your API key expired on ${date}. Run \`${renew}\` to get a new one.`
+    : `Your API key expires on ${date}. Run \`${renew}\` to renew it.`;
 }
 
 /**

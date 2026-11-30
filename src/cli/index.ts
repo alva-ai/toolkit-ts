@@ -226,7 +226,12 @@ async function main(): Promise<void> {
     });
     keyPermissions = config.keyPermissions;
     keyProfile = config.profile;
-    const expiry = expiryWarning(config.keyExpiresAt, new Date());
+    const expiry = expiryWarning(
+      config.keyExpiresAt,
+      new Date(),
+      config.keyPermissions,
+      config.profile
+    );
     if (expiry) process.stderr.write(`${expiry}\n`);
     const client = new AlvaClient({
       apiKey: config.apiKey,
