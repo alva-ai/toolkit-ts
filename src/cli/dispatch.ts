@@ -1689,8 +1689,14 @@ Subcommands:
 Output: every subcommand prints the /api/v2 JSON (the contract is
 https://api-llm.prd.alva.ai/api/v2/openapi.json): a Thesis
 {id, number, visibility, archived, author, research, currentVersion, ...},
-a ThesisVersion {id, number, title, body, assets, media, publishedAt, ...},
+a ThesisVersion {id, number, summary, body, assets, media, publishedAt, ...},
 or a page {items, nextPageToken}.
+
+A Thesis has no title: it is named by the summary of its current Update
+(currentVersion.summary), the one-line name shown on the Thesis card next to
+the author. Alva always generates the summary after publication; no flag sets
+it. After an Update that changes the body it may be empty briefly while Alva
+regenerates it.
 
 Body input (create, update, rewrite): choose exactly one:
   --body <text>         Literal text
@@ -1708,7 +1714,7 @@ published and a wider one after it. A Thesis's web page is
 https://alva.ai/thesis/<number> on production, https://stg.alva.ai/... on STG.
 
 Other flags:
-  create  --request-id <uuid> --body ... [--images <json-array-of-https-urls>] [--title <text>] [--tickers <ticker,ticker>] [--entity-ids <id,id>] [--entity-stances <json>] --visibility public|private [--track-return true|false] [--signal-kinds <kind,kind>] [--signal-min-importance all|notable|major]
+  create  --request-id <uuid> --body ... [--images <json-array-of-https-urls>] [--tickers <ticker,ticker>] [--entity-ids <id,id>] [--entity-stances <json>] --visibility public|private [--track-return true|false] [--signal-kinds <kind,kind>] [--signal-min-importance all|notable|major]
   Signals: omit both to show every Signal. Kinds: fundamentals, macro,
        technicals, commentary; with only one flag the other keeps its default.
   Images: public creation only, at most 20 in display order. Upload selected files
@@ -1800,10 +1806,12 @@ Maintenance behavior:
   Signal subscriptions.
   set-signal-enabled changes managed Signal research without deleting history
   and returns the Thesis (research.paused); errors fail closed.
-  update  --id <id> --request-id <uuid> --expected-author-version-id <id> --body ... [--visibility <value>] [--title <text>] [--entity-ids <id,id>] [--entity-stances <json>] [--medias <json-array>] [--track-return true|false] [--archived false] [--confirm-end-paid-renewals]
-       Omitted title, assets and media carry over from the edited Update;
+  update  --id <id> --request-id <uuid> --expected-author-version-id <id> --body ... [--visibility <value>] [--entity-ids <id,id>] [--entity-stances <json>] [--medias <json-array>] [--track-return true|false] [--archived false] [--confirm-end-paid-renewals]
+       Omitted assets and media carry over from the edited Update;
        --entity-ids/--entity-stances and --medias replace them ([] clears).
        --medias takes currentVersion.media as printed: [{type, coverUrl, url}].
+       A changed body makes Alva regenerate the summary; it may be empty
+       briefly until then.
 
   On an Update, an omitted or unknown direction of a carried ticker keeps its
   previous direction; NONE is an exit, also for the last long or short. An
@@ -1819,8 +1827,8 @@ retries, or chooses a mode from body length or errors.
 
 IDs are opaque strings such as thesis_0…: pass them unchanged, never as
 numbers; provide at most 100 entity IDs. Body text must be nonblank,
-valid Unicode, and at most 65536 UTF-8 bytes; title is optional and at most
-500 UTF-8 bytes. Text is passed without trimming or newline conversion.
+valid Unicode, and at most 65536 UTF-8 bytes. Text is passed without trimming
+or newline conversion.
 
 Examples:
   alva thesis create --request-id 123e4567-e89b-42d3-a456-426614174000 --body $'line one\\r\\nline two' --visibility private
@@ -4382,7 +4390,6 @@ export async function executeParsedCommand(
           }
           return client.theses.create(
             {
-              title: flags.title ?? '',
               body: await thesisBodyFromFlags(flags, 'thesis create', deps),
               visibility,
               assets: thesisAssets(flags),
@@ -4582,7 +4589,6 @@ export async function executeParsedCommand(
                 'thesis update'
               ),
               body: await thesisBodyFromFlags(flags, 'thesis update', deps),
-              title: flags.title,
               assets: thesisAssets(flags),
               media: thesisMedias(flags),
               visibility:

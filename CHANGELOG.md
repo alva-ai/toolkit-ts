@@ -278,7 +278,10 @@ resource:
   `--expected-author-version-id`). `--entity-stances` takes
   `[{"assetId":"…","stance":"BEARISH"}]`; `--medias` takes
   `currentVersion.media` (`[{type, coverUrl, url}]`). `update --visibility`
-  is optional; omitted `--title`, `--entity-ids` and `--medias` carry over.
+  is optional; omitted `--entity-ids` and `--medias` carry over.
+  `--title` is removed from `create` and `update` (an unsupported-flag
+  usage error) and `--summary` is not accepted: a Thesis has no title and is
+  named by `currentVersion.summary`, which Alva always generates.
   New `get --number`, `version get --number --version` (replacing
   `version get --id`), `archive --expected-author-version-id`, and
   `--confirm-end-paid-renewals` on `set-visibility` and `update`.

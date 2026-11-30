@@ -65,7 +65,6 @@ for (const [name, dispatch] of RUNTIMES) {
       expect(fake.calls).toHaveLength(1);
       expect(fake.calls[0].headers['Idempotency-Key']).toBe(KEY);
       expect(fake.calls[0].body).toEqual({
-        title: '',
         body: 'first\r\nsecond',
         visibility: 'PUBLIC',
         assets: [{ assetId: ASSET, stance: 'BEARISH' }, { assetId: ASSET_2 }],
@@ -299,6 +298,41 @@ for (const [name, dispatch] of RUNTIMES) {
       expect(fake.calls).toHaveLength(0);
     });
 
+    it.each(['title', 'summary'])(
+      'refuses create and update --%s before any request: Alva names a Thesis',
+      async (flag) => {
+        fake = fakeV2({});
+        const create = [
+          'thesis',
+          'create',
+          '--request-id',
+          REQUEST_ID,
+          '--body',
+          'view',
+          '--visibility',
+          'public',
+        ];
+        const update = [
+          'thesis',
+          'update',
+          '--id',
+          THESIS,
+          '--request-id',
+          REQUEST_ID,
+          '--expected-author-version-id',
+          VERSION,
+          '--body',
+          'view',
+        ];
+        for (const argv of [create, update]) {
+          const result = dispatch(client(), [...argv, `--${flag}`, 'Name']);
+          await expect(result).rejects.toBeInstanceOf(CliUsageError);
+          await expect(result).rejects.toThrow(`--${flag} is not supported`);
+        }
+        expect(fake.calls).toHaveLength(0);
+      }
+    );
+
     it('updates in one write; omitted parts carry over and given ones replace', async () => {
       const published = aThesis(
         { visibility: 'PRIVATE' },
@@ -332,7 +366,7 @@ for (const [name, dispatch] of RUNTIMES) {
       expect(result).toEqual(published);
       expect(fake.calls).toHaveLength(1);
       expect(fake.calls[0].headers['Idempotency-Key']).toBe(KEY);
-      // No --title or --entity-ids: the edited Update's carry over.
+      // No --entity-ids: the edited Update's assets carry over.
       expect(fake.calls[0].body).toEqual({
         expectedVersionId: VERSION,
         body: 'Back in play',
@@ -983,6 +1017,14 @@ describe('thesis help and removed commands', () => {
       expect(text).toContain('/thesis/<number>');
       expect(text).not.toMatch(/\bclose\b|version delete|--editorial/);
       expect(text).not.toMatch(/nextCursor|entity_id|unchanged: true/);
+      expect(text).not.toMatch(/--title|--summary/);
+      const flat = text.replace(/\s+/g, ' ');
+      expect(flat).toContain('A Thesis has no title');
+      expect(flat).toMatch(
+        /Alva always generates the summary after publication/
+      );
+      expect(flat).toMatch(/may be empty briefly/);
+      expect(flat).toContain('ThesisVersion {id, number, summary, body');
     });
   }
 });

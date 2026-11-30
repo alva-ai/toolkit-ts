@@ -324,7 +324,6 @@ describe('ThesesResource writes', () => {
     const created = aThesis();
     fake = fakeV2({ 'POST /theses': () => created });
     const body = {
-      title: '',
       body: 'line one\r\nline two',
       assets: [{ assetId: ASSET, stance: 'BEARISH' as const }],
       tickers: ['AMD'],

@@ -140,7 +140,12 @@ Subcommands: list, related, asset-candidates, create, get, version get, signals,
 
 Every subcommand prints the /api/v2 JSON: a Thesis {id, number, visibility,
 archived, author, research, currentVersion}, a ThesisVersion {id, number,
-title, body, assets, media, publishedAt}, or a page {items, nextPageToken}.
+summary, body, assets, media, publishedAt}, or a page {items, nextPageToken}.
+A Thesis has no title: it is named by currentVersion.summary, the one-line name
+shown on the Thesis card next to the author. Alva always generates the summary
+after publication and it cannot be set: no create or update flag names a
+Thesis. After an Update that changes the body it may be empty briefly while it
+regenerates.
 
 list --person <handle> | --person-name <name> | --user <handle>
      | --ticker <ticker> | --entity-id <asset-id>
@@ -234,7 +239,7 @@ Signal research and returns the Thesis (research.paused). Stale content and
 errors fail closed. The returned state is the authority for archive, bookmark,
 and research results.
 Update requires --expected-author-version-id, the Update it edits: omitted
-title, entities and media carry over from it, and --entity-ids/--entity-stances
+entities and media carry over from it, and --entity-ids/--entity-stances
 and --medias replace them. --visibility is optional (a different visibility is
 set first). Each update that changes the content publishes a new Update; one
 identical to the current Update writes nothing, and the returned

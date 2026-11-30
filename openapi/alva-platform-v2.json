@@ -6202,12 +6202,6 @@
               }
             ]
           },
-          "summary": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "tickers": {
             "items": {
               "type": "string"
@@ -12467,12 +12461,6 @@
             "type": "array"
           },
           "note": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "summary": {
             "type": [
               "string",
               "null"

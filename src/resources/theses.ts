@@ -207,6 +207,12 @@ export class ThesesResource {
     );
   }
 
+  /**
+   * Publishes a new Thesis. A Thesis has no title: it is named by its
+   * current Update's `summary`, which Alva always generates after publication
+   * and no client sets, so leave `title` and `summary` out of the body
+   * (/api/v2 ignores `title` and refuses `summary`).
+   */
   async create(
     body: Schema<'NewThesis'>,
     options: ThesisWriteOptions = {}
@@ -271,7 +277,9 @@ export class ThesesResource {
    * unarchives the Thesis with this content, `archived: true` archives it.
    * A stale `expectedVersionId` is CONFLICT and writes nothing. An Update
    * identical to the current one writes nothing and returns the Thesis
-   * unchanged.
+   * unchanged. As on create, leave `title` and `summary` out: Alva
+   * regenerates the summary when the body changes, and until then it may be
+   * empty.
    */
   async update(
     id: string,
