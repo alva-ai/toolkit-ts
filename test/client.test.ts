@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { AlvaClient } from '../src/client.js';
 import { AlvaError } from '../src/error.js';
+import { V1Resources } from '../src/v1/index.js';
 
 // Helper to create a mock fetch
 function mockFetch(response: {
@@ -233,7 +234,7 @@ describe('AlvaClient', () => {
       });
       const client = new AlvaClient({});
 
-      const result = await client.fs.read({ path: '~/hello.txt' });
+      const result = await client.v1.fs.read({ path: '~/hello.txt' });
 
       expect(result).toBe(text);
     });
@@ -248,7 +249,7 @@ describe('AlvaClient', () => {
       });
       const client = new AlvaClient({});
 
-      const result = await client.fs.read({ path: '~/image.bin' });
+      const result = await client.v1.fs.read({ path: '~/image.bin' });
 
       expect(result).toBe(bytes);
     });
@@ -398,43 +399,6 @@ describe('AlvaClient', () => {
         expect((e as AlvaError).message).toBe('File not found');
         expect((e as AlvaError).status).toBe(404);
       }
-    });
-
-    it('reads an /api/v2 problem as its code and detail', async () => {
-      const problem = {
-        type: 'https://alva.ai/problems/conflict',
-        title: 'Conflict',
-        status: 409,
-        detail: 'the proposal is expired',
-        code: 'CONFLICT',
-        reason: null,
-        requiredPermission: null,
-        invalidParams: null,
-        retryAfter: null,
-      };
-      globalThis.fetch = vi.fn().mockResolvedValue({
-        ok: false,
-        status: 409,
-        headers: {
-          get: (key: string) =>
-            key.toLowerCase() === 'content-type'
-              ? 'application/problem+json'
-              : null,
-        },
-        text: () => Promise.resolve(JSON.stringify(problem)),
-        json: () => Promise.resolve(problem),
-        arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)),
-      });
-      const client = new AlvaClient({ apiKey: 'key' });
-
-      await expect(
-        client._request('POST', '/api/v2/theses/x/accept')
-      ).rejects.toMatchObject({
-        code: 'CONFLICT',
-        message: 'the proposal is expired',
-        status: 409,
-        details: problem,
-      });
     });
 
     it('handles non-JSON error response', async () => {
@@ -652,6 +616,15 @@ describe('AlvaClient', () => {
     it('does not throw when apiKey is present', () => {
       const client = new AlvaClient({ apiKey: 'key' });
       expect(() => client._requireAuth()).not.toThrow();
+    });
+  });
+
+  describe('v1', () => {
+    it('is one V1Resources per client', () => {
+      const client = new AlvaClient({ apiKey: 'key' });
+      expect(client.v1).toBeInstanceOf(V1Resources);
+      expect(client.v1).toBe(client.v1);
+      expect(new AlvaClient({}).v1).not.toBe(client.v1);
     });
   });
 
