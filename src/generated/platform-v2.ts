@@ -9489,7 +9489,6 @@ export interface components {
             categoryIds?: components["schemas"]["ThesisCategoryID"][];
             media?: components["schemas"]["MediaInput"][];
             signalPreferences?: components["schemas"]["SignalPreferencesInput"] | null;
-            summary?: string | null;
             tickers?: string[];
             title?: string | null;
             trackReturn?: boolean | null;
@@ -10696,7 +10695,6 @@ export interface components {
             expectedVersionId: components["schemas"]["ThesisVersionID"];
             media?: components["schemas"]["MediaInput"][];
             note?: string | null;
-            summary?: string | null;
             title?: string | null;
             trackReturn?: boolean | null;
             visibility?: components["schemas"]["Visibility"] | null;
