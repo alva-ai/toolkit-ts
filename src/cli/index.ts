@@ -7,7 +7,7 @@ import { Agent, setGlobalDispatcher } from 'undici';
 import { AlvaClient } from '../client.js';
 import { isArrayBuffer } from '../arrayBuffer.js';
 import { AlvaError, alvaErrorOutput, CliUsageError } from '../error.js';
-import { expiryWarning, limitedKeyHint } from './keyGrant.js';
+import { expiryWarning, limitedKeyHint, type LoginTarget } from './keyGrant.js';
 import { handleAuthLogin, handleAuthLoginNoBrowser } from './auth.js';
 import { loadConfig, writeConfig } from './config.js';
 import {
@@ -159,10 +159,10 @@ function booleanFlag(value: string | undefined): boolean | undefined {
 }
 
 async function main(): Promise<void> {
-  // The stored key's permissions and profile, for the hint printed with an
-  // error.
+  // The stored key's permissions and where it was issued, for the hint
+  // printed with an error.
   let keyPermissions: string[] | undefined;
-  let keyProfile: string | undefined;
+  let keyTarget: LoginTarget | undefined;
   try {
     const rawArgs = process.argv.slice(2);
     if (rawArgs[0] === '-v' || rawArgs[0] === '--version') {
@@ -225,12 +225,16 @@ async function main(): Promise<void> {
       homedir: () => os.homedir(),
     });
     keyPermissions = config.keyPermissions;
-    keyProfile = config.profile;
+    keyTarget = {
+      profile: config.profile,
+      authUrl: config.keyAuthUrl,
+      baseUrl: config.baseUrl,
+    };
     const expiry = expiryWarning(
       config.keyExpiresAt,
       new Date(),
       config.keyPermissions,
-      config.profile
+      keyTarget
     );
     if (expiry) process.stderr.write(`${expiry}\n`);
     const client = new AlvaClient({
@@ -285,7 +289,7 @@ async function main(): Promise<void> {
       if (help) process.stderr.write(`\n${help}\n`);
       process.exitCode = 1;
     } else if (error instanceof AlvaError) {
-      const hint = limitedKeyHint(error, keyPermissions, keyProfile);
+      const hint = limitedKeyHint(error, keyPermissions, keyTarget);
       process.stderr.write(
         `${JSON.stringify({ ...alvaErrorOutput(error), ...(hint ? { hint } : {}) }, null, 2)}\n`
       );

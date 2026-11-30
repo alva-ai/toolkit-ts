@@ -89,16 +89,41 @@ describe('hints', () => {
 
   it('names a profile other than default, which login would not pick', () => {
     expect(
-      missingPermissionHint('portfolio:read', ['market:read'], 'staging')
+      missingPermissionHint('portfolio:read', ['market:read'], {
+        profile: 'staging',
+      })
     ).toContain(
       'alva auth login --profile staging --permissions market:read,portfolio:read'
     );
     expect(
-      missingPermissionHint('portfolio:read', ['market:read'], 'default')
+      missingPermissionHint('portfolio:read', ['market:read'], {
+        profile: 'default',
+      })
     ).toContain('alva auth login --permissions');
-    expect(scopeDeniedHint(['market:read'], 'staging')).toContain(
+    expect(scopeDeniedHint(['market:read'], { profile: 'staging' })).toContain(
       '`alva auth login --profile staging` without --permissions'
     );
+  });
+
+  it('names a non-production sign-in page and endpoint, which login would not pick', () => {
+    const staging = {
+      profile: 'staging',
+      authUrl: 'https://stg.alva.xyz',
+      baseUrl: 'https://api-llm.stg.alva.ai',
+    };
+    expect(
+      missingPermissionHint('files:read', ['market:read'], staging)
+    ).toContain(
+      'alva auth login --profile staging --auth-url https://stg.alva.xyz --base-url https://api-llm.stg.alva.ai --permissions files:read,market:read'
+    );
+    const production = {
+      profile: 'default',
+      authUrl: 'https://alva.ai',
+      baseUrl: 'https://api-llm.prd.alva.ai',
+    };
+    expect(
+      missingPermissionHint('files:read', ['market:read'], production)
+    ).toContain('Sign in again to add it: alva auth login --permissions');
   });
 
   it('points at a full-access key for a permission a key never holds', () => {
@@ -128,7 +153,9 @@ describe('expiryWarning', () => {
     expect(expiryWarning(undefined, now)).toBeUndefined();
     // Renewing keeps a limited key limited, in its own profile.
     expect(
-      expiryWarning('2026-12-07T00:00:00Z', now, ['market:read'], 'staging')
+      expiryWarning('2026-12-07T00:00:00Z', now, ['market:read'], {
+        profile: 'staging',
+      })
     ).toContain(
       '`alva auth login --profile staging --permissions market:read` to renew it'
     );
@@ -144,19 +171,19 @@ describe('limitedKeyHint', () => {
       limitedKeyHint(
         { code: 'PERMISSION_DENIED', requiredPermission: 'portfolio:read' },
         granted,
-        'default'
+        undefined
       )
     ).toContain('--permissions market:read,portfolio:read');
     for (const error of [
       { code: 'API_KEY_SCOPE_DENIED' },
       { code: 'PERMISSION_DENIED', reason: 'API_KEY_SCOPE_DENIED' },
     ]) {
-      expect(limitedKeyHint(error, granted, 'default')).toContain(
+      expect(limitedKeyHint(error, granted, undefined)).toContain(
         'full-access key'
       );
     }
     expect(
-      limitedKeyHint({ code: 'NOT_FOUND' }, granted, 'default')
+      limitedKeyHint({ code: 'NOT_FOUND' }, granted, undefined)
     ).toBeUndefined();
   });
 });

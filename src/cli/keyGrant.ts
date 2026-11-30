@@ -110,34 +110,54 @@ export function grantedPermissions(
 export function missingPermissionHint(
   required: string,
   granted: string[] | undefined,
-  profile?: string
+  target?: LoginTarget
 ): string | undefined {
   if (!granted) return undefined;
   if (NEVER_HELD.has(required)) {
-    return `This key is limited to chosen permissions, and ${required} needs a full-access key: run \`${loginCommand(profile)}\` without --permissions.`;
+    return `This key is limited to chosen permissions, and ${required} needs a full-access key: run \`${loginCommand(target)}\` without --permissions.`;
   }
   const union = [...new Set([...granted, required])].sort();
-  return `This key lacks ${required}. Sign in again to add it: ${loginCommand(profile)} --permissions ${union.join(',')}`;
+  return `This key lacks ${required}. Sign in again to add it: ${loginCommand(target)} --permissions ${union.join(',')}`;
 }
 
+/** The endpoints `alva auth login` uses without --auth-url and --base-url. */
+export const DEFAULT_AUTH_URL = 'https://alva.ai';
+export const DEFAULT_BASE_URL = 'https://api-llm.prd.alva.ai';
+
 /**
- * The login command that replaces the key of `profile`: login writes to
- * `--profile` or "default" (it does not read ALVA_PROFILE), so any other
- * profile is named.
+ * Where the stored key was issued: its profile and its endpoints. Login
+ * writes to `--profile` or "default" (it does not read ALVA_PROFILE) and
+ * signs in to production unless told otherwise, so a hint names any other
+ * profile and endpoint.
  */
-function loginCommand(profile: string | undefined): string {
-  return profile && profile !== 'default'
-    ? `alva auth login --profile ${profile}`
-    : 'alva auth login';
+export interface LoginTarget {
+  profile?: string;
+  authUrl?: string;
+  baseUrl?: string;
+}
+
+/** The login command that replaces the key of `target`. */
+function loginCommand(target: LoginTarget | undefined): string {
+  const parts = ['alva auth login'];
+  if (target?.profile && target.profile !== 'default') {
+    parts.push(`--profile ${target.profile}`);
+  }
+  if (target?.authUrl && target.authUrl !== DEFAULT_AUTH_URL) {
+    parts.push(`--auth-url ${target.authUrl}`);
+  }
+  if (target?.baseUrl && target.baseUrl !== DEFAULT_BASE_URL) {
+    parts.push(`--base-url ${target.baseUrl}`);
+  }
+  return parts.join(' ');
 }
 
 /** What to print when a limited key reaches a route that refuses it. */
 export function scopeDeniedHint(
   granted: string[] | undefined,
-  profile?: string
+  target?: LoginTarget
 ): string | undefined {
   if (!granted) return undefined;
-  return `This command does not accept keys limited to chosen permissions yet. Sign in with a full-access key: run \`${loginCommand(profile)}\` without --permissions.`;
+  return `This command does not accept keys limited to chosen permissions yet. Sign in with a full-access key: run \`${loginCommand(target)}\` without --permissions.`;
 }
 
 /** A warning when the stored key expires within a week; else undefined. */
@@ -145,7 +165,7 @@ export function expiryWarning(
   expiresAt: string | undefined,
   now: Date,
   permissions?: string[],
-  profile?: string
+  target?: LoginTarget
 ): string | undefined {
   if (!expiresAt) return undefined;
   const at = Date.parse(expiresAt);
@@ -155,8 +175,8 @@ export function expiryWarning(
   const date = new Date(at).toISOString().slice(0, 10);
   // Renewal asks for the same permissions, so it keeps the key limited.
   const renew = permissions
-    ? `${loginCommand(profile)} --permissions ${permissions.join(',')}`
-    : loginCommand(profile);
+    ? `${loginCommand(target)} --permissions ${permissions.join(',')}`
+    : loginCommand(target);
   return at <= now.getTime()
     ? `Your API key expired on ${date}. Run \`${renew}\` to get a new one.`
     : `Your API key expires on ${date}. Run \`${renew}\` to renew it.`;
@@ -170,20 +190,20 @@ export function expiryWarning(
 export function limitedKeyHint(
   error: Pick<AlvaError, 'code' | 'reason' | 'requiredPermission'>,
   keyPermissions: string[] | undefined,
-  profile: string | undefined
+  target: LoginTarget | undefined
 ): string | undefined {
   if (error.requiredPermission) {
     return missingPermissionHint(
       error.requiredPermission,
       keyPermissions,
-      profile
+      target
     );
   }
   if (
     error.code === 'API_KEY_SCOPE_DENIED' ||
     error.reason === 'API_KEY_SCOPE_DENIED'
   ) {
-    return scopeDeniedHint(keyPermissions, profile);
+    return scopeDeniedHint(keyPermissions, target);
   }
   return undefined;
 }

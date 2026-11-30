@@ -17,6 +17,8 @@ export interface CliConfig {
    */
   keyPermissions?: string[];
   keyExpiresAt?: string;
+  /** The sign-in page `alva auth login` used for the profile's key. */
+  keyAuthUrl?: string;
 }
 
 interface ProfileData {
@@ -24,6 +26,7 @@ interface ProfileData {
   baseUrl?: string;
   permissions?: string[];
   expiresAt?: string;
+  authUrl?: string;
 }
 
 interface ConfigFile {
@@ -138,6 +141,8 @@ export async function writeConfig(
     /** A limited key's permissions; unset replaces them with full access. */
     permissions?: string[];
     expiresAt?: string;
+    /** The sign-in page a login used, so hints can sign in there again. */
+    authUrl?: string;
   },
   deps: WriteConfigDeps,
   profileName: string = 'default'
@@ -173,11 +178,15 @@ export async function writeConfig(
   // The key's grant and expiry describe this key only.
   delete profileData.permissions;
   delete profileData.expiresAt;
+  delete profileData.authUrl;
   if (config.permissions) {
     profileData.permissions = config.permissions;
   }
   if (config.expiresAt) {
     profileData.expiresAt = config.expiresAt;
+  }
+  if (config.authUrl) {
+    profileData.authUrl = config.authUrl;
   }
   if (config.baseUrl) {
     profileData.baseUrl = config.baseUrl;
@@ -274,6 +283,9 @@ export function loadConfig(deps: ConfigDeps): CliConfig {
       : {}),
     ...(keyFromFile && fileProfile.expiresAt
       ? { keyExpiresAt: fileProfile.expiresAt }
+      : {}),
+    ...(keyFromFile && fileProfile.authUrl
+      ? { keyAuthUrl: fileProfile.authUrl }
       : {}),
     apiKey: apiKeyFlag ?? apiKeyEnv ?? fileProfile.apiKey,
     baseUrl: baseUrlFlag ?? baseUrlEnv ?? fileProfile.baseUrl,

@@ -437,7 +437,7 @@ describe('handleAuthLogin (Mode A — dual-URL race)', () => {
     });
   });
 
-  it('saves --base-url with the key it minted there', async () => {
+  it('saves --base-url and a non-production --auth-url with the key it minted there', async () => {
     const readlineMock = vi.fn().mockResolvedValueOnce('XYZ');
     const { writeConfigDeps, fetchMock, deps } = makeDeps({
       readline: readlineMock,
@@ -463,6 +463,8 @@ describe('handleAuthLogin (Mode A — dual-URL race)', () => {
         default: {
           apiKey: 'alva_test123',
           baseUrl: 'https://api-llm.stg.alva.ai',
+          // Kept so a later hint signs in to the same environment.
+          authUrl: 'https://stg.alva.xyz',
         },
       },
     });

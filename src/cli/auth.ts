@@ -12,6 +12,8 @@ import {
 import { parseCommand } from './commandSchema.js';
 import {
   authorizeScope,
+  DEFAULT_AUTH_URL,
+  DEFAULT_BASE_URL,
   grantedPermissions,
   parseKeyRequest,
   type KeyRequest,
@@ -208,8 +210,6 @@ export interface AuthLoginNoBrowserDeps {
   keyName?: (agentFlag: string | undefined) => string;
 }
 
-const DEFAULT_BASE_URL = 'https://api-llm.prd.alva.ai';
-const DEFAULT_AUTH_URL = 'https://alva.ai';
 const CLIENT_ID = 'alva-cli';
 
 function defaultOpenBrowser(url: string): Promise<void> {
@@ -320,14 +320,22 @@ async function saveLogin(
   token: TokenResult,
   baseUrl: string,
   deps: WriteConfigDeps,
-  profile: string
+  profile: string,
+  authUrl: string
 ): Promise<AuthLoginResult> {
   const permissions = grantedPermissions(token.scope);
   const expiresAt = token.expiresIn
     ? new Date(Date.now() + token.expiresIn * 1000).toISOString()
     : undefined;
   await writeConfig(
-    { apiKey: token.apiKey, baseUrl, permissions, expiresAt },
+    {
+      apiKey: token.apiKey,
+      baseUrl,
+      // Only a non-production sign-in page is worth remembering for hints.
+      authUrl: authUrl === DEFAULT_AUTH_URL ? undefined : authUrl,
+      permissions,
+      expiresAt,
+    },
     deps,
     profile
   );
@@ -563,7 +571,8 @@ export async function handleAuthLogin(
             token,
             baseUrl,
             d.writeConfigDeps,
-            profileName
+            profileName,
+            authUrl
           );
           settle(() => {
             server.close();
@@ -657,7 +666,8 @@ export async function handleAuthLogin(
                 token,
                 baseUrl,
                 d.writeConfigDeps,
-                profileName
+                profileName,
+                authUrl
               );
               settle(() => {
                 server.close();
@@ -868,7 +878,13 @@ export async function handleAuthLoginNoBrowser(
         fetch: d.fetch,
         keyName: d.keyName?.(flags.agent),
       });
-      return await saveLogin(token, baseUrl, d.writeConfigDeps, profileName);
+      return await saveLogin(
+        token,
+        baseUrl,
+        d.writeConfigDeps,
+        profileName,
+        authUrl
+      );
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       // Only retry on invalid_grant — other failures (network, 5xx, etc.)
