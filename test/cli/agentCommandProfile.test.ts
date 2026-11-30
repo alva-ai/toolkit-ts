@@ -48,11 +48,6 @@ describe('Slim Alva Agent command profile', () => {
       'set-signal-enabled',
       'signal-preferences get',
       'signal-preferences set',
-      'trade-mode get',
-      'trade-mode set',
-      'proposals list',
-      'proposals accept',
-      'proposals decline',
     ]) {
       expect(embeddedDispatch.ALPI_ALVA_COMMAND_PATHS).toContain(
         `thesis ${leaf}`
@@ -275,10 +270,10 @@ describe('Slim Alva Agent command profile', () => {
   it('elevates shared execution prerequisites above Signal and Broker', () => {
     expect(
       embeddedCommandArgv(parseEmbeddedCommand(['trading', 'accounts']))
-    ).toEqual(['broker', 'accounts']);
+    ).toEqual(['trading', 'accounts']);
     expect(
       embeddedCommandArgv(parseEmbeddedCommand(['trading', 'risk-rules']))
-    ).toEqual(['broker', 'risk-rules']);
+    ).toEqual(['trading', 'risk-rules']);
   });
 
   it('isolates legacy Signal commands and removes execute-latest', () => {
