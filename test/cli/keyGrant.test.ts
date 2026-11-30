@@ -86,6 +86,20 @@ describe('hints', () => {
     );
   });
 
+  it('names a profile other than default, which login would not pick', () => {
+    expect(
+      missingPermissionHint('portfolio:read', ['market:read'], 'staging')
+    ).toContain(
+      'alva auth login --profile staging --permissions market:read,portfolio:read'
+    );
+    expect(
+      missingPermissionHint('portfolio:read', ['market:read'], 'default')
+    ).toContain('alva auth login --permissions');
+    expect(scopeDeniedHint(['market:read'], 'staging')).toContain(
+      '`alva auth login --profile staging` without --permissions'
+    );
+  });
+
   it('points at a full-access key for a permission a key never holds', () => {
     const hint = missingPermissionHint('automation:write', ['market:read']);
     expect(hint).toContain('needs a full-access key');

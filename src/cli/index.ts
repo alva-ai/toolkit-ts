@@ -168,20 +168,27 @@ function booleanFlag(value: string | undefined): boolean | undefined {
  */
 function limitedKeyHint(
   error: AlvaError,
-  keyPermissions: string[] | undefined
+  keyPermissions: string[] | undefined,
+  profile: string | undefined
 ): string | undefined {
   if (error.requiredPermission) {
-    return missingPermissionHint(error.requiredPermission, keyPermissions);
+    return missingPermissionHint(
+      error.requiredPermission,
+      keyPermissions,
+      profile
+    );
   }
   if (error.code === 'API_KEY_SCOPE_DENIED') {
-    return scopeDeniedHint(keyPermissions);
+    return scopeDeniedHint(keyPermissions, profile);
   }
   return undefined;
 }
 
 async function main(): Promise<void> {
-  // The stored key's permissions, for the hint printed with an error.
+  // The stored key's permissions and profile, for the hint printed with an
+  // error.
   let keyPermissions: string[] | undefined;
+  let keyProfile: string | undefined;
   try {
     const rawArgs = process.argv.slice(2);
     if (rawArgs[0] === '-v' || rawArgs[0] === '--version') {
@@ -244,6 +251,7 @@ async function main(): Promise<void> {
       homedir: () => os.homedir(),
     });
     keyPermissions = config.keyPermissions;
+    keyProfile = config.profile;
     const expiry = expiryWarning(config.keyExpiresAt, new Date());
     if (expiry) process.stderr.write(`${expiry}\n`);
     const client = new AlvaClient({
@@ -298,7 +306,7 @@ async function main(): Promise<void> {
       if (help) process.stderr.write(`\n${help}\n`);
       process.exitCode = 1;
     } else if (error instanceof AlvaError) {
-      const hint = limitedKeyHint(error, keyPermissions);
+      const hint = limitedKeyHint(error, keyPermissions, keyProfile);
       process.stderr.write(
         `${JSON.stringify({ ...alvaErrorOutput(error), ...(hint ? { hint } : {}) }, null, 2)}\n`
       );

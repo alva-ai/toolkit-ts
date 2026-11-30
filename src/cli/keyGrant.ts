@@ -107,22 +107,35 @@ export function grantedPermissions(
  */
 export function missingPermissionHint(
   required: string,
-  granted: string[] | undefined
+  granted: string[] | undefined,
+  profile?: string
 ): string | undefined {
   if (!granted) return undefined;
   if (NEVER_HELD.has(required)) {
-    return `This key is limited to chosen permissions, and ${required} needs a full-access key: run \`alva auth login\` without --permissions.`;
+    return `This key is limited to chosen permissions, and ${required} needs a full-access key: run \`${loginCommand(profile)}\` without --permissions.`;
   }
   const union = [...new Set([...granted, required])].sort();
-  return `This key lacks ${required}. Sign in again to add it: alva auth login --permissions ${union.join(',')}`;
+  return `This key lacks ${required}. Sign in again to add it: ${loginCommand(profile)} --permissions ${union.join(',')}`;
+}
+
+/**
+ * The login command that replaces the key of `profile`: login writes to
+ * `--profile` or "default" (it does not read ALVA_PROFILE), so any other
+ * profile is named.
+ */
+function loginCommand(profile: string | undefined): string {
+  return profile && profile !== 'default'
+    ? `alva auth login --profile ${profile}`
+    : 'alva auth login';
 }
 
 /** What to print when a limited key reaches a route that refuses it. */
 export function scopeDeniedHint(
-  granted: string[] | undefined
+  granted: string[] | undefined,
+  profile?: string
 ): string | undefined {
   if (!granted) return undefined;
-  return 'This command does not accept keys limited to chosen permissions yet. Sign in with a full-access key: run `alva auth login` without --permissions.';
+  return `This command does not accept keys limited to chosen permissions yet. Sign in with a full-access key: run \`${loginCommand(profile)}\` without --permissions.`;
 }
 
 /** A warning when the stored key expires within a week; else undefined. */
