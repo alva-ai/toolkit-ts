@@ -126,6 +126,19 @@ describe('hints', () => {
     ).toContain('Sign in again to add it: alva auth login --permissions');
   });
 
+  it('quotes a profile name the shell would split', () => {
+    expect(
+      missingPermissionHint('files:read', ['market:read'], {
+        profile: 'research team',
+      })
+    ).toContain("alva auth login --profile 'research team' --permissions");
+    expect(
+      missingPermissionHint('files:read', ['market:read'], {
+        profile: "o'neil",
+      })
+    ).toContain(`alva auth login --profile 'o'\\''neil' --permissions`);
+  });
+
   it('points at a full-access key for a permission a key never holds', () => {
     const hint = missingPermissionHint('automation:write', ['market:read']);
     expect(hint).toContain('needs a full-access key');

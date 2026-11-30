@@ -140,15 +140,22 @@ export interface LoginTarget {
 function loginCommand(target: LoginTarget | undefined): string {
   const parts = ['alva auth login'];
   if (target?.profile && target.profile !== 'default') {
-    parts.push(`--profile ${target.profile}`);
+    parts.push(`--profile ${shellQuote(target.profile)}`);
   }
   if (target?.authUrl && target.authUrl !== DEFAULT_AUTH_URL) {
-    parts.push(`--auth-url ${target.authUrl}`);
+    parts.push(`--auth-url ${shellQuote(target.authUrl)}`);
   }
   if (target?.baseUrl && target.baseUrl !== DEFAULT_BASE_URL) {
-    parts.push(`--base-url ${target.baseUrl}`);
+    parts.push(`--base-url ${shellQuote(target.baseUrl)}`);
   }
   return parts.join(' ');
+}
+
+/** `value` as one POSIX shell word, quoted only when it needs it. */
+function shellQuote(value: string): string {
+  return /^[A-Za-z0-9_./:@%+=-]+$/.test(value)
+    ? value
+    : `'${value.replaceAll("'", `'\\''`)}'`;
 }
 
 /** What to print when a limited key reaches a route that refuses it. */
