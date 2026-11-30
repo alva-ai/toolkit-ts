@@ -10,11 +10,20 @@ export interface CliConfig {
   utmParams?: string;
   originSessionId?: string;
   originSessionKind?: string;
+  /**
+   * The permissions the profile's key is limited to, and when it expires,
+   * as `alva auth login` stored them; unset for a full-access key and for
+   * a key given by --api-key or ALVA_API_KEY.
+   */
+  keyPermissions?: string[];
+  keyExpiresAt?: string;
 }
 
 interface ProfileData {
   apiKey?: string;
   baseUrl?: string;
+  permissions?: string[];
+  expiresAt?: string;
 }
 
 interface ConfigFile {
@@ -123,7 +132,13 @@ export async function assertConfigWritable(
 }
 
 export async function writeConfig(
-  config: { apiKey: string; baseUrl?: string },
+  config: {
+    apiKey: string;
+    baseUrl?: string;
+    /** A limited key's permissions; unset replaces them with full access. */
+    permissions?: string[];
+    expiresAt?: string;
+  },
   deps: WriteConfigDeps,
   profileName: string = 'default'
 ): Promise<CliConfig> {
@@ -155,6 +170,15 @@ export async function writeConfig(
     ...(existing.profiles[profileName] || {}),
     apiKey: config.apiKey,
   };
+  // The key's grant and expiry describe this key only.
+  delete profileData.permissions;
+  delete profileData.expiresAt;
+  if (config.permissions) {
+    profileData.permissions = config.permissions;
+  }
+  if (config.expiresAt) {
+    profileData.expiresAt = config.expiresAt;
+  }
   if (config.baseUrl) {
     profileData.baseUrl = config.baseUrl;
   } else if (!existing.profiles[profileName]?.baseUrl) {
@@ -243,7 +267,14 @@ export function loadConfig(deps: ConfigDeps): CliConfig {
     // File not found — that's fine
   }
 
+  const keyFromFile = apiKeyFlag === undefined && apiKeyEnv === undefined;
   return {
+    ...(keyFromFile && fileProfile.permissions
+      ? { keyPermissions: fileProfile.permissions }
+      : {}),
+    ...(keyFromFile && fileProfile.expiresAt
+      ? { keyExpiresAt: fileProfile.expiresAt }
+      : {}),
     apiKey: apiKeyFlag ?? apiKeyEnv ?? fileProfile.apiKey,
     baseUrl: baseUrlFlag ?? baseUrlEnv ?? fileProfile.baseUrl,
     arraysBaseUrl:

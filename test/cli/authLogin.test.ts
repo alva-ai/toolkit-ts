@@ -218,6 +218,56 @@ describe('handleAuthLogin (Mode A — dual-URL race)', () => {
     expect(body.redirect_uri).toBe('https://alva.ai/oauth/code/callback');
   });
 
+  it('--read-only asks for the preset and saves the granted key with its expiry', async () => {
+    const { writeConfigDeps, getOpenedUrl, logged, deps } = makeDeps({
+      fetch: makeFetchMock({
+        ok: true,
+        json: async () => ({
+          api_key: 'alva_limited',
+          token_type: 'ApiKey',
+          scope: 'cli account:read market:read',
+          expires_in: 30 * 24 * 3600,
+        }),
+      }).fn,
+    });
+    const loginPromise = handleAuthLogin(
+      ['auth', 'login', '--read-only', '--expires-in', '30'],
+      deps
+    );
+    const opened = new URL(await waitForServer(getOpenedUrl));
+    expect(opened.searchParams.get('scope')).toBe('cli preset:read_only');
+    expect(opened.searchParams.get('key_expires_in')).toBe('30');
+    expect(logged.join('')).toContain('limited to these permissions');
+
+    const port = extractLocalPort(opened.toString());
+    await httpGet(
+      `http://127.0.0.1:${port}/callback?code=LOCAL-XYZ&state=${'a'.repeat(64)}`
+    );
+    const result = await loginPromise;
+    expect(result.permissions).toEqual(['account:read', 'market:read']);
+    const saved = lastWrite(writeConfigDeps) as {
+      profiles: Record<string, { permissions?: string[]; expiresAt?: string }>;
+    };
+    expect(saved.profiles.default.permissions).toEqual([
+      'account:read',
+      'market:read',
+    ]);
+    const expiresIn =
+      Date.parse(saved.profiles.default.expiresAt!) - Date.now();
+    expect(Math.abs(expiresIn - 30 * 24 * 3600 * 1000)).toBeLessThan(60_000);
+  });
+
+  it('rejects conflicting key flags before opening a browser', async () => {
+    const { deps } = makeDeps();
+    await expect(
+      handleAuthLogin(
+        ['auth', 'login', '--read-only', '--permissions', 'market:read'],
+        deps
+      )
+    ).rejects.toThrow(/either --read-only or --permissions/);
+    expect(deps.openBrowser).not.toHaveBeenCalled();
+  });
+
   it('passes --agent to the key name', async () => {
     const seen: (string | undefined)[] = [];
     const { deps } = makeDeps({

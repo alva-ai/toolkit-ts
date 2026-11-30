@@ -22,6 +22,35 @@ describe('loadConfig', () => {
     expect(result.apiKey).toBe('from-flag');
   });
 
+  it("reports the stored key's limits only for the key read from the file", () => {
+    const file = JSON.stringify({
+      profiles: {
+        default: {
+          apiKey: 'from-file',
+          permissions: ['market:read'],
+          expiresAt: '2027-03-01T00:00:00.000Z',
+        },
+      },
+    });
+    const fromFile = loadConfig({
+      argv: [],
+      env: {},
+      readFile: () => file,
+      homedir: () => '/home/test',
+    });
+    expect(fromFile.keyPermissions).toEqual(['market:read']);
+    expect(fromFile.keyExpiresAt).toBe('2027-03-01T00:00:00.000Z');
+
+    const fromEnv = loadConfig({
+      argv: [],
+      env: { ALVA_API_KEY: 'from-env' },
+      readFile: () => file,
+      homedir: () => '/home/test',
+    });
+    expect(fromEnv.keyPermissions).toBeUndefined();
+    expect(fromEnv.keyExpiresAt).toBeUndefined();
+  });
+
   it('ALVA_API_KEY env wins over file', () => {
     const result = loadConfig({
       argv: [],
@@ -365,6 +394,29 @@ describe('writeConfig', () => {
       apiKey: 'k',
       baseUrl: 'http://localhost',
     });
+  });
+
+  it("saves a limited key's permissions and expiry, and a later full key drops them", async () => {
+    const deps = makeDeps();
+    await writeConfig(
+      {
+        apiKey: 'limited',
+        permissions: ['market:read'],
+        expiresAt: '2027-03-01T00:00:00.000Z',
+      },
+      deps
+    );
+    const limited = JSON.parse(deps.writeFile.mock.calls[0][1] as string);
+    expect(limited.profiles.default).toEqual({
+      apiKey: 'limited',
+      permissions: ['market:read'],
+      expiresAt: '2027-03-01T00:00:00.000Z',
+    });
+
+    deps.readFile.mockResolvedValue(JSON.stringify(limited));
+    await writeConfig({ apiKey: 'full' }, deps);
+    const full = JSON.parse(deps.writeFile.mock.calls[1][1] as string);
+    expect(full.profiles.default).toEqual({ apiKey: 'full' });
   });
 
   it('writes to named profile', async () => {

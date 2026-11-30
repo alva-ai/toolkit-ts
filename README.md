@@ -170,6 +170,22 @@ alva auth login --profile staging       # save under a named profile
 alva auth login --auth-url https://stg.alva.xyz --base-url https://api-llm.stg.alva.ai  # point at stg
 ```
 
+To give an agent or an integration less than full access, ask for a key
+limited to chosen permissions. The browser page lists what the key will hold
+for you to approve; a limited key expires (90 days by default, at most 365)
+and works on the `/api/v2` commands only:
+
+```bash
+alva auth login --read-only                                 # every :read permission
+alva auth login --permissions market:read,content:write     # write includes read
+alva auth login --read-only --expires-in 30                 # lifetime in days
+```
+
+When such a key lacks a permission, the error carries `requiredPermission`
+and a `hint` with the `alva auth login --permissions ...` command that adds it.
+`alva whoami` shows the key's permissions and expiry under `_meta.key`, and
+every command warns in the week before the key expires.
+
 Or, if you already have an API key from [alva.ai/apikey](https://alva.ai/apikey),
 skip the OAuth flow and store the key directly:
 
@@ -565,7 +581,7 @@ Every command also takes `--json`, which prints the `/api/v2` JSON result
 ```text
 alva configure --api-key <key> [--base-url <url>] [--profile <name>]
 alva whoami [--profile <name>]
-alva auth login [--browser | --no-browser] [--profile <name>] [--agent <name>]
+alva auth login [--browser | --no-browser] [--profile <name>] [--agent <name>] [--read-only | --permissions <list>] [--expires-in <days>]
 alva user me
 alva fs <read|write|stat|readdir|mkdir|remove|rename|copy|symlink|readlink|chmod|grant|revoke>
 alva run --code <code> [--entry-path <path>] [--working-dir <dir>] [--args <json> | --args-stdin] [--timeout-ms <ms>]

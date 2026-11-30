@@ -246,6 +246,7 @@ Examples:
   alva --profile staging whoami`,
 
   auth: `Usage: alva auth login [--browser | --no-browser] [--profile <name>] [--agent <name>]
+                       [--read-only | --permissions <a,b,...>] [--expires-in <days>]
 
 By default, opens a browser locally and listens for the OAuth callback. Use
 --no-browser for SSH / container / headless environments — alva will print
@@ -265,13 +266,25 @@ Flags:
   --agent <name>      The AI agent signing in, e.g. "Claude Code" or "Grok bot".
                       The new key is named "<agent> · <computer>"; without it
                       the agent is detected from the environment when it can be.
+  --read-only         Ask for a key that can only read (every :read permission).
+                      It can still spend credits on paid research.
+  --permissions <list>
+                      Ask for a key limited to these permissions, comma-separated
+                      (resource:read or resource:write, e.g. market:read,content:write;
+                      write includes read). The browser page lists them for you
+                      to approve. A limited key works only on /api/v2 commands.
+  --expires-in <days> Lifetime of a limited key, 1 to 365 days (default 90).
+                      Without --read-only or --permissions the key has full
+                      access and does not expire.
 
 Examples:
   alva auth login                       # auto-detect
   alva auth login --no-browser          # force paste-code flow
   alva auth login --browser             # force browser flow
   alva auth login --profile staging
-  alva auth login --agent "Codex"`,
+  alva auth login --agent "Codex"
+  alva auth login --read-only --expires-in 30
+  alva auth login --permissions market:read,content:write`,
 
   whoami: `Usage: alva whoami [--profile <name>]
 
@@ -3790,10 +3803,23 @@ export async function handleBroker(
  * terminal CLI owns its existing catalog while the embedded export always
  * exposes the Alpi Alva command surface.
  */
+
+/**
+ * What the CLI knows about the call beside its arguments: the profile and
+ * endpoint, the CLI version, and the stored key's limits (keyGrant.ts).
+ */
+export interface DispatchMeta {
+  profile?: string;
+  baseUrl?: string;
+  cliVersion?: string;
+  keyPermissions?: string[];
+  keyExpiresAt?: string;
+}
+
 export async function dispatchCli(
   client: AlvaClient,
   args: string[],
-  meta?: { profile?: string; baseUrl?: string; cliVersion?: string },
+  meta?: DispatchMeta,
   deps?: DispatchRuntimeDeps
 ): Promise<unknown> {
   return dispatchTerminal(client, args, meta, deps);
@@ -3802,7 +3828,7 @@ export async function dispatchCli(
 async function dispatchTerminal(
   client: AlvaClient,
   args: string[],
-  meta?: { profile?: string; baseUrl?: string; cliVersion?: string },
+  meta?: DispatchMeta,
   deps?: DispatchRuntimeDeps
 ): Promise<unknown> {
   const group = args[0];
@@ -3841,7 +3867,7 @@ async function dispatchTerminal(
 export async function executeParsedCommand(
   client: AlvaClient,
   parsedCommand: ParsedCommand,
-  meta?: { profile?: string; baseUrl?: string; cliVersion?: string },
+  meta?: DispatchMeta,
   deps?: DispatchRuntimeDeps
 ): Promise<unknown> {
   const group = parsedCommand.path[0];
@@ -3865,6 +3891,14 @@ export async function executeParsedCommand(
     };
     if (arraysJwtStatus !== undefined) {
       metaBlock.arrays_jwt = arraysJwtStatus;
+    }
+    // A key limited to chosen permissions, or one that expires, as
+    // `alva auth login` stored it.
+    if (meta?.keyPermissions || meta?.keyExpiresAt) {
+      metaBlock.key = {
+        permissions: meta.keyPermissions ?? null,
+        expiresAt: meta.keyExpiresAt ?? null,
+      };
     }
     const result: Record<string, unknown> = {
       ...user,

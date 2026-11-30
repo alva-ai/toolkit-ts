@@ -10,6 +10,12 @@ import {
   type WriteConfigDeps,
 } from './config.js';
 import { parseCommand } from './commandSchema.js';
+import {
+  authorizeScope,
+  grantedPermissions,
+  parseKeyRequest,
+  type KeyRequest,
+} from './keyGrant.js';
 import { generateCodeVerifier, deriveChallenge } from './pkce.js';
 
 /**
@@ -205,7 +211,6 @@ export interface AuthLoginNoBrowserDeps {
 const DEFAULT_BASE_URL = 'https://api-llm.prd.alva.ai';
 const DEFAULT_AUTH_URL = 'https://alva.ai';
 const CLIENT_ID = 'alva-cli';
-const SCOPE = 'cli';
 
 function defaultOpenBrowser(url: string): Promise<void> {
   // Use spawn with an args array — never the shell — so the URL is
@@ -279,6 +284,60 @@ export interface AuthLoginResult {
   status: string;
   apiKey: string;
   profile: string;
+  /** Set for a key limited to chosen permissions. */
+  permissions?: string[];
+  /** When the key expires (ISO 8601), when it does. */
+  expiresAt?: string;
+}
+
+/** What /oauth/token answered: the key, its granted scope and lifetime. */
+export interface TokenResult {
+  apiKey: string;
+  scope?: string;
+  expiresIn?: number;
+}
+
+/** The key request of `alva auth login`'s flags (see keyGrant.ts). */
+function keyRequestOf(
+  flags: Record<string, string | undefined>
+): KeyRequest | undefined {
+  return parseKeyRequest({
+    readOnly: flags['read-only'] === 'true',
+    permissions: flags.permissions,
+    expiresIn: flags['expires-in'],
+  });
+}
+
+/** The line printed beside the sign-in URL when a limited key is requested. */
+const LIMITED_KEY_NOTE =
+  'You will be asked to approve a key limited to these permissions. If the page cannot show them, open the link in a desktop browser or update the Alva App.';
+
+/**
+ * Save a signed-in key, with its granted permissions and expiry, to the
+ * profile.
+ */
+async function saveLogin(
+  token: TokenResult,
+  baseUrl: string,
+  deps: WriteConfigDeps,
+  profile: string
+): Promise<AuthLoginResult> {
+  const permissions = grantedPermissions(token.scope);
+  const expiresAt = token.expiresIn
+    ? new Date(Date.now() + token.expiresIn * 1000).toISOString()
+    : undefined;
+  await writeConfig(
+    { apiKey: token.apiKey, baseUrl, permissions, expiresAt },
+    deps,
+    profile
+  );
+  return {
+    status: 'logged_in',
+    apiKey: token.apiKey,
+    profile,
+    ...(permissions ? { permissions } : {}),
+    ...(expiresAt ? { expiresAt } : {}),
+  };
 }
 
 /**
@@ -293,6 +352,8 @@ export function buildAuthorizeUrl(params: {
   redirectUri: string;
   state: string;
   codeChallenge: string;
+  /** A key limited to chosen permissions; unset asks for full access. */
+  keyRequest?: KeyRequest;
 }): string {
   const u = new URL(`${params.authUrl.replace(/\/$/, '')}/authorize`);
   u.searchParams.set('response_type', 'code');
@@ -301,7 +362,13 @@ export function buildAuthorizeUrl(params: {
   u.searchParams.set('code_challenge', params.codeChallenge);
   u.searchParams.set('code_challenge_method', 'S256');
   u.searchParams.set('state', params.state);
-  u.searchParams.set('scope', SCOPE);
+  u.searchParams.set('scope', authorizeScope(params.keyRequest));
+  if (params.keyRequest) {
+    u.searchParams.set(
+      'key_expires_in',
+      String(params.keyRequest.expiresInDays)
+    );
+  }
   return u.toString();
 }
 
@@ -312,7 +379,9 @@ export function buildAuthorizeUrl(params: {
  * Exported so T14 (no-browser mode) can reuse without duplicating the
  * request/response shape and error handling.
  *
- * Throws on non-2xx or on missing `api_key` in the response.
+ * Throws on non-2xx or on missing `api_key` in the response. Returns the
+ * key with the granted scope (`cli`, then a limited key's permissions) and
+ * its lifetime in seconds, when it expires.
  */
 export async function exchangeCodeForApiKey(params: {
   baseUrl: string;
@@ -322,7 +391,7 @@ export async function exchangeCodeForApiKey(params: {
   fetch: FetchLike;
   /** Name for the minted key; omitted or empty keeps the gateway default. */
   keyName?: string;
-}): Promise<string> {
+}): Promise<TokenResult> {
   // Gateway mounts the OAuth-CLI handler on the `/api/v1` router group
   // (sibling to /api/v1/discord). The full path is /api/v1/oauth/token —
   // matching the discord OAuth callback's mount.
@@ -360,11 +429,19 @@ export async function exchangeCodeForApiKey(params: {
     throw new Error(`Token exchange failed: ${detail}`);
   }
 
-  const body = (await res.json()) as { api_key?: string };
+  const body = (await res.json()) as {
+    api_key?: string;
+    scope?: string;
+    expires_in?: number;
+  };
   if (!body.api_key) {
     throw new Error('Token exchange response missing api_key');
   }
-  return body.api_key;
+  return {
+    apiKey: body.api_key,
+    ...(body.scope ? { scope: body.scope } : {}),
+    ...(body.expires_in ? { expiresIn: body.expires_in } : {}),
+  };
 }
 
 const SUCCESS_HTML =
@@ -403,6 +480,7 @@ export async function handleAuthLogin(
   const timeout = d.timeout ?? 120_000;
   // Both paths below mint the same key; name it once.
   const mintedKeyName = d.keyName?.(flags.agent);
+  const keyRequest = keyRequestOf(flags);
   await assertConfigWritable(d.writeConfigDeps);
 
   const state = d.generateState();
@@ -479,16 +557,17 @@ export async function handleAuthLogin(
         fetch: d.fetch,
         keyName: mintedKeyName,
       })
-        .then(async (apiKey) => {
+        .then(async (token) => {
           if (settled) return;
-          await writeConfig(
-            { apiKey, baseUrl },
+          const result = await saveLogin(
+            token,
+            baseUrl,
             d.writeConfigDeps,
             profileName
           );
           settle(() => {
             server.close();
-            resolve({ status: 'logged_in', apiKey, profile: profileName });
+            resolve(result);
           });
         })
         .catch((err) => {
@@ -511,12 +590,14 @@ export async function handleAuthLogin(
         redirectUri: localRedirectUri,
         state,
         codeChallenge,
+        keyRequest,
       });
       const oobUrl = buildAuthorizeUrl({
         authUrl,
         redirectUri: oobRedirectUrl,
         state,
         codeChallenge,
+        keyRequest,
       });
 
       // Only the OOB URL is shown to the user — that's the link they
@@ -533,6 +614,7 @@ export async function handleAuthLogin(
           '',
           'After approving, paste the code shown on the page (a local',
           'browser, if available, will complete the login automatically):',
+          ...(keyRequest ? ['', LIMITED_KEY_NOTE] : []),
           '',
         ].join('\n')
       );
@@ -562,7 +644,7 @@ export async function handleAuthLogin(
               continue;
             }
             try {
-              const apiKey = await exchangeCodeForApiKey({
+              const token = await exchangeCodeForApiKey({
                 baseUrl,
                 code,
                 codeVerifier,
@@ -571,14 +653,15 @@ export async function handleAuthLogin(
                 keyName: mintedKeyName,
               });
               if (settled) return;
-              await writeConfig(
-                { apiKey, baseUrl },
+              const result = await saveLogin(
+                token,
+                baseUrl,
                 d.writeConfigDeps,
                 profileName
               );
               settle(() => {
                 server.close();
-                resolve({ status: 'logged_in', apiKey, profile: profileName });
+                resolve(result);
               });
               return;
             } catch (err) {
@@ -731,6 +814,7 @@ export async function handleAuthLoginNoBrowser(
   // Explicit dep wins (tests); otherwise derive from the resolved authUrl
   // so --auth-url stg/local-dev points at the matching OOB page.
   const oobRedirectUrl = d.oobRedirectUrl || deriveOobRedirectUrl(authUrl);
+  const keyRequest = keyRequestOf(flags);
   await assertConfigWritable(d.writeConfigDeps);
 
   const state = d.generateState();
@@ -742,6 +826,7 @@ export async function handleAuthLoginNoBrowser(
     redirectUri: oobRedirectUrl,
     state,
     codeChallenge,
+    keyRequest,
   });
 
   d.log(
@@ -752,6 +837,7 @@ export async function handleAuthLoginNoBrowser(
       `  ${loginUrl}`,
       '',
       'After approving, paste the code shown on the page:',
+      ...(keyRequest ? ['', LIMITED_KEY_NOTE] : []),
       '',
     ].join('\n')
   );
@@ -774,7 +860,7 @@ export async function handleAuthLoginNoBrowser(
     }
 
     try {
-      const apiKey = await exchangeCodeForApiKey({
+      const token = await exchangeCodeForApiKey({
         baseUrl,
         code,
         codeVerifier,
@@ -782,8 +868,7 @@ export async function handleAuthLoginNoBrowser(
         fetch: d.fetch,
         keyName: d.keyName?.(flags.agent),
       });
-      await writeConfig({ apiKey, baseUrl }, d.writeConfigDeps, profileName);
-      return { status: 'logged_in', apiKey, profile: profileName };
+      return await saveLogin(token, baseUrl, d.writeConfigDeps, profileName);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       // Only retry on invalid_grant — other failures (network, 5xx, etc.)

@@ -1,0 +1,107 @@
+import { describe, expect, it } from 'vitest';
+import {
+  authorizeScope,
+  expiryWarning,
+  grantedPermissions,
+  missingPermissionHint,
+  parseKeyRequest,
+  scopeDeniedHint,
+} from '../../src/cli/keyGrant.js';
+
+describe('parseKeyRequest', () => {
+  it('asks for a full-access key without --read-only or --permissions', () => {
+    expect(parseKeyRequest({})).toBeUndefined();
+  });
+
+  it('turns --read-only into the read_only preset, 90 days by default', () => {
+    expect(parseKeyRequest({ readOnly: true })).toEqual({
+      tokens: ['preset:read_only'],
+      expiresInDays: 90,
+    });
+  });
+
+  it('passes --permissions through, deduplicated, with --expires-in', () => {
+    expect(
+      parseKeyRequest({
+        permissions: 'market:read, content:write,market:read',
+        expiresIn: '30d',
+      })
+    ).toEqual({ tokens: ['market:read', 'content:write'], expiresInDays: 30 });
+    expect(
+      parseKeyRequest({ permissions: 'files:read', expiresIn: '365' })
+    ).toEqual({ tokens: ['files:read'], expiresInDays: 365 });
+  });
+
+  it('refuses conflicting or malformed flags', () => {
+    expect(() =>
+      parseKeyRequest({ readOnly: true, permissions: 'market:read' })
+    ).toThrow(/either --read-only or --permissions/);
+    expect(() => parseKeyRequest({ expiresIn: '30' })).toThrow(
+      /applies to a key limited/
+    );
+    expect(() => parseKeyRequest({ permissions: 'market' })).toThrow(
+      /not a permission name/
+    );
+    for (const expiresIn of ['0', '366', 'soon', '1.5']) {
+      expect(() => parseKeyRequest({ readOnly: true, expiresIn })).toThrow(
+        /from 1 to 365/
+      );
+    }
+  });
+});
+
+describe('scope', () => {
+  it('asks for cli, then the request tokens', () => {
+    expect(authorizeScope(undefined)).toBe('cli');
+    expect(
+      authorizeScope({ tokens: ['preset:read_only'], expiresInDays: 90 })
+    ).toBe('cli preset:read_only');
+  });
+
+  it('reads the granted permissions after cli; none means full access', () => {
+    expect(grantedPermissions('cli content:write market:read')).toEqual([
+      'content:write',
+      'market:read',
+    ]);
+    expect(grantedPermissions('cli')).toBeUndefined();
+    expect(grantedPermissions(undefined)).toBeUndefined();
+  });
+});
+
+describe('hints', () => {
+  it('suggests the union of granted and required permissions', () => {
+    expect(
+      missingPermissionHint('portfolio:read', ['market:read', 'content:write'])
+    ).toBe(
+      'This key lacks portfolio:read. Sign in again to add it: alva auth login --permissions content:write,market:read,portfolio:read'
+    );
+  });
+
+  it('points at a full-access key for a permission a key never holds', () => {
+    const hint = missingPermissionHint('automation:write', ['market:read']);
+    expect(hint).toContain('needs a full-access key');
+    expect(hint).not.toContain('--permissions automation:write');
+  });
+
+  it('says nothing for a full-access key', () => {
+    expect(missingPermissionHint('portfolio:read', undefined)).toBeUndefined();
+    expect(scopeDeniedHint(undefined)).toBeUndefined();
+    expect(scopeDeniedHint(['market:read'])).toContain('full-access key');
+  });
+});
+
+describe('expiryWarning', () => {
+  const now = new Date('2026-12-01T00:00:00Z');
+
+  it('warns within a week and after expiry, not before', () => {
+    expect(expiryWarning('2026-12-20T00:00:00Z', now)).toBeUndefined();
+    expect(expiryWarning('2026-12-07T00:00:00Z', now)).toContain(
+      'expires on 2026-12-07'
+    );
+    expect(expiryWarning('2026-11-30T00:00:00Z', now)).toContain(
+      'expired on 2026-11-30'
+    );
+    expect(expiryWarning(undefined, now)).toBeUndefined();
+    expect(expiryWarning('not a date', now)).toBeUndefined();
+  });
+});

@@ -8,6 +8,17 @@ Releases before 1.0.0 are listed under the repository's tags.
 shapes as they are. CLIs and SDKs on 0.x keep working against `/api/v1`.
 Migration notes: [README](README.md#migrating-from-0x-to-10).
 
+### Added
+
+- `alva auth login --read-only` / `--permissions <a,b>` / `--expires-in
+<days>` ask for an API key limited to chosen permissions, which the browser
+  page shows for approval. The profile keeps the granted permissions and
+  expiry: `alva whoami` reports them under `_meta.key`, commands warn in the
+  key's last week, and an error from a limited key carries a `hint` naming
+  the `alva auth login --permissions ...` that adds the missing permission
+  (or a full-access key when a key cannot hold it). `alva configure`'s Arrays
+  JWT step is skipped, with a note, for a key without `credentials:write`.
+
 ### Breaking
 
 - Outputs are the `/api/v2` API shapes. Every SDK result, and the CLI's JSON
