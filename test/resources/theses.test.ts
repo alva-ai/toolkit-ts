@@ -725,94 +725,32 @@ describe('ThesesResource', () => {
     expect(read.thesis).not.toHaveProperty('title');
   });
 
-  it('never sends a title, and sends the summary only when given', async () => {
+  it('never sends a title or a summary, even one passed at runtime', async () => {
     const client = new AlvaClient({ apiKey: 'key' }) as AlvaClient & {
       _request: ReturnType<typeof vi.fn>;
     };
     client._request = vi.fn().mockResolvedValue(thesis());
+    // An untyped (JavaScript) caller may still pass the retired fields.
+    const legacy = { title: 'Legacy', summary: 'Caller name' };
 
-    await client.theses.create({ request_id: REQUEST_ID, body: 'draft' });
+    await client.theses.create({
+      request_id: REQUEST_ID,
+      body: 'draft',
+      ...legacy,
+    } as Parameters<typeof client.theses.create>[0]);
     await client.theses.update(MAX_ID, {
       request_id: REQUEST_ID,
       expected_author_version_id: '9223372036854775806',
       body: 'updated',
       visibility: 'public',
-    });
+      ...legacy,
+    } as Parameters<typeof client.theses.update>[1]);
+    expect(client._request).toHaveBeenCalledTimes(2);
     for (const call of client._request.mock.calls) {
       const sent = (call[2] as { body: Record<string, unknown> }).body;
       expect(sent).not.toHaveProperty('title');
       expect(sent).not.toHaveProperty('summary');
     }
-
-    client._request.mockClear();
-    await client.theses.create({
-      request_id: REQUEST_ID,
-      body: 'draft',
-      summary: '英伟达穿越周期',
-    });
-    await client.theses.update(MAX_ID, {
-      request_id: REQUEST_ID,
-      expected_author_version_id: '9223372036854775806',
-      body: 'updated',
-      summary: 'NVDA compounds',
-      visibility: 'public',
-    });
-    const [create, update] = client._request.mock.calls.map(
-      (call) => (call[2] as { body: Record<string, unknown> }).body
-    );
-    expect(create).toMatchObject({ summary: '英伟达穿越周期' });
-    expect(update).toMatchObject({ summary: 'NVDA compounds' });
-    expect(create).not.toHaveProperty('title');
-    expect(update).not.toHaveProperty('title');
-  });
-
-  it.each([
-    ['LF', 'one\ntwo'],
-    ['CR', 'one\rtwo'],
-    ['line separator', 'one\u2028two'],
-    ['NUL', 'one\0two'],
-    ['over 1000 bytes', '英'.repeat(334)],
-    ['non-string', 42 as unknown as string],
-  ])(
-    'rejects a summary with %s before the HTTP boundary',
-    async (_name, summary) => {
-      const client = new AlvaClient({ apiKey: 'key' }) as AlvaClient & {
-        _request: ReturnType<typeof vi.fn>;
-      };
-      client._request = vi.fn();
-
-      await expect(
-        client.theses.create({ request_id: REQUEST_ID, body: 'draft', summary })
-      ).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
-      await expect(
-        client.theses.update(MAX_ID, {
-          request_id: REQUEST_ID,
-          expected_author_version_id: '9223372036854775806',
-          body: 'updated',
-          summary,
-          visibility: 'public',
-        })
-      ).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
-      expect(client._request).not.toHaveBeenCalled();
-    }
-  );
-
-  it('accepts a summary of exactly 1000 UTF-8 bytes', async () => {
-    const client = new AlvaClient({ apiKey: 'key' }) as AlvaClient & {
-      _request: ReturnType<typeof vi.fn>;
-    };
-    client._request = vi.fn().mockResolvedValue(thesis());
-    const summary = '英'.repeat(333) + 'a';
-
-    await client.theses.create({
-      request_id: REQUEST_ID,
-      body: 'draft',
-      summary,
-    });
-    expect(
-      (client._request.mock.calls[0][2] as { body: Record<string, unknown> })
-        .body.summary
-    ).toBe(summary);
   });
 
   it('does not retry a stable request ID after a backend HTTP error', async () => {
