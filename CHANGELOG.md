@@ -305,8 +305,7 @@ resource:
   Thesis ID (`thesis_0…`), not its number; 0.39's `thesisRebalanceV2` mapping
   (snake_case, epoch milliseconds, `long|short|none`) is gone. CLI
   `thesis trade-mode get|set` and `thesis proposals list|accept|decline` print
-  those shapes; `--mode` takes manual, auto or yolo, and `--request-id` is the
-  optional Idempotency-Key of a write.
+  those shapes; `--mode` takes manual, auto or yolo.
 - `watchpoints()` entries carry `condition` (a `WatchpointCondition` or
   `null`) and a `ThesisVersion` carries `rebalance` (`null` except on a
   rebalance Update), as the route answers.

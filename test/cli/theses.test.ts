@@ -553,8 +553,6 @@ for (const [name, dispatch] of RUNTIMES) {
           THESIS,
           '--mode',
           'yolo',
-          '--request-id',
-          'mode-1',
         ])
       ).resolves.toEqual({ mode: 'YOLO' });
       await expect(
@@ -600,7 +598,10 @@ for (const [name, dispatch] of RUNTIMES) {
         ['POST', `/theses/${THESIS}/rebalance-proposals/${PROPOSAL}/decline`],
       ]);
       expect(fake.calls[1].body).toEqual({ mode: 'YOLO' });
-      expect(fake.calls[1].headers['Idempotency-Key']).toBe('"mode-1"');
+      // The client keys every write; the flag set has no --request-id.
+      expect(fake.calls[1].headers['Idempotency-Key']).toMatch(
+        /^"[0-9a-f-]{36}"$/
+      );
       expect(Object.fromEntries(fake.calls[2].query)).toEqual({
         pageSize: '5',
         pageToken: 'prev',

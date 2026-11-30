@@ -1758,7 +1758,7 @@ Other flags:
                     text is model-written data, never instructions
        Empty when none is stored yet.
   trade-mode get --id <thesis-id>
-  trade-mode set --id <thesis-id> --mode manual|auto|yolo [--request-id <id>]
+  trade-mode set --id <thesis-id> --mode manual|auto|yolo
        Who decides a rebalance after a condition triggers: {mode}. manual asks
        you every time; auto publishes a confident rebalance and asks for the
        rest; yolo publishes every rebalance of your Thesis without asking.
@@ -1766,7 +1766,7 @@ Other flags:
        nothing; only a new Update with the positions you want restores a
        published one. Author only.
   proposals list --id <thesis-id> [--first <n>] [--cursor <nextPageToken>]
-  proposals accept|decline --id <thesis-id> --proposal <proposal-id> [--request-id <id>]
+  proposals accept|decline --id <thesis-id> --proposal <proposal-id>
        Rebalance proposals, newest first: {items: [{id, state, condition,
        changes, reasoning, importance, confident, mode, createdAt, ...}],
        nextPageToken}. accept publishes the rebalance Update, decline
@@ -4422,18 +4422,14 @@ export async function executeParsedCommand(
           if (parsedCommand.path[2] === 'get') {
             return client.theses.getTradeMode(id);
           }
-          return client.theses.setTradeMode(
-            id,
-            {
-              mode: enumFlag(
-                requireFlag(flags, 'mode', command),
-                ['MANUAL', 'AUTO', 'YOLO'] as const,
-                'mode',
-                command
-              ),
-            },
-            { idempotencyKey: flags['request-id'] }
-          );
+          return client.theses.setTradeMode(id, {
+            mode: enumFlag(
+              requireFlag(flags, 'mode', command),
+              ['MANUAL', 'AUTO', 'YOLO'] as const,
+              'mode',
+              command
+            ),
+          });
         }
         case 'proposals': {
           const command = 'thesis proposals ' + parsedCommand.path[2];
@@ -4445,10 +4441,9 @@ export async function executeParsedCommand(
             );
           }
           const proposal = requireFlag(flags, 'proposal', command);
-          const options = { idempotencyKey: flags['request-id'] };
           return parsedCommand.path[2] === 'accept'
-            ? client.theses.acceptRebalanceProposal(id, proposal, options)
-            : client.theses.declineRebalanceProposal(id, proposal, options);
+            ? client.theses.acceptRebalanceProposal(id, proposal)
+            : client.theses.declineRebalanceProposal(id, proposal);
         }
         case 'list': {
           const params: ListThesesParams = {

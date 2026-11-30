@@ -220,14 +220,10 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
   command('thesis return', { values: ['id'], booleans: ['detail'] }),
   command('thesis watchpoints', { values: ['id'] }),
   command('thesis trade-mode get', { values: ['id'] }),
-  command('thesis trade-mode set', { values: ['id', 'mode', 'request-id'] }),
+  command('thesis trade-mode set', { values: ['id', 'mode'] }),
   command('thesis proposals list', { values: ['id', 'first', 'cursor'] }),
-  command('thesis proposals accept', {
-    values: ['id', 'proposal', 'request-id'],
-  }),
-  command('thesis proposals decline', {
-    values: ['id', 'proposal', 'request-id'],
-  }),
+  command('thesis proposals accept', { values: ['id', 'proposal'] }),
+  command('thesis proposals decline', { values: ['id', 'proposal'] }),
   command('thesis list', {
     values: [
       'person',
