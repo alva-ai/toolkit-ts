@@ -1536,6 +1536,7 @@
           "CLOSE",
           "ARCHIVE",
           "UNARCHIVE",
+          "REBALANCE",
           "UNKNOWN"
         ],
         "type": "string"
@@ -1643,7 +1644,8 @@
       "ChannelKind": {
         "enum": [
           "AGENT",
-          "TOPIC"
+          "TOPIC",
+          "KOL_DIGEST"
         ],
         "type": "string"
       },
@@ -1682,6 +1684,12 @@
           "needsInputTasks": {
             "format": "int64",
             "type": "integer"
+          },
+          "openerText": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "previewAuthor": {
             "anyOf": [
@@ -1723,6 +1731,7 @@
         },
         "required": [
           "needsInputTasks",
+          "openerText",
           "previewAuthor",
           "previewText",
           "primaryThesisId",
@@ -1988,6 +1997,57 @@
           "name"
         ],
         "type": "object"
+      },
+      "ConditionCloseReason": {
+        "enum": [
+          "MET_WHEN_ARMED",
+          "UNPRICED",
+          "UNKNOWN"
+        ],
+        "type": "string"
+      },
+      "ConditionComparison": {
+        "enum": [
+          "GTE",
+          "LTE",
+          "UNKNOWN"
+        ],
+        "type": "string"
+      },
+      "ConditionDecision": {
+        "enum": [
+          "WAITING",
+          "UNDECIDED",
+          "PROPOSED",
+          "UNKNOWN"
+        ],
+        "type": "string"
+      },
+      "ConditionKind": {
+        "enum": [
+          "NUMERIC",
+          "INFORMATIONAL",
+          "UNKNOWN"
+        ],
+        "type": "string"
+      },
+      "ConditionMetric": {
+        "enum": [
+          "PRICE",
+          "VOLUME_RATIO",
+          "UNKNOWN"
+        ],
+        "type": "string"
+      },
+      "ConditionState": {
+        "enum": [
+          "ARMED",
+          "WATCHING",
+          "TRIGGERED",
+          "CLOSED",
+          "UNKNOWN"
+        ],
+        "type": "string"
       },
       "ConnectionHealth": {
         "enum": [
@@ -2883,6 +2943,34 @@
         "format": "decimal",
         "pattern": "^-?(0|[1-9][0-9]*)(\\.[0-9]*[1-9])?$",
         "type": "string"
+      },
+      "DecisionMode": {
+        "enum": [
+          "MANUAL",
+          "AUTO",
+          "YOLO"
+        ],
+        "type": "string"
+      },
+      "DecisionModePatch": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/DecisionMode"
+          }
+        },
+        "type": "object"
+      },
+      "DecisionModeSetting": {
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/DecisionMode"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "type": "object"
       },
       "Deleted": {
         "type": "object"
@@ -4619,6 +4707,9 @@
           "id": {
             "$ref": "#/components/schemas/ThesisID"
           },
+          "summary": {
+            "type": "string"
+          },
           "title": {
             "type": "string"
           }
@@ -4627,6 +4718,7 @@
           "archived",
           "authorId",
           "id",
+          "summary",
           "title"
         ],
         "type": "object"
@@ -4733,6 +4825,16 @@
               }
             ]
           },
+          "rebalance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ThesisRebalance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "sources": {
             "items": {
               "$ref": "#/components/schemas/Source"
@@ -4767,6 +4869,7 @@
           "note",
           "number",
           "publishedAt",
+          "rebalance",
           "sources",
           "summary",
           "thesisId",
@@ -5406,6 +5509,16 @@
           "TELEGRAM",
           "DISCORD",
           "SLACK"
+        ],
+        "type": "string"
+      },
+      "HistoryLaneState": {
+        "enum": [
+          "RUNNING",
+          "WAITING",
+          "COMPLETE",
+          "INACTIVE",
+          "UNKNOWN"
         ],
         "type": "string"
       },
@@ -6102,7 +6215,10 @@
             "type": "array"
           },
           "title": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "trackReturn": {
             "type": [
@@ -6115,8 +6231,7 @@
           }
         },
         "required": [
-          "body",
-          "title"
+          "body"
         ],
         "type": "object"
       },
@@ -6942,6 +7057,28 @@
         ],
         "type": "string"
       },
+      "OriginSession": {
+        "properties": {
+          "channelId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChannelID"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "$ref": "#/components/schemas/SessionID"
+          }
+        },
+        "required": [
+          "channelId",
+          "id"
+        ],
+        "type": "object"
+      },
       "OutputVisibility": {
         "enum": [
           "PUBLIC",
@@ -7495,6 +7632,51 @@
         ],
         "type": "object"
       },
+      "PositionChange": {
+        "properties": {
+          "assetId": {
+            "$ref": "#/components/schemas/AssetID"
+          },
+          "direction": {
+            "$ref": "#/components/schemas/Stance"
+          },
+          "fromDirection": {
+            "$ref": "#/components/schemas/Stance"
+          },
+          "fromWeight": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "weight": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "assetId",
+          "direction",
+          "fromDirection",
+          "fromWeight",
+          "symbol",
+          "weight"
+        ],
+        "type": "object"
+      },
       "PositionEffect": {
         "enum": [
           "OPEN",
@@ -7720,6 +7902,7 @@
                   "THESIS_RETURN_LAST_LEG",
                   "THESIS_RETURN_SWITCH_FINAL",
                   "THESIS_WEIGHTS_INCOMPLETE",
+                  "TOPIC_MATERIALS_CLAIMED",
                   "UNSUPPORTED_MEDIA_TYPE",
                   "X_SCOPE_REVOKED",
                   "X_TOKEN_REVOKED"
@@ -8183,6 +8366,149 @@
         ],
         "type": "object"
       },
+      "RebalanceDecider": {
+        "enum": [
+          "AUTHOR",
+          "AUTO",
+          "YOLO",
+          "UNKNOWN"
+        ],
+        "type": "string"
+      },
+      "RebalanceImportance": {
+        "enum": [
+          "MAJOR",
+          "NOTABLE",
+          "MINOR",
+          "UNKNOWN"
+        ],
+        "type": "string"
+      },
+      "RebalanceProposal": {
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/PositionChange"
+            },
+            "type": "array"
+          },
+          "condition": {
+            "$ref": "#/components/schemas/WatchpointCondition"
+          },
+          "confident": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "deliveredAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expiresAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "$ref": "#/components/schemas/ThesisRebalanceProposalID"
+          },
+          "importance": {
+            "$ref": "#/components/schemas/RebalanceImportance"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/DecisionMode"
+          },
+          "reasoning": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/RebalanceProposalState"
+          },
+          "thesisId": {
+            "$ref": "#/components/schemas/ThesisID"
+          },
+          "versionId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ThesisVersionID"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "changes",
+          "condition",
+          "confident",
+          "createdAt",
+          "deliveredAt",
+          "expiresAt",
+          "id",
+          "importance",
+          "mode",
+          "reasoning",
+          "state",
+          "thesisId",
+          "versionId"
+        ],
+        "type": "object"
+      },
+      "RebalanceProposalList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RebalanceProposal"
+            },
+            "type": "array"
+          },
+          "nextPageToken": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextPageToken"
+        ],
+        "type": "object"
+      },
+      "RebalanceProposalState": {
+        "enum": [
+          "NO_CHANGE",
+          "APPLYING",
+          "APPLIED",
+          "WAITING",
+          "ACCEPTED",
+          "DECLINED",
+          "EXPIRED",
+          "VOID",
+          "UNKNOWN"
+        ],
+        "type": "string"
+      },
       "RegisterFunctionBody": {
         "additionalProperties": false,
         "properties": {
@@ -8539,7 +8865,9 @@
         "enum": [
           "SUBMIT_REVIEW",
           "SAVE_WATCHPOINTS",
-          "CHANGE_WATCHPOINTS"
+          "CHANGE_WATCHPOINTS",
+          "REPORT_CONDITION",
+          "PROPOSE_REBALANCE"
         ],
         "type": "string"
       },
@@ -9141,71 +9469,6 @@
           "FAILED"
         ],
         "type": "string"
-      },
-      "Screenshot": {
-        "properties": {
-          "contentBase64": {
-            "type": "string"
-          },
-          "contentType": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "contentBase64",
-          "contentType"
-        ],
-        "type": "object"
-      },
-      "ScreenshotRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "compress": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "compressMaxWidth": {
-            "format": "int32",
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "compressQuality": {
-            "format": "int32",
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "expandScroll": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "fullPage": {
-            "type": [
-              "boolean",
-              "null"
-            ]
-          },
-          "selector": {
-            "type": "string"
-          },
-          "url": {
-            "type": "string"
-          },
-          "xpath": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "url"
-        ],
-        "type": "object"
       },
       "SdkPartitionID": {
         "description": "The ID of a SdkPartition.",
@@ -11600,11 +11863,17 @@
               }
             ]
           },
+          "historyBackfill": {
+            "type": "boolean"
+          },
           "media": {
             "items": {
               "$ref": "#/components/schemas/MediaInput"
             },
             "type": "array"
+          },
+          "privateUntilBackfilled": {
+            "type": "boolean"
           },
           "published": {
             "$ref": "#/components/schemas/DateTime"
@@ -11635,7 +11904,10 @@
             ]
           },
           "title": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "visibility": {
             "$ref": "#/components/schemas/NewVisibility"
@@ -11644,8 +11916,7 @@
         "required": [
           "author",
           "body",
-          "published",
-          "title"
+          "published"
         ],
         "type": "object"
       },
@@ -11673,6 +11944,165 @@
           "followerCount",
           "following",
           "thesisId"
+        ],
+        "type": "object"
+      },
+      "ThesisHistoryBackfill": {
+        "properties": {
+          "historyStartsAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "$ref": "#/components/schemas/ThesisID"
+          },
+          "markedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notifiedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "overview": {
+            "$ref": "#/components/schemas/ThesisHistoryLane"
+          },
+          "signal": {
+            "$ref": "#/components/schemas/ThesisHistoryLane"
+          },
+          "startedBy": {
+            "$ref": "#/components/schemas/ProfileID"
+          },
+          "targetVisibility": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Visibility"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "visibilityAppliedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "historyStartsAt",
+          "id",
+          "markedAt",
+          "notifiedAt",
+          "overview",
+          "signal",
+          "startedBy",
+          "targetVisibility",
+          "visibilityAppliedAt"
+        ],
+        "type": "object"
+      },
+      "ThesisHistoryLane": {
+        "properties": {
+          "completedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastError": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastErrorAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastSuccessAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "nextDay": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "queuePosition": {
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "reachDay": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/HistoryLaneState"
+          }
+        },
+        "required": [
+          "completedAt",
+          "lastError",
+          "lastErrorAt",
+          "lastSuccessAt",
+          "nextDay",
+          "queuePosition",
+          "reachDay",
+          "state"
         ],
         "type": "object"
       },
@@ -11841,6 +12271,47 @@
           "weight"
         ],
         "type": "object"
+      },
+      "ThesisRebalance": {
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/PositionChange"
+            },
+            "type": "array"
+          },
+          "condition": {
+            "$ref": "#/components/schemas/WatchpointCondition"
+          },
+          "decidedBy": {
+            "$ref": "#/components/schemas/RebalanceDecider"
+          },
+          "importance": {
+            "$ref": "#/components/schemas/RebalanceImportance"
+          },
+          "proposalId": {
+            "$ref": "#/components/schemas/ThesisRebalanceProposalID"
+          },
+          "reasoning": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "changes",
+          "condition",
+          "decidedBy",
+          "importance",
+          "proposalId",
+          "reasoning"
+        ],
+        "type": "object"
+      },
+      "ThesisRebalanceProposalID": {
+        "description": "The ID of a ThesisRebalanceProposal.",
+        "maxLength": 4096,
+        "pattern": "^thesis_rebalance_proposal_0[0-9a-hjkmnp-tv-z]+$",
+        "type": "string",
+        "x-alva-id-type": "ThesisRebalanceProposal"
       },
       "ThesisReturn": {
         "properties": {
@@ -12157,6 +12628,16 @@
               }
             ]
           },
+          "rebalance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ThesisRebalance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "sources": {
             "items": {
               "$ref": "#/components/schemas/Source"
@@ -12190,6 +12671,7 @@
           "note",
           "number",
           "publishedAt",
+          "rebalance",
           "sources",
           "summary",
           "thesisId",
@@ -12224,6 +12706,13 @@
           "nextPageToken"
         ],
         "type": "object"
+      },
+      "ThesisWatchpointConditionID": {
+        "description": "The ID of a ThesisWatchpointCondition.",
+        "maxLength": 4096,
+        "pattern": "^thesis_watchpoint_condition_0[0-9a-hjkmnp-tv-z]+$",
+        "type": "string",
+        "x-alva-id-type": "ThesisWatchpointCondition"
       },
       "ThesisWatchpoints": {
         "properties": {
@@ -12403,6 +12892,12 @@
           },
           "title": {
             "type": "string"
+          },
+          "visual": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -13044,6 +13539,16 @@
       },
       "Watchpoint": {
         "properties": {
+          "condition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WatchpointCondition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "label": {
             "type": "string"
           },
@@ -13055,9 +13560,135 @@
           }
         },
         "required": [
+          "condition",
           "label",
           "origin",
           "text"
+        ],
+        "type": "object"
+      },
+      "WatchpointCondition": {
+        "properties": {
+          "assetId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssetID"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "closeReason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConditionCloseReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "comparison": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConditionComparison"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConditionDecision"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "event": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "$ref": "#/components/schemas/ThesisWatchpointConditionID"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ConditionKind"
+          },
+          "label": {
+            "type": "string"
+          },
+          "metric": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConditionMetric"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "observedValue": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/ConditionState"
+          },
+          "symbol": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "triggeredAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "assetId",
+          "closeReason",
+          "comparison",
+          "decision",
+          "event",
+          "id",
+          "kind",
+          "label",
+          "metric",
+          "observedValue",
+          "state",
+          "symbol",
+          "threshold",
+          "triggeredAt"
         ],
         "type": "object"
       },
@@ -13613,6 +14244,73 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Thesis"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/admin/thesis-backfills/{thesisId}": {
+      "get": {
+        "description": "Requires content:read and an admin (403 ADMIN_REQUIRED otherwise).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thesisId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThesisID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThesisHistoryBackfill"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "post": {
+        "description": "Requires content:write and an admin (403 ADMIN_REQUIRED otherwise).",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thesisId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThesisID"
+            }
+          },
+          {
+            "description": "A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "pattern": "^(\"[!#-\\[\\]-~]{1,255}\"|[!#-\\[\\]-~]{1,255})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThesisHistoryBackfill"
                 }
               }
             },
@@ -17944,6 +18642,35 @@
         }
       }
     },
+    "/me/origin-session": {
+      "get": {
+        "description": "Requires channel:read.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Alva-Origin-Session-Id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OriginSession"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/me/playbooks": {
       "get": {
         "description": "Requires content:read.",
@@ -19218,48 +19945,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Schedule"
-                }
-              }
-            },
-            "description": "OK."
-          },
-          "default": {
-            "$ref": "#/components/responses/Problem"
-          }
-        }
-      }
-    },
-    "/screenshots": {
-      "post": {
-        "description": "Requires files:write.",
-        "parameters": [
-          {
-            "description": "A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": true,
-            "schema": {
-              "pattern": "^(\"[!#-\\[\\]-~]{1,255}\"|[!#-\\[\\]-~]{1,255})$",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ScreenshotRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Screenshot"
                 }
               }
             },
@@ -20734,6 +21419,222 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Thesis"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/theses/{thesisId}/decision-mode": {
+      "get": {
+        "description": "Requires content:read.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thesisId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThesisID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionModeSetting"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "patch": {
+        "description": "Requires content:write.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thesisId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThesisID"
+            }
+          },
+          {
+            "description": "A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "pattern": "^(\"[!#-\\[\\]-~]{1,255}\"|[!#-\\[\\]-~]{1,255})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/merge-patch+json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionModePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionModeSetting"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/theses/{thesisId}/rebalance-proposals": {
+      "get": {
+        "description": "Requires content:read.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thesisId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThesisID"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageToken",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RebalanceProposalList"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/theses/{thesisId}/rebalance-proposals/{proposalId}/accept": {
+      "post": {
+        "description": "Requires content:write.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thesisId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThesisID"
+            }
+          },
+          {
+            "in": "path",
+            "name": "proposalId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThesisRebalanceProposalID"
+            }
+          },
+          {
+            "description": "A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "pattern": "^(\"[!#-\\[\\]-~]{1,255}\"|[!#-\\[\\]-~]{1,255})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RebalanceProposal"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/theses/{thesisId}/rebalance-proposals/{proposalId}/decline": {
+      "post": {
+        "description": "Requires content:write.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thesisId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThesisID"
+            }
+          },
+          {
+            "in": "path",
+            "name": "proposalId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThesisRebalanceProposalID"
+            }
+          },
+          {
+            "description": "A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "pattern": "^(\"[!#-\\[\\]-~]{1,255}\"|[!#-\\[\\]-~]{1,255})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RebalanceProposal"
                 }
               }
             },

@@ -48,6 +48,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/thesis-backfills/{thesisId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires content:read and an admin (403 ADMIN_REQUIRED otherwise). */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    thesisId: components["schemas"]["ThesisID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThesisHistoryBackfill"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        /** @description Requires content:write and an admin (403 ADMIN_REQUIRED otherwise). */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string. */
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    thesisId: components["schemas"]["ThesisID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThesisHistoryBackfill"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/assets": {
         parameters: {
             query?: never;
@@ -4254,6 +4319,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/origin-session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires channel:read. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: {
+                    "X-Alva-Origin-Session-Id"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OriginSession"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/playbooks": {
         parameters: {
             query?: never;
@@ -5517,50 +5621,6 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["Schedule"];
-                    };
-                };
-                default: components["responses"]["Problem"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/screenshots": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Requires files:write. */
-        post: {
-            parameters: {
-                query?: never;
-                header: {
-                    /** @description A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string. */
-                    "Idempotency-Key": string;
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ScreenshotRequest"];
-                };
-            };
-            responses: {
-                /** @description OK. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["Screenshot"];
                     };
                 };
                 default: components["responses"]["Problem"];
@@ -7059,6 +7119,203 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/theses/{thesisId}/decision-mode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires content:read. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    thesisId: components["schemas"]["ThesisID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DecisionModeSetting"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Requires content:write. */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string. */
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    thesisId: components["schemas"]["ThesisID"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/merge-patch+json": components["schemas"]["DecisionModePatch"];
+                };
+            };
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DecisionModeSetting"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        trace?: never;
+    };
+    "/theses/{thesisId}/rebalance-proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires content:read. */
+        get: {
+            parameters: {
+                query?: {
+                    pageSize?: number;
+                    pageToken?: string;
+                };
+                header?: never;
+                path: {
+                    thesisId: components["schemas"]["ThesisID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RebalanceProposalList"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/theses/{thesisId}/rebalance-proposals/{proposalId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires content:write. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string. */
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    thesisId: components["schemas"]["ThesisID"];
+                    proposalId: components["schemas"]["ThesisRebalanceProposalID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RebalanceProposal"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/theses/{thesisId}/rebalance-proposals/{proposalId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires content:write. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string. */
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    thesisId: components["schemas"]["ThesisID"];
+                    proposalId: components["schemas"]["ThesisRebalanceProposalID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RebalanceProposal"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/theses/{thesisId}/related": {
         parameters: {
             query?: never;
@@ -8280,7 +8537,7 @@ export interface components {
         /** @enum {string} */
         CandleUnit: "MINUTE" | "HOUR" | "DAY" | "WEEK" | "MONTH";
         /** @enum {string} */
-        ChangeKind: "INITIAL" | "MATERIAL" | "EDITORIAL" | "CLOSE" | "ARCHIVE" | "UNARCHIVE" | "UNKNOWN";
+        ChangeKind: "INITIAL" | "MATERIAL" | "EDITORIAL" | "CLOSE" | "ARCHIVE" | "UNARCHIVE" | "REBALANCE" | "UNKNOWN";
         Channel: {
             createdAt: components["schemas"]["DateTime"] | null;
             description: string;
@@ -8298,7 +8555,7 @@ export interface components {
         /** @description The ID of a Channel. */
         ChannelID: string;
         /** @enum {string} */
-        ChannelKind: "AGENT" | "TOPIC";
+        ChannelKind: "AGENT" | "TOPIC" | "KOL_DIGEST";
         ChannelList: {
             items: components["schemas"]["Channel"][];
             nextPageToken: string | null;
@@ -8309,6 +8566,7 @@ export interface components {
         ChannelSummary: {
             /** Format: int64 */
             needsInputTasks: number;
+            openerText: string | null;
             previewAuthor: components["schemas"]["ChannelAuthor"] | null;
             previewText: string | null;
             primaryThesisId: components["schemas"]["ThesisID"] | null;
@@ -8370,6 +8628,18 @@ export interface components {
             name: string;
             tickers?: string[];
         };
+        /** @enum {string} */
+        ConditionCloseReason: "MET_WHEN_ARMED" | "UNPRICED" | "UNKNOWN";
+        /** @enum {string} */
+        ConditionComparison: "GTE" | "LTE" | "UNKNOWN";
+        /** @enum {string} */
+        ConditionDecision: "WAITING" | "UNDECIDED" | "PROPOSED" | "UNKNOWN";
+        /** @enum {string} */
+        ConditionKind: "NUMERIC" | "INFORMATIONAL" | "UNKNOWN";
+        /** @enum {string} */
+        ConditionMetric: "PRICE" | "VOLUME_RATIO" | "UNKNOWN";
+        /** @enum {string} */
+        ConditionState: "ARMED" | "WATCHING" | "TRIGGERED" | "CLOSED" | "UNKNOWN";
         /** @enum {string} */
         ConnectionHealth: "HEALTHY" | "RECONNECT_REQUIRED" | "DISCONNECTED" | "UNKNOWN";
         Consensus: {
@@ -8550,6 +8820,14 @@ export interface components {
          * @description An exact decimal number.
          */
         Decimal: string;
+        /** @enum {string} */
+        DecisionMode: "MANUAL" | "AUTO" | "YOLO";
+        DecisionModePatch: {
+            mode?: components["schemas"]["DecisionMode"];
+        };
+        DecisionModeSetting: {
+            mode: components["schemas"]["DecisionMode"];
+        };
         Deleted: Record<string, never>;
         DeliveryPatch: {
             addChannelIds?: components["schemas"]["ChannelID"][];
@@ -8899,6 +9177,7 @@ export interface components {
             archived: boolean;
             authorId: components["schemas"]["ProfileID"] | null;
             id: components["schemas"]["ThesisID"];
+            summary: string;
             title: string;
         };
         FollowedThesisList: {
@@ -8921,6 +9200,7 @@ export interface components {
             /** Format: int64 */
             number: number;
             publishedAt: components["schemas"]["DateTime"] | null;
+            rebalance: components["schemas"]["ThesisRebalance"] | null;
             sources: components["schemas"]["Source"][];
             summary: string | null;
             thesisId: components["schemas"]["ThesisID"];
@@ -9068,6 +9348,8 @@ export interface components {
         /** @enum {string} */
         HistoryApp: "TELEGRAM" | "DISCORD" | "SLACK";
         /** @enum {string} */
+        HistoryLaneState: "RUNNING" | "WAITING" | "COMPLETE" | "INACTIVE" | "UNKNOWN";
+        /** @enum {string} */
         ImageFormat: "PNG" | "JPEG" | "WEBP";
         ImageGeneration: {
             creditsDebited: components["schemas"]["Decimal"] | null;
@@ -9209,7 +9491,7 @@ export interface components {
             signalPreferences?: components["schemas"]["SignalPreferencesInput"] | null;
             summary?: string | null;
             tickers?: string[];
-            title: string;
+            title?: string | null;
             trackReturn?: boolean | null;
             visibility?: components["schemas"]["NewVisibility"];
         };
@@ -9361,6 +9643,10 @@ export interface components {
         };
         /** @enum {string} */
         OrderStatus: "PENDING" | "PARTIALLY_FILLED" | "FILLED" | "REJECTED" | "CANCELED" | "EXPIRED" | "ERROR" | "UNKNOWN";
+        OriginSession: {
+            channelId: components["schemas"]["ChannelID"] | null;
+            id: components["schemas"]["SessionID"];
+        };
         /** @enum {string} */
         OutputVisibility: "PUBLIC" | "PRIVATE";
         /** @enum {string} */
@@ -9462,6 +9748,14 @@ export interface components {
             valuation: components["schemas"]["PositionValuation"];
             weight: components["schemas"]["Decimal"] | null;
         };
+        PositionChange: {
+            assetId: components["schemas"]["AssetID"];
+            direction: components["schemas"]["Stance"];
+            fromDirection: components["schemas"]["Stance"];
+            fromWeight: components["schemas"]["Decimal"] | null;
+            symbol: string;
+            weight: components["schemas"]["Decimal"] | null;
+        };
         /** @enum {string} */
         PositionEffect: "OPEN" | "CLOSE";
         /** @enum {string} */
@@ -9494,7 +9788,7 @@ export interface components {
             code: "CANCELED" | "CONFLICT" | "CREDENTIAL_NOT_ACCEPTED" | "DEADLINE_EXCEEDED" | "HUMAN_SESSION_REQUIRED" | "INSUFFICIENT_PERMISSION" | "INTERNAL" | "INVALID_ARGUMENT" | "NOT_FOUND" | "PERMISSION_DENIED" | "RATE_LIMITED" | "REQUEST_TOO_LARGE" | "UNAUTHENTICATED" | "UNAVAILABLE";
             detail: string;
             invalidParams: components["schemas"]["InvalidParam"][] | null;
-            reason: ("ACCOUNT_BANNED" | "ACCOUNT_DELETION_IN_PROGRESS" | "ADMIN_REQUIRED" | "ADMISSION_REQUIRED" | "ALLOWANCE_REQUIRED" | "API_KEY_SCOPE_DENIED" | "BUNDLED_FEED_EXPOSURE_CONFIRMATION_REQUIRED" | "CHANNEL_MAIN_SESSION_REQUIRED" | "CONCURRENCY_LIMIT_EXCEEDED" | "CONTENT_PLAN_REQUIRED" | "CREDENTIAL_EXPIRED" | "DURABLE_USER_STORAGE_FORBIDDEN" | "EXECUTION_DEPTH_EXCEEDED" | "FEATURED_MEDIA_NOT_FOUND" | "FEATURED_MEDIA_QUOTA_EXCEEDED" | "FEATURED_MEDIA_SOURCE_INVALID" | "FEATURED_MEDIA_SOURCE_UNSUPPORTED" | "FEATURED_MEDIA_UPSTREAM_UNAVAILABLE" | "FEATURED_MEDIA_X_UNAVAILABLE" | "FILE_TOO_LARGE" | "GROUP_SESSION_REFUSED" | "IDEMPOTENCY_KEY_INVALID" | "IDEMPOTENCY_KEY_IN_USE" | "IDEMPOTENCY_KEY_REQUIRED" | "IDEMPOTENCY_KEY_REUSED" | "IDEMPOTENCY_RESULT_UNAVAILABLE" | "INSUFFICIENT_CREDITS" | "MODEL_TIER_REQUIRED" | "PAGE_TOKEN_INVALID" | "PAID_RENEWALS_END_CONFIRMATION_REQUIRED" | "PLAYBOOK_QUOTA_EXCEEDED" | "PRICING_REQUIRED" | "QUOTA_EXCEEDED" | "RANGE_NOT_SATISFIABLE" | "RELATED_THESES_GENERATING" | "SYNC_TOKEN_INVALID" | "TASK_LIMIT_EXCEEDED" | "THESIS_ACTIVE_LIMIT_EXCEEDED" | "THESIS_ARCHIVED" | "THESIS_RETURN_LAST_LEG" | "THESIS_RETURN_SWITCH_FINAL" | "THESIS_WEIGHTS_INCOMPLETE" | "UNSUPPORTED_MEDIA_TYPE" | "X_SCOPE_REVOKED" | "X_TOKEN_REVOKED") | null;
+            reason: ("ACCOUNT_BANNED" | "ACCOUNT_DELETION_IN_PROGRESS" | "ADMIN_REQUIRED" | "ADMISSION_REQUIRED" | "ALLOWANCE_REQUIRED" | "API_KEY_SCOPE_DENIED" | "BUNDLED_FEED_EXPOSURE_CONFIRMATION_REQUIRED" | "CHANNEL_MAIN_SESSION_REQUIRED" | "CONCURRENCY_LIMIT_EXCEEDED" | "CONTENT_PLAN_REQUIRED" | "CREDENTIAL_EXPIRED" | "DURABLE_USER_STORAGE_FORBIDDEN" | "EXECUTION_DEPTH_EXCEEDED" | "FEATURED_MEDIA_NOT_FOUND" | "FEATURED_MEDIA_QUOTA_EXCEEDED" | "FEATURED_MEDIA_SOURCE_INVALID" | "FEATURED_MEDIA_SOURCE_UNSUPPORTED" | "FEATURED_MEDIA_UPSTREAM_UNAVAILABLE" | "FEATURED_MEDIA_X_UNAVAILABLE" | "FILE_TOO_LARGE" | "GROUP_SESSION_REFUSED" | "IDEMPOTENCY_KEY_INVALID" | "IDEMPOTENCY_KEY_IN_USE" | "IDEMPOTENCY_KEY_REQUIRED" | "IDEMPOTENCY_KEY_REUSED" | "IDEMPOTENCY_RESULT_UNAVAILABLE" | "INSUFFICIENT_CREDITS" | "MODEL_TIER_REQUIRED" | "PAGE_TOKEN_INVALID" | "PAID_RENEWALS_END_CONFIRMATION_REQUIRED" | "PLAYBOOK_QUOTA_EXCEEDED" | "PRICING_REQUIRED" | "QUOTA_EXCEEDED" | "RANGE_NOT_SATISFIABLE" | "RELATED_THESES_GENERATING" | "SYNC_TOKEN_INVALID" | "TASK_LIMIT_EXCEEDED" | "THESIS_ACTIVE_LIMIT_EXCEEDED" | "THESIS_ARCHIVED" | "THESIS_RETURN_LAST_LEG" | "THESIS_RETURN_SWITCH_FINAL" | "THESIS_WEIGHTS_INCOMPLETE" | "TOPIC_MATERIALS_CLAIMED" | "UNSUPPORTED_MEDIA_TYPE" | "X_SCOPE_REVOKED" | "X_TOKEN_REVOKED") | null;
             requiredPermission: string | null;
             /** Format: int32 */
             retryAfter: number | null;
@@ -9585,6 +9879,31 @@ export interface components {
             referencePrice: components["schemas"]["Decimal"] | null;
             session: components["schemas"]["TradingSession"];
         };
+        /** @enum {string} */
+        RebalanceDecider: "AUTHOR" | "AUTO" | "YOLO" | "UNKNOWN";
+        /** @enum {string} */
+        RebalanceImportance: "MAJOR" | "NOTABLE" | "MINOR" | "UNKNOWN";
+        RebalanceProposal: {
+            changes: components["schemas"]["PositionChange"][];
+            condition: components["schemas"]["WatchpointCondition"];
+            confident: boolean;
+            createdAt: components["schemas"]["DateTime"] | null;
+            deliveredAt: components["schemas"]["DateTime"] | null;
+            expiresAt: components["schemas"]["DateTime"] | null;
+            id: components["schemas"]["ThesisRebalanceProposalID"];
+            importance: components["schemas"]["RebalanceImportance"];
+            mode: components["schemas"]["DecisionMode"];
+            reasoning: string;
+            state: components["schemas"]["RebalanceProposalState"];
+            thesisId: components["schemas"]["ThesisID"];
+            versionId: components["schemas"]["ThesisVersionID"] | null;
+        };
+        RebalanceProposalList: {
+            items: components["schemas"]["RebalanceProposal"][];
+            nextPageToken: string | null;
+        };
+        /** @enum {string} */
+        RebalanceProposalState: "NO_CHANGE" | "APPLYING" | "APPLIED" | "WAITING" | "ACCEPTED" | "DECLINED" | "EXPIRED" | "VOID" | "UNKNOWN";
         RegisterFunctionBody: {
             allowCharges?: boolean;
             entryScriptPath: string;
@@ -9666,7 +9985,7 @@ export interface components {
             tool: components["schemas"]["ResearchSubmitTool"];
         };
         /** @enum {string} */
-        ResearchSubmitTool: "SUBMIT_REVIEW" | "SAVE_WATCHPOINTS" | "CHANGE_WATCHPOINTS";
+        ResearchSubmitTool: "SUBMIT_REVIEW" | "SAVE_WATCHPOINTS" | "CHANGE_WATCHPOINTS" | "REPORT_CONDITION" | "PROPOSE_REBALANCE";
         ReturnPreview: {
             askSwitch: boolean;
             keptAssetIds: components["schemas"]["AssetID"][];
@@ -9797,22 +10116,6 @@ export interface components {
         ScheduleRuleKind: "AT" | "EVERY" | "CRON";
         /** @enum {string} */
         ScheduleStatus: "ACTIVE" | "PAUSED" | "COMPLETED" | "FAILED";
-        Screenshot: {
-            contentBase64: string;
-            contentType: string;
-        };
-        ScreenshotRequest: {
-            compress?: boolean | null;
-            /** Format: int32 */
-            compressMaxWidth?: number | null;
-            /** Format: int32 */
-            compressQuality?: number | null;
-            expandScroll?: boolean | null;
-            fullPage?: boolean | null;
-            selector?: string;
-            url: string;
-            xpath?: string;
-        };
         /** @description The ID of a SdkPartition. */
         SdkPartitionID: string;
         SearchWarning: {
@@ -10287,13 +10590,15 @@ export interface components {
             categoryIds?: components["schemas"]["ThesisCategoryID"][];
             editorial?: boolean;
             expectedVersionId?: components["schemas"]["ThesisVersionID"] | null;
+            historyBackfill?: boolean;
             media?: components["schemas"]["MediaInput"][];
+            privateUntilBackfilled?: boolean;
             published: components["schemas"]["DateTime"];
             researchPaused?: boolean;
             sources?: components["schemas"]["SourceInput"][];
             summary?: string | null;
             thesisId?: components["schemas"]["ThesisID"] | null;
-            title: string;
+            title?: string | null;
             visibility?: components["schemas"]["NewVisibility"];
         };
         /** @description The ID of a ThesisCategory. */
@@ -10303,6 +10608,28 @@ export interface components {
             followerCount: number;
             following: boolean;
             thesisId: components["schemas"]["ThesisID"];
+        };
+        ThesisHistoryBackfill: {
+            historyStartsAt: components["schemas"]["DateTime"] | null;
+            id: components["schemas"]["ThesisID"];
+            markedAt: components["schemas"]["DateTime"] | null;
+            notifiedAt: components["schemas"]["DateTime"] | null;
+            overview: components["schemas"]["ThesisHistoryLane"];
+            signal: components["schemas"]["ThesisHistoryLane"];
+            startedBy: components["schemas"]["ProfileID"];
+            targetVisibility: components["schemas"]["Visibility"] | null;
+            visibilityAppliedAt: components["schemas"]["DateTime"] | null;
+        };
+        ThesisHistoryLane: {
+            completedAt: components["schemas"]["DateTime"] | null;
+            lastError: string | null;
+            lastErrorAt: components["schemas"]["DateTime"] | null;
+            lastSuccessAt: components["schemas"]["DateTime"] | null;
+            nextDay: components["schemas"]["Date"] | null;
+            /** Format: int32 */
+            queuePosition: number | null;
+            reachDay: components["schemas"]["Date"] | null;
+            state: components["schemas"]["HistoryLaneState"];
         };
         ThesisHolding: {
             assetId: components["schemas"]["AssetID"];
@@ -10333,6 +10660,16 @@ export interface components {
             symbol: string;
             weight: components["schemas"]["Decimal"] | null;
         };
+        ThesisRebalance: {
+            changes: components["schemas"]["PositionChange"][];
+            condition: components["schemas"]["WatchpointCondition"];
+            decidedBy: components["schemas"]["RebalanceDecider"];
+            importance: components["schemas"]["RebalanceImportance"];
+            proposalId: components["schemas"]["ThesisRebalanceProposalID"];
+            reasoning: string;
+        };
+        /** @description The ID of a ThesisRebalanceProposal. */
+        ThesisRebalanceProposalID: string;
         ThesisReturn: {
             allocation: components["schemas"]["ThesisAllocation"] | null;
             computedAt: components["schemas"]["DateTime"] | null;
@@ -10386,6 +10723,7 @@ export interface components {
             /** Format: int64 */
             number: number;
             publishedAt: components["schemas"]["DateTime"] | null;
+            rebalance: components["schemas"]["ThesisRebalance"] | null;
             sources: components["schemas"]["Source"][];
             summary: string | null;
             thesisId: components["schemas"]["ThesisID"];
@@ -10397,6 +10735,8 @@ export interface components {
             items: components["schemas"]["ThesisVersion"][];
             nextPageToken: string | null;
         };
+        /** @description The ID of a ThesisWatchpointCondition. */
+        ThesisWatchpointConditionID: string;
         ThesisWatchpoints: {
             versionId: components["schemas"]["ThesisVersionID"] | null;
             watchpoints: components["schemas"]["Watchpoint"][];
@@ -10433,6 +10773,7 @@ export interface components {
             brief: string;
             bullets?: components["schemas"]["TodayBulletInput"][];
             title: string;
+            visual?: string | null;
         };
         TodayDeckInput: {
             cards?: components["schemas"]["TodayCardInput"][];
@@ -10566,9 +10907,26 @@ export interface components {
             todayUsed: components["schemas"]["Decimal"] | null;
         };
         Watchpoint: {
+            condition: components["schemas"]["WatchpointCondition"] | null;
             label: string;
             origin: components["schemas"]["WatchpointOrigin"];
             text: string;
+        };
+        WatchpointCondition: {
+            assetId: components["schemas"]["AssetID"] | null;
+            closeReason: components["schemas"]["ConditionCloseReason"] | null;
+            comparison: components["schemas"]["ConditionComparison"] | null;
+            decision: components["schemas"]["ConditionDecision"] | null;
+            event: string | null;
+            id: components["schemas"]["ThesisWatchpointConditionID"];
+            kind: components["schemas"]["ConditionKind"];
+            label: string;
+            metric: components["schemas"]["ConditionMetric"] | null;
+            observedValue: components["schemas"]["Decimal"] | null;
+            state: components["schemas"]["ConditionState"];
+            symbol: string | null;
+            threshold: components["schemas"]["Decimal"] | null;
+            triggeredAt: components["schemas"]["DateTime"] | null;
         };
         /** @enum {string} */
         WatchpointOrigin: "STATED" | "INFERRED" | "AGENT" | "UNKNOWN";

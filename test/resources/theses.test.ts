@@ -178,7 +178,9 @@ describe('ThesesResource reads', () => {
     });
     const watchpoints = v2('ThesisWatchpoints', {
       versionId: VERSION,
-      watchpoints: [{ label: 'W1', text: 'Margins', origin: 'STATED' }],
+      watchpoints: [
+        { label: 'W1', text: 'Margins', origin: 'STATED', condition: null },
+      ],
     });
     fake = fakeV2({
       [`GET /theses/${THESIS}/return`]: () => info,
@@ -538,5 +540,116 @@ describe('ThesesResource writes', () => {
     for (const call of fake.calls) {
       expect(call.headers['Idempotency-Key']).toMatch(UUID);
     }
+  });
+});
+
+describe('ThesesResource trade mode and rebalance proposals', () => {
+  const PROPOSAL = 'thesis_rebalance_proposal_0q7';
+  const proposal = (state: 'WAITING' | 'ACCEPTED' | 'DECLINED') =>
+    v2('RebalanceProposal', {
+      id: PROPOSAL,
+      thesisId: THESIS,
+      state,
+      mode: 'MANUAL',
+      importance: 'MAJOR',
+      confident: true,
+      reasoning: 'Guidance was cut below the condition.',
+      createdAt: '2026-11-29T10:00:00Z',
+      deliveredAt: null,
+      expiresAt: '2026-12-01T10:00:00Z',
+      versionId: null,
+      condition: {
+        id: 'thesis_watchpoint_condition_0q1',
+        label: 'W1',
+        kind: 'INFORMATIONAL',
+        state: 'TRIGGERED',
+        event: 'Guidance cut',
+        assetId: null,
+        symbol: null,
+        metric: null,
+        comparison: null,
+        threshold: null,
+        observedValue: null,
+        closeReason: null,
+        decision: null,
+        triggeredAt: '2026-11-29T09:00:00Z',
+      },
+      changes: [
+        {
+          assetId: ASSET,
+          symbol: 'NVDA',
+          fromDirection: 'BULLISH',
+          fromWeight: '0.5',
+          direction: 'NONE',
+          weight: null,
+        },
+      ],
+    });
+
+  it('reads and sets the trade mode on the decision-mode route', async () => {
+    const setting = (mode: 'AUTO' | 'MANUAL') =>
+      v2('DecisionModeSetting', { mode });
+    fake = fakeV2({
+      [`GET /theses/${THESIS}/decision-mode`]: () => setting('MANUAL'),
+      [`PATCH /theses/${THESIS}/decision-mode`]: () => setting('AUTO'),
+    });
+
+    await expect(client().theses.getTradeMode(THESIS)).resolves.toEqual(
+      setting('MANUAL')
+    );
+    await expect(
+      client().theses.setTradeMode(
+        THESIS,
+        { mode: 'AUTO' },
+        { idempotencyKey: 'trade-mode-1' }
+      )
+    ).resolves.toEqual(setting('AUTO'));
+    expect(fake.calls[1].body).toEqual({ mode: 'AUTO' });
+    expect(fake.calls[1].headers['Content-Type']).toBe(
+      'application/merge-patch+json'
+    );
+    expect(fake.calls[1].headers['Idempotency-Key']).toBe('"trade-mode-1"');
+  });
+
+  it('pages the proposals and answers one by its opaque ID', async () => {
+    const page = v2('RebalanceProposalList', {
+      items: [proposal('WAITING')],
+      nextPageToken: 'next',
+    });
+    fake = fakeV2({
+      [`GET /theses/${THESIS}/rebalance-proposals`]: () => page,
+      [`POST /theses/${THESIS}/rebalance-proposals/${PROPOSAL}/accept`]: () =>
+        proposal('ACCEPTED'),
+      [`POST /theses/${THESIS}/rebalance-proposals/${PROPOSAL}/decline`]: [
+        () => problem(409, 'CONFLICT'),
+        () => proposal('DECLINED'),
+      ],
+    });
+
+    await expect(
+      client().theses.listRebalanceProposals(THESIS, {
+        pageSize: 5,
+        pageToken: 'prev',
+      })
+    ).resolves.toEqual(page);
+    expect(Object.fromEntries(fake.calls[0].query)).toEqual({
+      pageSize: '5',
+      pageToken: 'prev',
+    });
+    await expect(
+      client().theses.acceptRebalanceProposal(THESIS, PROPOSAL)
+    ).resolves.toEqual(proposal('ACCEPTED'));
+    expect(fake.calls[1].body).toBeUndefined();
+    // A proposal no longer waiting is CONFLICT, not retried.
+    await expect(
+      client().theses.declineRebalanceProposal(THESIS, PROPOSAL)
+    ).rejects.toMatchObject({ status: 409, code: 'CONFLICT' });
+    expect(fake.calls).toHaveLength(3);
+    await expect(
+      client().theses.declineRebalanceProposal(THESIS, PROPOSAL, {
+        idempotencyKey: 'decline-1',
+      })
+    ).resolves.toEqual(proposal('DECLINED'));
+    expect(fake.calls[3].headers['Idempotency-Key']).toBe('"decline-1"');
   });
 });

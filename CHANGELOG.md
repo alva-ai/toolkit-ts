@@ -295,6 +295,22 @@ resource:
   return's `allocation`. The client no longer checks that the server kept
   the weights: `/api/v2` refuses a member it does not know.
 
+- The trade mode and rebalance proposals of #227 are native `/api/v2`
+  methods on the generated types: `getTradeMode(id)` and
+  `setTradeMode(id, {mode})` return the `DecisionModeSetting` (`MANUAL`,
+  `AUTO` or `YOLO`; the route is `/decision-mode`);
+  `listRebalanceProposals(id, {pageSize, pageToken})` returns the
+  `RebalanceProposalList`; `acceptRebalanceProposal(id, proposalId)` and
+  `declineRebalanceProposal` return the `RebalanceProposal`. They take the
+  Thesis ID (`thesis_0…`), not its number; 0.39's `thesisRebalanceV2` mapping
+  (snake_case, epoch milliseconds, `long|short|none`) is gone. CLI
+  `thesis trade-mode get|set` and `thesis proposals list|accept|decline` print
+  those shapes; `--mode` takes manual, auto or yolo, and `--request-id` is the
+  optional Idempotency-Key of a write.
+- `watchpoints()` entries carry `condition` (a `WatchpointCondition` or
+  `null`) and a `ThesisVersion` carries `rebalance` (`null` except on a
+  rebalance Update), as the route answers.
+
 #### For You
 
 - `forYou.list(query)` returns the `FeedEntryList` page and

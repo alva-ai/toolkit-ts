@@ -138,6 +138,75 @@ export class ThesesResource {
     return this.client._v2Request('GET', v2Path`/theses/${id}/watchpoints`);
   }
 
+  /**
+   * Who decides a rebalance of one of the caller's Theses after a watchpoint
+   * condition triggers: the trade mode, which `/api/v2` calls the decision
+   * mode. MANUAL asks the author every time, AUTO publishes a confident
+   * rebalance and asks for the rest, YOLO publishes every rebalance without
+   * asking. Author only.
+   */
+  async getTradeMode(id: string): Promise<Schema<'DecisionModeSetting'>> {
+    return this.client._v2Request('GET', v2Path`/theses/${id}/decision-mode`);
+  }
+
+  /**
+   * Sets the trade mode for later proposals. Setting MANUAL again reverts
+   * nothing: only a new Update with the wanted positions restores a published
+   * rebalance. Author only.
+   */
+  async setTradeMode(
+    id: string,
+    patch: Schema<'DecisionModePatch'>,
+    options: ThesisWriteOptions = {}
+  ): Promise<Schema<'DecisionModeSetting'>> {
+    return this.client._v2Request(
+      'PATCH',
+      v2Path`/theses/${id}/decision-mode`,
+      { body: patch, idempotencyKey: options.idempotencyKey }
+    );
+  }
+
+  /** One page of the Thesis's rebalance proposals, newest first. Author only. */
+  async listRebalanceProposals(
+    id: string,
+    query: ThesisPageQuery = {}
+  ): Promise<Schema<'RebalanceProposalList'>> {
+    return this.client._v2Request(
+      'GET',
+      v2Path`/theses/${id}/rebalance-proposals`,
+      { query }
+    );
+  }
+
+  /**
+   * Accepts a waiting proposal: Backend publishes its rebalance Update. A
+   * proposal that is no longer waiting is CONFLICT. Author only.
+   */
+  async acceptRebalanceProposal(
+    id: string,
+    proposalId: string,
+    options: ThesisWriteOptions = {}
+  ): Promise<Schema<'RebalanceProposal'>> {
+    return this.client._v2Request(
+      'POST',
+      v2Path`/theses/${id}/rebalance-proposals/${proposalId}/accept`,
+      { idempotencyKey: options.idempotencyKey }
+    );
+  }
+
+  /** Declines a waiting proposal; nothing is published. Author only. */
+  async declineRebalanceProposal(
+    id: string,
+    proposalId: string,
+    options: ThesisWriteOptions = {}
+  ): Promise<Schema<'RebalanceProposal'>> {
+    return this.client._v2Request(
+      'POST',
+      v2Path`/theses/${id}/rebalance-proposals/${proposalId}/decline`,
+      { idempotencyKey: options.idempotencyKey }
+    );
+  }
+
   async create(
     body: Schema<'NewThesis'>,
     options: ThesisWriteOptions = {}

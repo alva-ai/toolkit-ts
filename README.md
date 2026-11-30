@@ -577,7 +577,11 @@ alva thesis version get --author-version-id <version-id>  # or --number <n> --ve
 alva thesis list --person <handle>     # or --person-name <name> / --user <handle>
 alva thesis list --ticker NVDA         # or --entity-id <id>; --cursor <nextPageToken>
 alva thesis related --id <thesis-id>
-alva thesis watchpoints --id <thesis-id>  # list the Thesis's current watchpoints: [{label, text, origin}]
+alva thesis watchpoints --id <thesis-id>  # list the Thesis's current watchpoints: [{label, text, origin, condition}]
+alva thesis trade-mode get --id <thesis-id>  # who decides a rebalance: {mode}
+alva thesis trade-mode set --id <thesis-id> --mode manual|auto|yolo
+alva thesis proposals list --id <thesis-id>  # rebalance proposals, newest first
+alva thesis proposals accept --id <thesis-id> --proposal <proposal-id>  # or decline
 alva functions <register|list|delete|invoke|allowance>
 alva secrets <create|list|get|update|delete>
 alva sdk <doc|partitions|partition-summary>

@@ -525,6 +525,108 @@ for (const [name, dispatch] of RUNTIMES) {
         expect(fake.calls).toHaveLength(0);
       }
     );
+
+    it('reads and sets the trade mode, and answers rebalance proposals', async () => {
+      const PROPOSAL = 'thesis_rebalance_proposal_0q7';
+      fake = fakeV2({
+        [`GET /theses/${THESIS}/decision-mode`]: () => ({ mode: 'MANUAL' }),
+        [`PATCH /theses/${THESIS}/decision-mode`]: () => ({ mode: 'YOLO' }),
+        [`GET /theses/${THESIS}/rebalance-proposals`]: () => ({
+          items: [],
+          nextPageToken: null,
+        }),
+        [`POST /theses/${THESIS}/rebalance-proposals/${PROPOSAL}/accept`]: () =>
+          problem(409, 'CONFLICT'),
+        [`POST /theses/${THESIS}/rebalance-proposals/${PROPOSAL}/decline`]:
+          () => problem(404, 'NOT_FOUND'),
+      });
+
+      await expect(
+        dispatch(client(), ['thesis', 'trade-mode', 'get', '--id', THESIS])
+      ).resolves.toEqual({ mode: 'MANUAL' });
+      await expect(
+        dispatch(client(), [
+          'thesis',
+          'trade-mode',
+          'set',
+          '--id',
+          THESIS,
+          '--mode',
+          'yolo',
+          '--request-id',
+          'mode-1',
+        ])
+      ).resolves.toEqual({ mode: 'YOLO' });
+      await expect(
+        dispatch(client(), [
+          'thesis',
+          'proposals',
+          'list',
+          '--id',
+          THESIS,
+          '--first',
+          '5',
+          '--cursor',
+          'prev',
+        ])
+      ).resolves.toEqual({ items: [], nextPageToken: null });
+      await expect(
+        dispatch(client(), [
+          'thesis',
+          'proposals',
+          'accept',
+          '--id',
+          THESIS,
+          '--proposal',
+          PROPOSAL,
+        ])
+      ).rejects.toMatchObject({ status: 409, code: 'CONFLICT' });
+      await expect(
+        dispatch(client(), [
+          'thesis',
+          'proposals',
+          'decline',
+          '--id',
+          THESIS,
+          '--proposal',
+          PROPOSAL,
+        ])
+      ).rejects.toMatchObject({ status: 404 });
+      expect(fake.calls.map((c) => [c.method, c.path])).toEqual([
+        ['GET', `/theses/${THESIS}/decision-mode`],
+        ['PATCH', `/theses/${THESIS}/decision-mode`],
+        ['GET', `/theses/${THESIS}/rebalance-proposals`],
+        ['POST', `/theses/${THESIS}/rebalance-proposals/${PROPOSAL}/accept`],
+        ['POST', `/theses/${THESIS}/rebalance-proposals/${PROPOSAL}/decline`],
+      ]);
+      expect(fake.calls[1].body).toEqual({ mode: 'YOLO' });
+      expect(fake.calls[1].headers['Idempotency-Key']).toBe('"mode-1"');
+      expect(Object.fromEntries(fake.calls[2].query)).toEqual({
+        pageSize: '5',
+        pageToken: 'prev',
+      });
+    });
+
+    it('refuses an unknown trade mode and a missing proposal before any request', async () => {
+      fake = fakeV2({});
+      await expect(
+        dispatch(client(), [
+          'thesis',
+          'trade-mode',
+          'set',
+          '--id',
+          THESIS,
+          '--mode',
+          'sometimes',
+        ])
+      ).rejects.toThrow(
+        "--mode must be one of manual, auto, yolo for 'thesis trade-mode set', got 'sometimes'"
+      );
+      await expect(
+        dispatch(client(), ['thesis', 'proposals', 'accept', '--id', THESIS])
+      ).rejects.toThrow("--proposal is required for 'thesis proposals accept'");
+      expect(fake.calls).toHaveLength(0);
+    });
   });
 
   describe(`${name} thesis reads`, () => {

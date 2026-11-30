@@ -28,6 +28,7 @@ export function aVersion(
     body: 'line one\r\nline two',
     summary: null,
     note: null,
+    rebalance: null,
     assets: [
       {
         assetId: ASSET,
