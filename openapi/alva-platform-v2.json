@@ -9565,6 +9565,17 @@
         ],
         "type": "object"
       },
+      "SecretValue": {
+        "properties": {
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "type": "object"
+      },
       "SendTaskMessageBody": {
         "additionalProperties": false,
         "properties": {
@@ -9827,6 +9838,32 @@
         "required": [
           "items",
           "nextPageToken"
+        ],
+        "type": "object"
+      },
+      "SessionToken": {
+        "properties": {
+          "accessToken": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tokenType": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accessToken",
+          "expiresAt",
+          "tokenType"
         ],
         "type": "object"
       },
@@ -17739,7 +17776,7 @@
     },
     "/me/data-skills-token": {
       "get": {
-        "description": "Requires market:read.",
+        "description": "Requires credentials:read.",
         "responses": {
           "200": {
             "content": {
@@ -17759,7 +17796,7 @@
     },
     "/me/data-skills-token/refresh": {
       "post": {
-        "description": "Requires market:read.",
+        "description": "Requires credentials:write.",
         "parameters": [
           {
             "description": "A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string.",
@@ -18857,6 +18894,36 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Deleted"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/me/secrets/{secretId}/value": {
+      "get": {
+        "description": "Requires credentials:read from an execution token; sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "secretId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/SecretID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecretValue"
                 }
               }
             },
@@ -20238,6 +20305,52 @@
             "$ref": "#/components/responses/Problem"
           }
         }
+      }
+    },
+    "/session-tokens": {
+      "post": {
+        "description": "Public: no credential is needed.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Authorization",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Dpop",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "pattern": "^(\"[!#-\\[\\]-~]{1,255}\"|[!#-\\[\\]-~]{1,255})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionToken"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": []
       }
     },
     "/sessions/{sessionId}/group-chat": {
