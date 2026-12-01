@@ -26,6 +26,9 @@ Alva run reaches the platform only with its execution token, which
 - `channelGroupSubscriptions.groupChat(sessionId)`,
   `subscribe(sessionId, automationId)` and
   `unsubscribe(sessionId, automationId)`.
+- `user.originSession()`: the Session ID and channel of the client's origin
+  session (`GET /api/v2/me/origin-session`, resolved by the server from
+  `X-Alva-Origin-Session-Id`).
 
 ### Changed
 
@@ -47,43 +50,63 @@ Alva run reaches the platform only with its execution token, which
   and `GET /api/v2/me/secrets/{secretId}/value`. That route answers only an
   execution token; an API key or a session gets 403
   `CREDENTIAL_NOT_ACCEPTED`, and only then is the value read from
-  `/api/v1`. It prints the `/api/v2` Secret with its `value` (adds `id`,
-  `prefix`, `valueLength` and `version`).
+  `/api/v1`. It prints the `/api/v2` Secret with its `value`: `name`,
+  `value`, `createdAt` and `updatedAt` stay, and `id`, `prefix`,
+  `valueLength` and `version` are added.
 - `alva alert group list|enable|disable`: `/api/v1/channel/group-subscriptions`
-  → `GET /api/v2/sessions/{sessionId}/group-chat`, `POST
-/api/v2/sessions/{sessionId}/group-subscriptions` and `DELETE
-.../group-subscriptions/{automationId}`. `--automation-ids` takes one
-  Automation ID (was a numeric feed ID); `list --json` prints the
-  `GroupChat`, `enable` and `disable` the `GroupSubscriptionChange`
-  (`applied`, `reason`). The group is `ALVA_SESSION_ID`, as a Session ID; the
-  CLI encodes a numeric origin session into one until the sandbox passes the
-  ID itself.
-- `alva trading subscribe --execute-latest`: `POST /api/v1/trading/subscribe`
-  → `POST /api/v2/broker-accounts/{accountId}/trade-subscriptions` with
-  `initialOrders: FOLLOW_LATEST_SIGNAL`. It takes the IDs and
-  `--signal-source-id` plain `subscribe` takes; `--source-username` and
-  `--source-feed` are refused. The platform refuses `FOLLOW_LATEST_SIGNAL`
-  for now (400 `INVALID_ARGUMENT`, "choose NONE").
+  → `GET /api/v2/me/origin-session` (the server resolves the group's
+  `ALVA_SESSION_ID` to its Session ID), then `GET
+/api/v2/sessions/{sessionId}/group-chat`, `POST
+.../group-subscriptions` or `DELETE .../group-subscriptions/{automationId}`.
+  `--automation-ids` takes one Automation ID (`automation_0…`, as `alert
+group list` and the other 1.x commands print it); a numeric feed ID is
+  refused with a usage error. `list --json` prints the `GroupChat`, `enable`
+  and `disable` the `GroupSubscriptionChange` (`applied`, `reason`).
 - Playbook links in `alva playbooks` output use `client.webOrigin`.
 
-### Removed
+### Deprecated
 
-- `client.v1.steward`, `client.v1.channelGroupSubscriptions` and
-  `client.v1.trading`, with their 0.x types (`StewardDecideParams` and the
-  other `Steward*` params, `ChannelGroupSubscription*`,
-  `V1ChannelGroupSubscriptionsResource`, `V1TradingResource`,
-  `SubscribeExecutingLatestParams`, `TradingSubscription`): they moved back
-  to `client.steward`, `client.channelGroupSubscriptions` and
-  `client.trading.subscribe(accountId, { initialOrders:
-'FOLLOW_LATEST_SIGNAL', ... })`.
+- `client.v1.steward` (GraphQL): use `client.steward`. The exported
+  `StewardResource` class and the `Steward*` param types are still the
+  GraphQL ones.
+- `client.v1.channelGroupSubscriptions`: use `client.channelGroupSubscriptions`
+  with the Session ID `user.originSession()` resolves.
+
+Both stay until the next major version, and they fail under an Alva run's
+execution token, which GraphQL and `/api/v1` refuse.
 
 ### Still on `/api/v1`
 
+- `alva trading subscribe --execute-latest` (`client.v1.trading.subscribe`,
+  with `--source-username`, `--source-feed` and numeric IDs): Backend
+  refuses `initialOrders: FOLLOW_LATEST_SIGNAL` on `/api/v2` for now. It
+  moves when Backend accepts that mode.
 - Feed notification history by owner and name (`notification-history
 list-feed`, `alert history --automation <owner/name>`),
   `subscriptions.subscribeFeed` and `unsubscribeFeed` (`alert enable|disable
 --automation`): `/api/v2` has no Automation lookup by owner and name yet.
   `alert history --automation-id` is on `/api/v2`.
+
+### Callers of the changed output
+
+Checked on 2026-12-01:
+
+- **`alva steward`.** No current caller parses its output or passes it
+  numeric delivery IDs or UUID run IDs:
+  - Backend routes every new steward alert to a Backend executor;
+    `StoreStewardInput`, the old Agent Inbox path, has no caller;
+  - the Daily Brief runners call `/api/v2/steward` directly with Digest IDs
+    (`steward_api.js`);
+  - the Slim Skill steward references name no `alva steward` command.
+
+  sdk-monorepo's Toolkit Dispatch artifact test asserts the 0.39 GraphQL
+  calls and output, so it changes when Dispatch vendors 1.x.
+
+- **`alva secrets get`.** The skills show the command and read no field.
+- **`alva alert group`.** sandbox-agent-ts `config/profiles/CHANNEL_GROUP.md`
+  (and its test `src/agent.test.ts`) teaches `--automation-ids <feed_id>`.
+  It should say `<automation_id>`, the ID `alva alert group list` prints.
+  The public Alva skill does not cover `alert group`.
 
 ## 1.0.0 (unreleased)
 

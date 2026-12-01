@@ -18,6 +18,26 @@ describe('UserResource', () => {
     expect(fake.calls.map((c) => `${c.method} ${c.path}`)).toEqual(['GET /me']);
   });
 
+  it('originSession() sends the origin session number and returns its Session ID', async () => {
+    const fake = fakeV2({
+      'GET /me/origin-session': () => ({
+        id: 'session_0abc',
+        channelId: 'channel_0ch',
+      }),
+    });
+    restore = fake.restore;
+    const c = new AlvaClient({
+      apiKey: 'key',
+      baseUrl: 'https://api.test',
+      originSessionId: '123',
+    });
+    expect(await c.user.originSession()).toEqual({
+      id: 'session_0abc',
+      channelId: 'channel_0ch',
+    });
+    expect(fake.calls[0].headers['X-Alva-Origin-Session-Id']).toBe('123');
+  });
+
   it('_username() reads the account once and retries after a failure', async () => {
     const fake = fakeV2({
       'GET /me': [() => problem(400, 'INVALID_ARGUMENT'), () => aMe()],

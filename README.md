@@ -114,14 +114,16 @@ shapes as they are. CLIs and SDKs still on 0.x keep working against
   `schedules.put(channelId, body)`, Session Inbox ones
   `schedules.putSession(body)`, both with a
   `rule: { kind: 'AT' | 'EVERY' | 'CRON', ... }`. The push steward is
-  `client.steward` (`/api/v2/steward`, StewardDelivery and Digest IDs).
+  `client.steward` (`/api/v2/steward`, StewardDelivery and Digest IDs);
+  `client.v1.steward` is deprecated.
 - **Follows and alerts.** The watchlist takes Asset IDs
   (`follows.followAssets(ids)`; the CLI resolves tickers);
   `subscriptions.subscribeBatch({ automationIds })` and alert history
   `notifications.list({ automationId })` take Automation IDs. By owner and
   name, use `client.v1.subscriptions` and `client.v1.notifications`. An IM
   group's alerts are `channelGroupSubscriptions.groupChat`, `subscribe` and
-  `unsubscribe`, by Session ID and Automation ID.
+  `unsubscribe`, by Session ID (`user.originSession()` resolves the
+  sandbox's origin session) and Automation ID.
 - **Account.** `user.me()` returns `Me`; secrets, service accounts,
   feedback and notification preferences return their `/api/v2` schemas. A
   secret's value is `secrets.getByName(name)`: `/api/v2` under an Alva run's
@@ -471,7 +473,7 @@ const response = await udf.call('analyze', { ticker: 'AAPL' });
 
 | Resource                           | Methods                                                                                                                                                                                                                                                                                                 |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `client.user`                      | `me()`                                                                                                                                                                                                                                                                                                  |
+| `client.user`                      | `me()`, `originSession()`                                                                                                                                                                                                                                                                               |
 | `client.fs`                        | `read()`, `write()`, `stat()`, `readdir()`, `mkdir()`, `remove()`, `rename()`, `copy()`, `symlink()`, `readlink()`, `chmod()`, `grant()`, `revoke()`                                                                                                                                                    |
 | `client.run`                       | `execute()`                                                                                                                                                                                                                                                                                             |
 | `client.deploy`                    | `create()`, `list()`, `get()`, `update()`, `delete()`, `pause()`, `resume()`, `trigger()`, `listRuns()`, `runStats()`, `getDispatch()`, `getRunLogs()`                                                                                                                                                  |
@@ -506,7 +508,7 @@ const response = await udf.call('analyze', { ticker: 'AAPL' });
 | `client.comments`                  | `create()`, `pin()`, `unpin()`                                                                                                                                                                                                                                                                          |
 | `client.remix`                     | `save()`                                                                                                                                                                                                                                                                                                |
 | `client.steward`                   | `decide()`, `forward()`, `sendMessage()`, `recordBriefing()`, `heldDeliveries()`, `digest()`, `digestPendingDeliveries()`, `digestFirstContext()`, `publishDigest()`                                                                                                                                    |
-| `client.v1`                        | `secrets.get()`, `notifications.listFeed()`, `subscriptions.subscribeFeed()`, `subscriptions.unsubscribeFeed()`, `fs`, `playbooks`, `playbookSkills` (0.x shapes; CHANGELOG, "Moved to `client.v1`")                                                                                                    |
+| `client.v1`                        | `secrets.get()`, `notifications.listFeed()`, `subscriptions.subscribeFeed()`, `subscriptions.unsubscribeFeed()`, `fs`, `trading.subscribe()`, `playbooks`, `playbookSkills`; deprecated: `steward`, `channelGroupSubscriptions` (0.x shapes; CHANGELOG, "Moved to `client.v1`")                         |
 
 ### Error Handling
 

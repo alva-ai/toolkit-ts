@@ -116,8 +116,28 @@ export {
 } from './resources/deploy.js';
 export {
   StewardResource,
-  type StewardInboxQuery,
-  type StewardWriteOptions,
+  type StewardBriefedParams,
+  type StewardDigestRun,
+  type StewardDigestRunParams,
+  type StewardDigestRunState,
+  type StewardDecideParams,
+  type StewardDecision,
+  type StewardForwardParams,
+  type StewardPendingItem,
+  type StewardPendingPage,
+  type StewardPendingPageParams,
+  type StewardPendingFullParams,
+  type StewardPendingParams,
+  type StewardPendingResult,
+  type StewardSendParams,
+  type StewardSendDigestRunParams,
+  type StewardTarget,
+} from './v1/steward.js';
+// client.steward (/api/v2/steward). The exported StewardResource class is
+// still the deprecated GraphQL one of client.v1.steward.
+export type {
+  StewardInboxQuery,
+  StewardWriteOptions,
 } from './resources/steward.js';
 export {
   ChannelGroupSubscriptionsResource,
@@ -153,6 +173,16 @@ export type {
   FsChmodParams,
   FsGrantParams,
   FsRevokeParams,
+  ChannelGroupSubscriptionTargetType,
+  ChannelGroupSubscriptionTarget,
+  ChannelGroupSubscription,
+  ChannelGroupCallerInfo,
+  ChannelGroupAdminInfo,
+  ChannelGroupSubscriptionSessionParams,
+  ChannelGroupSubscriptionMutationParams,
+  ChannelGroupSubscriptionContextResponse,
+  ChannelGroupSubscriptionListResponse,
+  ChannelGroupSubscriptionMutationResponse,
 } from './types.js';
 export type {
   SkillDoc,
@@ -167,6 +197,11 @@ export type { RunOptions } from './resources/run.js';
 export { XResource } from './resources/x.js';
 
 export type { TradeOptions } from './resources/trading.js';
+export {
+  V1TradingResource,
+  type SubscribeExecutingLatestParams,
+  type TradingSubscription,
+} from './v1/trading.js';
 
 export {
   FollowsResource,
@@ -176,4 +211,5 @@ export {
   SubscriptionsResource,
   type SubscriptionWriteOptions,
 } from './resources/subscriptions.js';
+export { V1ChannelGroupSubscriptionsResource } from './v1/channelGroupSubscriptions.js';
 export { V1SubscriptionsResource } from './v1/subscriptions.js';

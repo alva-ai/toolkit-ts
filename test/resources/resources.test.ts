@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { RunResource } from '../../src/resources/run.js';
 import { AlertsResource } from '../../src/resources/alerts.js';
+import { V1ChannelGroupSubscriptionsResource } from '../../src/v1/channelGroupSubscriptions.js';
 import { FunctionsResource } from '../../src/resources/functions.js';
 import { CreditsResource } from '../../src/resources/credits.js';
 import { AlvaClient } from '../../src/client.js';
+import { AlvaError } from '../../src/error.js';
 import { fakeV2, problem } from '../fakeV2.js';
 import { allowance, creditEntry, PLAYBOOK, wallet } from '../billingV2.js';
 import { page } from '../marketV2.js';
@@ -374,6 +376,83 @@ describe('NotificationsResource', () => {
       '/api/v1/feed/alice/btc-ema/notifications',
       { query: { since_time: '1700000000' } }
     );
+  });
+});
+
+describe('client.v1.channelGroupSubscriptions', () => {
+  it('context() sends GET /api/v1/channel/group-subscriptions/context', async () => {
+    const client = makeClient();
+    const groups = new V1ChannelGroupSubscriptionsResource(client);
+    await groups.context({ session_id: '2047213140224270336' });
+    expect(client._request).toHaveBeenCalledWith(
+      'GET',
+      '/api/v1/channel/group-subscriptions/context',
+      {
+        query: { session_id: '2047213140224270336' },
+      }
+    );
+  });
+
+  it('list() sends GET /api/v1/channel/group-subscriptions', async () => {
+    const client = makeClient();
+    const groups = new V1ChannelGroupSubscriptionsResource(client);
+    await groups.list({ session_id: '2047213140224270336' });
+    expect(client._request).toHaveBeenCalledWith(
+      'GET',
+      '/api/v1/channel/group-subscriptions',
+      {
+        query: { session_id: '2047213140224270336' },
+      }
+    );
+  });
+
+  it('subscribe() preserves int64 session id in raw JSON', async () => {
+    const client = makeClient();
+    const groups = new V1ChannelGroupSubscriptionsResource(client);
+    await groups.subscribe({
+      session_id: '2047213140224270336',
+      target_type: 'feed',
+      target_id: '8169',
+    });
+    expect(client._request).toHaveBeenCalledWith(
+      'POST',
+      '/api/v1/channel/group-subscriptions',
+      {
+        jsonBody:
+          '{"session_id":2047213140224270336,"target_type":"feed","target_id":8169}',
+      }
+    );
+  });
+
+  it('unsubscribe() sends DELETE /api/v1/channel/group-subscriptions', async () => {
+    const client = makeClient();
+    const groups = new V1ChannelGroupSubscriptionsResource(client);
+    await groups.unsubscribe({
+      session_id: '2047213140224270336',
+      target_type: 'feed',
+      target_id: '42',
+    });
+    expect(client._request).toHaveBeenCalledWith(
+      'DELETE',
+      '/api/v1/channel/group-subscriptions',
+      {
+        jsonBody:
+          '{"session_id":2047213140224270336,"target_type":"feed","target_id":42}',
+      }
+    );
+  });
+
+  it('rejects unsafe numeric ids before JSON serialization can round them', async () => {
+    const client = makeClient();
+    const groups = new V1ChannelGroupSubscriptionsResource(client);
+    await expect(
+      groups.subscribe({
+        session_id: 2047213140224270300,
+        target_type: 'feed',
+        target_id: 8169,
+      })
+    ).rejects.toBeInstanceOf(AlvaError);
+    expect(client._request).not.toHaveBeenCalled();
   });
 });
 

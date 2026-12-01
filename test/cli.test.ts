@@ -134,6 +134,9 @@ function makeClient(
   client.user.me = vi
     .fn()
     .mockResolvedValue(aMe({ toolkitMinVersion: '0.1.0' }));
+  client.user.originSession = vi
+    .fn()
+    .mockResolvedValue({ id: 'session_0grp', channelId: null });
   client.fs.read = vi.fn().mockResolvedValue(fileContent('hello'));
   client.fs.stat = vi.fn().mockResolvedValue({ name: 'f', sizeBytes: 0 });
   client.fs.readdir = vi.fn().mockResolvedValue({ entries: [] });
@@ -4903,9 +4906,10 @@ describe('CLI dispatch — FEED alerts and playbook follows (mono-meta#584 W3)',
       })
     );
     const result = await dispatch(client, ['alert', 'group', 'list']);
-    // The sandbox's numeric origin session 123, as its Session ID.
+    // The server resolves the origin session 123 to its Session ID.
+    expect(client.user.originSession).toHaveBeenCalled();
     expect(client.channelGroupSubscriptions.groupChat).toHaveBeenCalledWith(
-      'session_001xg'
+      'session_0grp'
     );
     expect(client.alerts.list).not.toHaveBeenCalled();
     expect(result).toBe(
@@ -5052,7 +5056,7 @@ describe('CLI dispatch — FEED alerts and playbook follows (mono-meta#584 W3)',
   });
 
   it('enables and disables current group alerts by automation id', async () => {
-    const client = makeClient('session_0grp', 'channel_group');
+    const client = makeClient('123', 'channel_group');
     await dispatch(client, [
       'alert',
       'group',
@@ -5119,12 +5123,56 @@ describe('CLI dispatch — FEED alerts and playbook follows (mono-meta#584 W3)',
     expect(client.channelGroupSubscriptions.groupChat).not.toHaveBeenCalled();
   });
 
-  it('refuses an attached group session that is no Session ID or number', async () => {
-    const client = makeClient('task_001xg', 'channel_group');
+  it('refuses an attached group session that is not a number', async () => {
+    const client = makeClient('session_0grp', 'channel_group');
     await expect(dispatch(client, ['alert', 'group', 'list'])).rejects.toThrow(
-      /must be a Session ID or a positive integer/
+      /must be a positive integer/
     );
-    expect(client.channelGroupSubscriptions.groupChat).not.toHaveBeenCalled();
+    expect(client.user.originSession).not.toHaveBeenCalled();
+  });
+
+  it('refuses a numeric feed ID for group alerts before any request', async () => {
+    const client = makeClient('123', 'channel_group');
+    await expect(
+      dispatch(client, ['alert', 'group', 'enable', '--automation-ids', '42'])
+    ).rejects.toThrow(
+      /takes an Automation ID .* numeric feed IDs are no longer accepted/
+    );
+    expect(client.user.originSession).not.toHaveBeenCalled();
+    expect(client.channelGroupSubscriptions.subscribe).not.toHaveBeenCalled();
+  });
+
+  it('resolves the group Session ID on the server from the origin session header', async () => {
+    const fake = fakeV2({
+      'GET /me/origin-session': () => ({ id: 'session_0grp', channelId: null }),
+      'POST /sessions/session_0grp/group-subscriptions': () => aGroupChange(),
+    });
+    try {
+      const client = new AlvaClient({
+        apiKey: 'k',
+        originSessionId: '2047213140224270336',
+        originSessionKind: 'channel_group',
+      });
+      expect(
+        await dispatch(client, [
+          'alert',
+          'group',
+          'enable',
+          '--automation-ids',
+          'automation_0a',
+        ])
+      ).toEqual(aGroupChange());
+      expect(fake.calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+        'GET /me/origin-session',
+        'POST /sessions/session_0grp/group-subscriptions',
+      ]);
+      expect(fake.calls[0].headers['X-Alva-Origin-Session-Id']).toBe(
+        '2047213140224270336'
+      );
+      expect(fake.calls[1].body).toEqual({ automationId: 'automation_0a' });
+    } finally {
+      fake.restore();
+    }
   });
 
   it('does not accept an explicit session id for alert group commands', async () => {

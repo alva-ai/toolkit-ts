@@ -3,7 +3,6 @@ import { AlvaClient } from '../client.js';
 import { AlvaError, CliUsageError } from '../error.js';
 import { DECIMAL_PATTERN, type Schema, type V2Query } from '../platformApi.js';
 import { allPages } from './pages.js';
-import { groupSessionId } from './groupSession.js';
 import { parseTickers, resolveTickers } from './watchlist.js';
 import { optionalRfc3339Flag, rfc3339Flag } from './timeFlags.js';
 import { parseCommand, type ParsedCommand } from './commandSchema.js';
@@ -1626,10 +1625,10 @@ Subscribe flags:
   --signal-source-id <id>      The feed's Automation ID (required)
   --playbook-id <id>           Playbook ID (required)
   --playbook-version <ver>     Playbook version (optional)
-  --execute-latest             Also place orders from the feed's latest signal
-                               now (initialOrders FOLLOW_LATEST_SIGNAL; the
-                               default is NONE). The platform refuses it for
-                               now with INVALID_ARGUMENT.
+  --execute-latest             Also execute the feed's latest signal now. This
+                               stays on /api/v1 and takes its numeric account
+                               and Playbook IDs, with --source-username,
+                               --source-feed and --playbook-version.
 
 Unsubscribe flags:
   --subscription-id <id>       Trade subscription ID (required)
@@ -2144,32 +2143,35 @@ function hasV2Credential(client: AlvaClient): boolean {
   return Boolean(client.apiKey) || client.brokered;
 }
 
-/** The Session ID of the attached group (ALVA_SESSION_ID; see groupSession.ts). */
-function requireCurrentGroupAlertSessionID(
+/**
+ * Checks that the command runs for an attached group. The sandbox holds the
+ * group's numeric origin session (ALVA_SESSION_ID), which the client sends
+ * as X-Alva-Origin-Session-Id; GET /me/origin-session resolves it to the
+ * Session ID (client.user.originSession).
+ */
+function requireCurrentGroupAlertOrigin(
   client: AlvaClient,
   command: string
-): string {
+): void {
   if (client.originSessionKind !== 'channel_group') {
     throw new CliUsageError(
       `'${command}' is only available inside an external IM-group sandbox`,
       'alert'
     );
   }
-  const origin = client.originSessionId;
-  if (origin === undefined) {
+  const sessionID = client.originSessionId;
+  if (sessionID === undefined) {
     throw new CliUsageError(
       `current group session is unavailable for '${command}'`,
       'alert'
     );
   }
-  const sessionID = groupSessionId(origin);
-  if (sessionID === undefined) {
+  if (!/^[1-9]\d*$/.test(sessionID)) {
     throw new CliUsageError(
-      `current group session must be a Session ID or a positive integer for '${command}', got '${origin}'`,
+      `current group session must be a positive integer for '${command}', got '${sessionID}'`,
       'alert'
     );
   }
-  return sessionID;
 }
 
 function requireSingleGroupAlertAutomationID(
@@ -2192,6 +2194,12 @@ function requireSingleGroupAlertAutomationID(
   if (ids.length !== 1) {
     throw new CliUsageError(
       `Group alerts require exactly one --automation-ids value (an Automation ID) for '${command}'`,
+      'alert'
+    );
+  }
+  if (/^\d+$/.test(ids[0]!)) {
+    throw new CliUsageError(
+      `--automation-ids takes an Automation ID (automation_0…, as 'alert group list' prints it) since toolkit 1.1; numeric feed IDs are no longer accepted for '${command}', got '${ids[0]}'`,
       'alert'
     );
   }
@@ -5704,7 +5712,18 @@ export async function executeParsedCommand(
               'alert'
             );
           }
-          const sessionID = requireCurrentGroupAlertSessionID(client, command);
+          if (leaf !== 'list' && leaf !== 'enable' && leaf !== 'disable') {
+            throw new CliUsageError(
+              `Unknown subcommand: alert group ${leaf}`,
+              'alert'
+            );
+          }
+          requireCurrentGroupAlertOrigin(client, command);
+          const automationID =
+            leaf === 'enable' || leaf === 'disable'
+              ? requireSingleGroupAlertAutomationID(flags, command)
+              : undefined;
+          const sessionID = (await client.user.originSession()).id;
           switch (leaf) {
             case 'list': {
               const result =
@@ -5716,12 +5735,12 @@ export async function executeParsedCommand(
             case 'enable':
               return client.channelGroupSubscriptions.subscribe(
                 sessionID,
-                requireSingleGroupAlertAutomationID(flags, command)
+                automationID!
               );
             case 'disable':
               return client.channelGroupSubscriptions.unsubscribe(
                 sessionID,
-                requireSingleGroupAlertAutomationID(flags, command)
+                automationID!
               );
             default:
               throw new CliUsageError(
@@ -6074,10 +6093,28 @@ export async function executeParsedCommand(
             'playbook-id',
             'trading subscribe'
           );
-          retiredFlags(flags, 'trading subscribe', {
-            'source-username': "--signal-source-id (the feed's Automation ID)",
-            'source-feed': "--signal-source-id (the feed's Automation ID)",
-          });
+          if (boolFlag(flags['execute-latest'])) {
+            // /api/v2 does not execute the latest signal yet (client.v1).
+            return client.v1.trading.subscribe({
+              accountId,
+              sourceUsername: requireFlag(
+                flags,
+                'source-username',
+                'trading subscribe --execute-latest'
+              ),
+              sourceFeed: requireFlag(
+                flags,
+                'source-feed',
+                'trading subscribe --execute-latest'
+              ),
+              playbookId,
+              playbookVersion: requireFlag(
+                flags,
+                'playbook-version',
+                'trading subscribe --execute-latest'
+              ),
+            });
+          }
           if (flags['signal-source-id'] === undefined) {
             throw new CliUsageError(
               "--signal-source-id (the feed's Automation ID) is required for 'trading subscribe'; a feed is no longer found by --source-username and --source-feed",
@@ -6088,9 +6125,7 @@ export async function executeParsedCommand(
             playbookId,
             signalSourceId: flags['signal-source-id'],
             playbookVersion: flags['playbook-version'],
-            initialOrders: boolFlag(flags['execute-latest'])
-              ? 'FOLLOW_LATEST_SIGNAL'
-              : 'NONE',
+            initialOrders: 'NONE',
           });
         }
         case 'unsubscribe':
