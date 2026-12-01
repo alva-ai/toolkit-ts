@@ -489,6 +489,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/automations/by-name/{owner}/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires automation:read. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    owner: string;
+                    name: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Automation"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/automations/{automationId}": {
         parameters: {
             query?: never;
@@ -3138,6 +3178,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/automation-onboardings/{flow}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires automation:read. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    flow: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AutomationOnboarding"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/automations": {
         parameters: {
             query?: never;
@@ -3440,7 +3519,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Requires market:read. */
+        /** @description Requires credentials:read. */
         get: {
             parameters: {
                 query?: never;
@@ -3479,7 +3558,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Requires market:read. */
+        /** @description Requires credentials:write. */
         post: {
             parameters: {
                 query?: never;
@@ -4274,7 +4353,30 @@ export interface paths {
                 default: components["responses"]["Problem"];
             };
         };
-        delete?: never;
+        /** @description Requires automation:write. */
+        delete: {
+            parameters: {
+                query: {
+                    automationId: components["schemas"]["AutomationID"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -4571,6 +4673,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/secrets/{secretId}/value": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires credentials:read from an execution token; sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    secretId: components["schemas"]["SecretID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SecretValue"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/service-accounts": {
         parameters: {
             query?: never;
@@ -4764,6 +4905,190 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/signal-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires social:read. */
+        get: {
+            parameters: {
+                query?: {
+                    pageSize?: number;
+                    pageToken?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SourcePoolEntryList"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        /** @description Requires social:write. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string. */
+                    "Idempotency-Key"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SignalSourceToAdd"];
+                };
+            };
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SourcePoolEntry"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/signal-sources/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires social:read. */
+        get: {
+            parameters: {
+                query: {
+                    q: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SearchSignalSourcesResponse"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/signal-sources/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires social:read. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SignalSourceSummary"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/signal-sources/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires social:write. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string. */
+                    "Idempotency-Key"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SyncSignalSourcesResponse"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/tasks": {
         parameters: {
             query?: never;
@@ -4857,6 +5182,43 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["SignalPreferences"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/today-deck": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires channel:read. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TodayDeck"];
                     };
                 };
                 default: components["responses"]["Problem"];
@@ -5932,6 +6294,48 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["SessionSchedule"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Public: no credential is needed. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    Authorization?: string;
+                    Dpop?: string;
+                    /** @description A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string. */
+                    "Idempotency-Key"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SessionToken"];
                     };
                 };
                 default: components["responses"]["Problem"];
@@ -7188,6 +7592,114 @@ export interface paths {
         };
         trace?: never;
     };
+    "/theses/{thesisId}/my-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires content:read. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    thesisId: components["schemas"]["ThesisID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MySources"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Requires content:write. */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string. */
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    thesisId: components["schemas"]["ThesisID"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/merge-patch+json": components["schemas"]["MySourcesPatch"];
+                };
+            };
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MySources"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        trace?: never;
+    };
+    "/theses/{thesisId}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires content:read. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    thesisId: components["schemas"]["ThesisID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThesisOverview"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/theses/{thesisId}/rebalance-proposals": {
         parameters: {
             query?: never;
@@ -8372,6 +8884,17 @@ export interface components {
         };
         /** @description The ID of an Automation. */
         AutomationID: string;
+        AutomationOnboarding: {
+            automationId: components["schemas"]["AutomationID"] | null;
+            cronjobId: components["schemas"]["CronjobID"] | null;
+            errorCode: string | null;
+            errorMessage: string | null;
+            flow: string;
+            state: components["schemas"]["AutomationOnboardingState"];
+            updatedAt: components["schemas"]["DateTime"] | null;
+        };
+        /** @enum {string} */
+        AutomationOnboardingState: "NOT_STARTED" | "INSTALLING" | "READY" | "FAILED";
         AutomationPin: {
             automationId: components["schemas"]["AutomationID"];
             /** Format: int32 */
@@ -9428,6 +9951,12 @@ export interface components {
             amount: components["schemas"]["Decimal"] | null;
             currency: string;
         };
+        MySources: {
+            enabled: boolean;
+        };
+        MySourcesPatch: {
+            enabled?: boolean;
+        };
         NarrativeChange: {
             asOf: components["schemas"]["Date"] | null;
             generatedAt: components["schemas"]["DateTime"] | null;
@@ -9879,6 +10408,8 @@ export interface components {
             session: components["schemas"]["TradingSession"];
         };
         /** @enum {string} */
+        QuoteSpeakerStatus: "NAMED" | "UNNAMED" | "UNAVAILABLE" | "UNKNOWN";
+        /** @enum {string} */
         RebalanceDecider: "AUTHOR" | "AUTO" | "YOLO" | "UNKNOWN";
         /** @enum {string} */
         RebalanceImportance: "MAJOR" | "NOTABLE" | "MINOR" | "UNKNOWN";
@@ -10117,6 +10648,9 @@ export interface components {
         ScheduleStatus: "ACTIVE" | "PAUSED" | "COMPLETED" | "FAILED";
         /** @description The ID of a SdkPartition. */
         SdkPartitionID: string;
+        SearchSignalSourcesResponse: {
+            candidates: components["schemas"]["SignalSourceCandidate"][];
+        };
         SearchWarning: {
             path: string;
             reason: string;
@@ -10137,6 +10671,9 @@ export interface components {
         SecretList: {
             items: components["schemas"]["Secret"][];
             nextPageToken: string | null;
+        };
+        SecretValue: {
+            value: string;
         };
         SendTaskMessageBody: {
             expectedTurnId?: string | null;
@@ -10189,6 +10726,11 @@ export interface components {
             items: components["schemas"]["SessionSchedule"][];
             nextPageToken: string | null;
         };
+        SessionToken: {
+            accessToken: string;
+            expiresAt: components["schemas"]["DateTime"] | null;
+            tokenType: string;
+        };
         SetAllowanceBody: {
             credits: components["schemas"]["Decimal"];
             playbookId: components["schemas"]["PlaybookID"];
@@ -10199,16 +10741,25 @@ export interface components {
             value: string;
         };
         Signal: {
+            clip: components["schemas"]["SignalClip"] | null;
             evidence: string | null;
             explanation: string;
             id: components["schemas"]["SignalID"];
             informationKind: string;
+            name: string | null;
             publishedAt: components["schemas"]["DateTime"] | null;
+            quoteSpeaker: components["schemas"]["SignalQuoteSpeaker"] | null;
             source: components["schemas"]["SignalSource"];
             stance: components["schemas"]["SignalStance"];
             statement: string;
             thesisId: components["schemas"]["ThesisID"];
             versionId: components["schemas"]["ThesisVersionID"];
+        };
+        SignalClip: {
+            /** Format: int64 */
+            endSeconds: number | null;
+            /** Format: int64 */
+            startSeconds: number;
         };
         /** @description The ID of a Signal. */
         SignalID: string;
@@ -10232,11 +10783,49 @@ export interface components {
             kinds?: components["schemas"]["SignalKind"][];
             minImportance?: components["schemas"]["SignalMinImportance"];
         };
+        SignalQuoteSpeaker: {
+            name: string | null;
+            status: components["schemas"]["QuoteSpeakerStatus"];
+        };
         SignalSource: {
+            openUrl: string | null;
             publishedAt: components["schemas"]["DateTime"] | null;
+            publisher: components["schemas"]["SignalSourcePublisher"] | null;
             title: string;
             type: string;
             url: string | null;
+        };
+        SignalSourceCandidate: {
+            avatarUrl: string;
+            bio: string;
+            handle: string;
+            id: components["schemas"]["XAccountID"];
+            name: string;
+            status: components["schemas"]["SignalSourceCandidateStatus"];
+        };
+        /** @enum {string} */
+        SignalSourceCandidateStatus: "NEW" | "IN_MY_POOL_SELECTED" | "IN_MY_POOL_PENDING" | "NOT_ACCEPTED" | "SELECTED_ELSEWHERE";
+        SignalSourcePublisher: {
+            domain: string;
+            name: string;
+        };
+        /** @enum {string} */
+        SignalSourceReason: "NOT_INVESTING" | "LOW_QUALITY" | "UNAVAILABLE" | "OTHER";
+        /** @enum {string} */
+        SignalSourceStatus: "SELECTED" | "PENDING" | "NOT_ACCEPTED";
+        SignalSourceSummary: {
+            /** Format: int32 */
+            pendingCount: number;
+            /** Format: int32 */
+            selectedCount: number;
+            sync: components["schemas"]["SignalSourceSync"];
+            syncedAt: components["schemas"]["DateTime"] | null;
+        };
+        /** @enum {string} */
+        SignalSourceSync: "NONE" | "QUEUED" | "OK" | "FAILED" | "UNAUTHORIZED";
+        SignalSourceToAdd: {
+            handle?: string;
+            xAccountId?: components["schemas"]["XAccountID"] | null;
         };
         /** @enum {string} */
         SignalStance: "SUPPORTS" | "REFUTES" | "MIXED" | "UNKNOWN";
@@ -10307,6 +10896,19 @@ export interface components {
             ref: string;
             title?: string | null;
             url?: string;
+        };
+        SourcePoolEntry: {
+            fromFollow: boolean;
+            fromManual: boolean;
+            handle: string;
+            id: components["schemas"]["XAccountID"];
+            name: string;
+            reason: components["schemas"]["SignalSourceReason"] | null;
+            status: components["schemas"]["SignalSourceStatus"];
+        };
+        SourcePoolEntryList: {
+            items: components["schemas"]["SourcePoolEntry"][];
+            nextPageToken: string | null;
         };
         /** @enum {string} */
         SourceType: "NEWS" | "X" | "REDDIT" | "YOUTUBE" | "PODCAST" | "EARNINGS" | "FILING" | "WEB" | "MARKET_DATA" | "UNKNOWN";
@@ -10469,6 +11071,9 @@ export interface components {
         SymlinkRequest: {
             linkPath: string;
             targetPath: string;
+        };
+        SyncSignalSourcesResponse: {
+            sync: components["schemas"]["SignalSourceSync"];
         };
         /** @enum {string} */
         TargetAutomationStatus: "ACTIVE" | "PAUSED" | "UNSPECIFIED";
@@ -10642,6 +11247,21 @@ export interface components {
             items: components["schemas"]["Thesis"][];
             nextPageToken: string | null;
         };
+        ThesisOverview: {
+            challenges: components["schemas"]["ThesisOverviewItem"][];
+            days: components["schemas"]["ThesisOverviewDay"][];
+            supports: components["schemas"]["ThesisOverviewItem"][];
+            updatedDate: components["schemas"]["Date"] | null;
+        };
+        ThesisOverviewDay: {
+            bullets: components["schemas"]["ThesisOverviewItem"][];
+            date: components["schemas"]["Date"] | null;
+            headline: string;
+        };
+        ThesisOverviewItem: {
+            signals: components["schemas"]["Signal"][];
+            text: string;
+        };
         ThesisPatch: {
             confirmEndPaidRenewals?: boolean;
             visibility: components["schemas"]["Visibility"];
@@ -10765,6 +11385,15 @@ export interface components {
             sources?: components["schemas"]["TodaySourceInput"][];
             text: string;
         };
+        TodayCard: {
+            id: components["schemas"]["TodayCardID"];
+            /** Format: int32 */
+            index: number;
+            state: components["schemas"]["TodayCardState"];
+            title: string;
+        };
+        /** @description The ID of a TodayCard. */
+        TodayCardID: string;
         TodayCardInput: {
             alva?: components["schemas"]["TodayAlvaBlockInput"] | null;
             anchor: components["schemas"]["TodayAnchorInput"];
@@ -10773,6 +11402,28 @@ export interface components {
             title: string;
             visual?: string | null;
         };
+        TodayCardProgress: {
+            latestUpdate: string | null;
+            resultText: string | null;
+            status: components["schemas"]["TodayCardProgressStatus"];
+            title: string | null;
+        };
+        /** @enum {string} */
+        TodayCardProgressStatus: "WORKING" | "NEEDS_INPUT" | "DONE" | "FAILED" | "INTERRUPTED";
+        TodayCardReply: {
+            /** Format: int32 */
+            index: number | null;
+            progress: components["schemas"]["TodayCardProgress"] | null;
+        };
+        TodayCardState: {
+            reply: components["schemas"]["TodayCardReply"] | null;
+        };
+        TodayDeck: {
+            cards: components["schemas"]["TodayCard"][];
+            id: components["schemas"]["TodayDeckID"];
+        };
+        /** @description The ID of a TodayDeck. */
+        TodayDeckID: string;
         TodayDeckInput: {
             cards?: components["schemas"]["TodayCardInput"][];
             quiet: boolean;

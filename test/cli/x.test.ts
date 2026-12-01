@@ -53,6 +53,87 @@ for (const [name, dispatch] of [
       await expect(dispatch(client, args)).rejects.toThrow();
       expect(request).not.toHaveBeenCalled();
     });
+    it('reads, searches, adds to and syncs the source pool', async () => {
+      const client = new AlvaClient({ apiKey: 'host-key' });
+      const entry = {
+        id: 'x_account_0a1',
+        handle: 'DeItaone',
+        name: 'Walter',
+        status: 'PENDING',
+        fromFollow: false,
+        fromManual: true,
+        reason: null,
+      };
+      const fake = fakeV2({
+        'GET /me/signal-sources': () => page([entry], 'next'),
+        'GET /me/signal-sources/summary': () => ({
+          selectedCount: 1,
+          pendingCount: 2,
+          sync: 'OK',
+          syncedAt: null,
+        }),
+        'GET /me/signal-sources/search': () => ({ candidates: [] }),
+        'POST /me/signal-sources': () => entry,
+        'POST /me/signal-sources/sync': () => ({ sync: 'QUEUED' }),
+      });
+      restore = fake.restore;
+      expect(
+        await dispatch(client, ['x', 'sources', 'list', '--limit', '150'])
+      ).toEqual(page([entry], 'next'));
+      expect(fake.calls[0].query.toString()).toBe('pageSize=150');
+      await dispatch(client, ['x', 'sources', 'summary']);
+      await dispatch(client, [
+        'x',
+        'sources',
+        'search',
+        '--query',
+        '@DeItaone',
+      ]);
+      expect(fake.calls[2].query.get('q')).toBe('@DeItaone');
+      await dispatch(client, ['x', 'sources', 'add', '--handle', 'DeItaone']);
+      expect(fake.calls[3].body).toEqual({ handle: 'DeItaone' });
+      await dispatch(client, [
+        'x',
+        'sources',
+        'add',
+        '--x-account-id',
+        'x_account_0a1',
+      ]);
+      expect(fake.calls[4].body).toEqual({ xAccountId: 'x_account_0a1' });
+      expect(await dispatch(client, ['x', 'sources', 'sync'])).toEqual({
+        sync: 'QUEUED',
+      });
+      expect(fake.calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+        'GET /me/signal-sources',
+        'GET /me/signal-sources/summary',
+        'GET /me/signal-sources/search',
+        'POST /me/signal-sources',
+        'POST /me/signal-sources',
+        'POST /me/signal-sources/sync',
+      ]);
+    });
+    it.each(
+      [
+        ['x', 'sources', 'add'],
+        [
+          'x',
+          'sources',
+          'add',
+          '--handle',
+          'a',
+          '--x-account-id',
+          'x_account_0a1',
+        ],
+        ['x', 'sources', 'search'],
+        ['x', 'sources', 'list', '--limit', '201'],
+        ['x', 'sources', 'remove'],
+      ].map((args) => ({ args }))
+    )('rejects invalid source pool argv $args', async ({ args }) => {
+      const client = new AlvaClient({ apiKey: 'host-key' });
+      const request = vi.spyOn(client, '_v2Request');
+      await expect(dispatch(client, args)).rejects.toThrow();
+      expect(request).not.toHaveBeenCalled();
+    });
     it('propagates upstream denial without retrying or returning empty success', async () => {
       const client = new AlvaClient({ apiKey: 'host-key' });
       const fake = fakeV2({

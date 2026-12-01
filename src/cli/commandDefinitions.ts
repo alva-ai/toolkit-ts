@@ -263,6 +263,8 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
   command('thesis signal-preferences set', {
     values: ['id', 'kinds', 'min-importance'],
   }),
+  command('thesis my-sources get', { values: ['id'] }),
+  command('thesis my-sources set', { values: ['id', 'enabled'] }),
   command('thesis update', {
     values: [
       'id',
@@ -344,6 +346,11 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
   command('x status'),
   command('x following', { values: ['limit', 'cursor'] }),
   command('x posts', { values: ['limit', 'cursor'] }),
+  command('x sources list', { values: ['limit', 'cursor'] }),
+  command('x sources summary'),
+  command('x sources search', { values: ['query'] }),
+  command('x sources add', { values: ['handle', 'x-account-id'] }),
+  command('x sources sync'),
   command('for-you'),
   command('for-you list', {
     values: ['limit', 'cursor', 'newer-than', 'feed-id'],

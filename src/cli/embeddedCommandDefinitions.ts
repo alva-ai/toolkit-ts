@@ -215,6 +215,12 @@ export const EMBEDDED_COMMAND_DEFINITIONS: readonly EmbeddedCommandDefinition[] 
     route('thesis signal-preferences set', 'thesis signal-preferences set', {
       values: ['id', 'kinds', 'min-importance'],
     }),
+    route('thesis my-sources get', 'thesis my-sources get', {
+      values: ['id'],
+    }),
+    route('thesis my-sources set', 'thesis my-sources set', {
+      values: ['id', 'enabled'],
+    }),
     route('thesis update', 'thesis update', {
       values: [
         'id',
@@ -553,6 +559,15 @@ export const EMBEDDED_COMMAND_DEFINITIONS: readonly EmbeddedCommandDefinition[] 
     route('x status', 'x status'),
     route('x following', 'x following', { values: ['limit', 'cursor'] }),
     route('x posts', 'x posts', { values: ['limit', 'cursor'] }),
+    route('x sources list', 'x sources list', {
+      values: ['limit', 'cursor'],
+    }),
+    route('x sources summary', 'x sources summary'),
+    route('x sources search', 'x sources search', { values: ['query'] }),
+    route('x sources add', 'x sources add', {
+      values: ['handle', 'x-account-id'],
+    }),
+    route('x sources sync', 'x sources sync'),
     route('for-you list', 'for-you list', {
       values: ['limit', 'cursor', 'newer-than', 'feed-id'],
     }),
