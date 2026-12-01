@@ -1,4 +1,5 @@
 import type { Schema } from '../platformApi.js';
+import type { ChannelGroupSubscriptionListResponse } from '../types.js';
 
 export function formatAutomationList(
   result: Schema<'AutomationSummaryList'>
@@ -72,15 +73,18 @@ export function formatAlertList(
   return lines.join('\n');
 }
 
-export function formatGroupAlertList(result: Schema<'GroupChat'>): string {
+export function formatGroupAlertList(
+  result: ChannelGroupSubscriptionListResponse
+): string {
   const alerts = result.subscriptions ?? [];
   if (alerts.length === 0) return '(no group alerts)\n';
 
   const lines: string[] = [`${alerts.length} group alert(s):`, ''];
   for (const alert of alerts) {
+    const targetID = alert.target?.id;
     const status = alert.enabled ? 'enabled' : 'disabled';
-    lines.push(`• automation ${alert.automationId}  [${status}]`);
-    lines.push(`    event: ${alert.eventType}`);
+    lines.push(`• automation ${targetID ?? '(unknown)'}  [${status}]`);
+    lines.push(`    event: ${alert.event_type}`);
     lines.push('');
   }
   return lines.join('\n');

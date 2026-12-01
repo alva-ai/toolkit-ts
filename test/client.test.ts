@@ -662,6 +662,9 @@ describe('AlvaClient', () => {
       expect(
         new AlvaClient({ baseUrl: route, viewer_token: 'v' }).brokered
       ).toBe(false);
+      expect(new AlvaClient({ baseUrl: route, pbsvToken: 'p' }).brokered).toBe(
+        false
+      );
     });
 
     it('sends no credential header to the route', async () => {
@@ -669,14 +672,11 @@ describe('AlvaClient', () => {
       globalThis.fetch = fetch as unknown as typeof globalThis.fetch;
       const client = new AlvaClient({ baseUrl: route });
       await client._v2Request('GET', '/me');
-      await client._request('GET', '/api/v1/skills', {
-        baseUrl: 'https://arrays.test',
-        noAuth: true,
-      });
+      await client._request('GET', '/api/v1/me');
       const calls = fetch.mock.calls as unknown as [string, RequestInit][];
       expect(calls.map(([url]) => url)).toEqual([
         `${route}/api/v2/me`,
-        'https://arrays.test/api/v1/skills',
+        `${route}/api/v1/me`,
       ]);
       for (const [, init] of calls) {
         const names = Object.keys(init.headers as Record<string, string>).map(
@@ -687,44 +687,17 @@ describe('AlvaClient', () => {
         expect(names).not.toContain('x-playbook-viewer');
       }
     });
-
-    it('fails fast on /api/v1 and GraphQL, which refuse the run token', async () => {
-      const fetch = vi.fn(async () => Response.json({}));
-      globalThis.fetch = fetch as unknown as typeof globalThis.fetch;
-      const client = new AlvaClient({ baseUrl: route });
-      for (const call of [
-        () => client._request('GET', '/api/v1/me'),
-        () => client._request('POST', '/query', { body: {} }),
-        () =>
-          client.v1.notifications.listFeed({ username: 'alice', name: 'f' }),
-      ]) {
-        await expect(call()).rejects.toMatchObject({
-          code: 'CREDENTIAL_NOT_ACCEPTED',
-          status: 403,
-          message: expect.stringMatching(/execution token/),
-        });
-      }
-      expect(fetch).not.toHaveBeenCalled();
-      // With a key, the same call is sent.
-      await new AlvaClient({ baseUrl: route, apiKey: 'k' })._request(
-        'GET',
-        '/api/v1/me'
-      );
-      expect(fetch).toHaveBeenCalledTimes(1);
-    });
   });
 
   describe('webOrigin', () => {
-    const route = 'http://127.0.0.1:4318/route';
-
-    it('is ALVA_WEB_ORIGIN’s origin when it is an allowed https origin', () => {
+    it('is the configured origin when it is an allowed https origin', () => {
       for (const [webOrigin, expected] of [
         ['https://stg.alva.ai/', 'https://stg.alva.ai'],
         [' https://alva.ai ', 'https://alva.ai'],
         ['https://stg.alva.xyz', 'https://stg.alva.xyz'],
       ]) {
         expect(
-          new AlvaClient({ baseUrl: route, webOrigin, alvaEnv: 'prd' })
+          new AlvaClient({ baseUrl: 'http://127.0.0.1:4318/route', webOrigin })
             .webOrigin
         ).toBe(expected);
       }
@@ -742,35 +715,14 @@ describe('AlvaClient', () => {
       'https://stg.alva.ai/?q=1',
       'https://stg.alva.ai/#x',
       'javascript:alert(1)',
-    ])('refuses ALVA_WEB_ORIGIN %j and falls back', (webOrigin) => {
-      expect(
-        new AlvaClient({ baseUrl: route, webOrigin, alvaEnv: 'stg' }).webOrigin
-      ).toBe('https://stg.alva.xyz');
+    ])('ignores %j and derives the origin from the base URL', (webOrigin) => {
       expect(
         new AlvaClient({ baseUrl: 'https://api-llm.stg.alva.ai', webOrigin })
           .webOrigin
       ).toBe('https://stg.alva.ai');
     });
 
-    it('is ALVA_ENV’s origin on a loopback route, as sandbox-agent-ts maps it', () => {
-      expect(new AlvaClient({ baseUrl: route, alvaEnv: 'stg' }).webOrigin).toBe(
-        'https://stg.alva.xyz'
-      );
-      expect(new AlvaClient({ baseUrl: route, alvaEnv: 'prd' }).webOrigin).toBe(
-        'https://alva.ai'
-      );
-      expect(new AlvaClient({ baseUrl: route, alvaEnv: 'dev' }).webOrigin).toBe(
-        'https://alva.ai'
-      );
-    });
-
-    it('ignores ALVA_ENV on a non-loopback base URL, whose host names the environment', () => {
-      expect(
-        new AlvaClient({
-          baseUrl: 'https://api-llm.prd.alva.ai',
-          alvaEnv: 'stg',
-        }).webOrigin
-      ).toBe('https://alva.ai');
+    it('is derived from the base URL without one', () => {
       expect(
         new AlvaClient({ baseUrl: 'https://api-llm.stg.alva.ai' }).webOrigin
       ).toBe('https://stg.alva.ai');

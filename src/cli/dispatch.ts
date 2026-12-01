@@ -833,16 +833,13 @@ Group subcommands:
 
 Group commands must run inside the attached external IM-group sandbox. The
 current group is inferred automatically; there is no session-id argument.
---automation-ids takes one Automation ID (automation_0…), as group list
-prints it.
 
 Output: list --json prints the /api/v2 NotificationSubscriptionList; follows
 a FollowedPlaybookList page; enable/disable --automation-ids print the
 SubscribeResponse and the removed destinations [{id}]; history
 --automation-id a NotificationDeliveryList page; preferences the
-NotificationPreferences; group list --json the /api/v2 GroupChat; group
-enable/disable the GroupSubscriptionChange. --automation <owner/name> calls
-/api/v1 and prints its 0.x output.
+NotificationPreferences. --automation <owner/name> and the group commands
+call /api/v1 and print its 0.x output.
 
 List flags:
   --first <n>      Optional page size
@@ -870,7 +867,7 @@ Examples:
   alva alert disable --automation alice/btc-ema
   alva alert enable --automation-ids automation_0abc,automation_0abd
   alva alert disable --automation-ids automation_0abc
-  alva alert group enable --automation-ids automation_0abc
+  alva alert group enable --automation-ids 13292
   alva alert history --automation-id automation_0abc --since 2026-11-20T00:00:00Z
   alva alert history --automation alice/btc-ema --status sent
   alva alert preferences`,
@@ -2148,16 +2145,10 @@ function hasV2Credential(client: AlvaClient): boolean {
   return Boolean(client.apiKey) || client.brokered;
 }
 
-/**
- * Checks that the command runs for an attached group. The sandbox holds the
- * group's numeric origin session (ALVA_SESSION_ID), which the client sends
- * as X-Alva-Origin-Session-Id; GET /me/origin-session resolves it to the
- * Session ID (client.user.originSession).
- */
-function requireCurrentGroupAlertOrigin(
+function requireCurrentGroupAlertSessionID(
   client: AlvaClient,
   command: string
-): void {
+): string {
   if (client.originSessionKind !== 'channel_group') {
     throw new CliUsageError(
       `'${command}' is only available inside an external IM-group sandbox`,
@@ -2177,9 +2168,10 @@ function requireCurrentGroupAlertOrigin(
       'alert'
     );
   }
+  return sessionID;
 }
 
-function requireSingleGroupAlertAutomationID(
+function requireSingleGroupAlertFeedID(
   flags: Record<string, string>,
   command: string
 ): string {
@@ -2196,15 +2188,9 @@ function requireSingleGroupAlertAutomationID(
     );
   }
   const ids = csvList(flags['automation-ids']) ?? [];
-  if (ids.length !== 1) {
+  if (ids.length !== 1 || !/^[1-9]\d*$/.test(ids[0]!)) {
     throw new CliUsageError(
-      `Group alerts require exactly one --automation-ids value (an Automation ID) for '${command}'`,
-      'alert'
-    );
-  }
-  if (/^\d+$/.test(ids[0]!)) {
-    throw new CliUsageError(
-      `--automation-ids takes an Automation ID (automation_0…, as 'alert group list' prints it) since toolkit 1.1; numeric feed IDs are no longer accepted for '${command}', got '${ids[0]}'`,
+      `Group alerts require exactly one positive --automation-ids value for '${command}'`,
       'alert'
     );
   }
@@ -5729,35 +5715,34 @@ export async function executeParsedCommand(
               'alert'
             );
           }
-          if (leaf !== 'list' && leaf !== 'enable' && leaf !== 'disable') {
-            throw new CliUsageError(
-              `Unknown subcommand: alert group ${leaf}`,
-              'alert'
-            );
-          }
-          requireCurrentGroupAlertOrigin(client, command);
-          if (leaf === 'list') {
-            const sessionID = (await client.user.originSession()).id;
-            const result =
-              await client.channelGroupSubscriptions.groupChat(sessionID);
-            return boolFlag(flags['json'])
-              ? result
-              : formatGroupAlertList(result);
-          }
-          const automationID = requireSingleGroupAlertAutomationID(
-            flags,
-            command
-          );
-          const sessionID = (await client.user.originSession()).id;
-          return leaf === 'enable'
-            ? client.channelGroupSubscriptions.subscribe(
-                sessionID,
-                automationID
-              )
-            : client.channelGroupSubscriptions.unsubscribe(
-                sessionID,
-                automationID
+          const sessionID = requireCurrentGroupAlertSessionID(client, command);
+          switch (leaf) {
+            case 'list': {
+              const result = await client.v1.channelGroupSubscriptions.list({
+                session_id: sessionID,
+              });
+              return boolFlag(flags['json'])
+                ? result
+                : formatGroupAlertList(result);
+            }
+            case 'enable':
+              return client.v1.channelGroupSubscriptions.subscribe({
+                session_id: sessionID,
+                target_type: 'feed',
+                target_id: requireSingleGroupAlertFeedID(flags, command),
+              });
+            case 'disable':
+              return client.v1.channelGroupSubscriptions.unsubscribe({
+                session_id: sessionID,
+                target_type: 'feed',
+                target_id: requireSingleGroupAlertFeedID(flags, command),
+              });
+            default:
+              throw new CliUsageError(
+                `Unknown subcommand: alert group ${leaf}`,
+                'alert'
               );
+          }
         }
         case 'history': {
           const command = 'alert history';

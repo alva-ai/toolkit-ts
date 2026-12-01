@@ -222,17 +222,27 @@ describe('SecretsResource.getByName', () => {
 
   it.each([
     [
-      'refuses it',
+      'API_KEY_SCOPE_DENIED',
+      403,
+      () =>
+        Response.json(
+          { error: { code: 'API_KEY_SCOPE_DENIED', message: 'scope' } },
+          { status: 403 }
+        ),
+    ],
+    [
+      'NOT_FOUND',
+      404,
       () =>
         Response.json(
           { error: { code: 'NOT_FOUND', message: 'gone' } },
           { status: 404 }
         ),
     ],
-    ['fails', () => new Response('upstream', { status: 500 })],
+    ['UNKNOWN', 500, () => new Response('upstream', { status: 500 })],
   ])(
-    'rethrows the /api/v2 error when the /api/v1 fallback %s',
-    async (_, answer) => {
+    'throws the /api/v1 error (%s %i) with the /api/v2 refusal as its cause',
+    async (code, status, answer) => {
       const fake = fakeV2({
         'GET /me/secrets': listing,
         'GET /me/secrets/secret_0k1/value': () =>
@@ -240,7 +250,12 @@ describe('SecretsResource.getByName', () => {
       });
       restore = fake.restore;
       const v1 = withV1(answer);
-      await expect(client().secrets.getByName('KEY')).rejects.toMatchObject({
+      const error = await client()
+        .secrets.getByName('KEY')
+        .catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(AlvaError);
+      expect(error).toMatchObject({ code, status });
+      expect((error as Error).cause).toMatchObject({
         code: 'CREDENTIAL_NOT_ACCEPTED',
         status: 403,
       });

@@ -120,19 +120,6 @@ export class StewardResource {
     );
   }
 
-  /** A managed first run's immutable evidence. */
-  async digestFirstContext(
-    digestId: string,
-    query: StewardInboxQuery
-  ): Promise<Schema<'StewardFirstTodayContext'>> {
-    this.client._requireAuth();
-    return this.client._v2Request(
-      'GET',
-      v2Path`/steward/digests/${digestId}/first-context`,
-      { query: { inboxPath: query.inboxPath } }
-    );
-  }
-
   /**
    * Publishes a reviewed run: its exact coverage and body, or no body to
    * close it intentionally empty. Each step is idempotent by the run, so a

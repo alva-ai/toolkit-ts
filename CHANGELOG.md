@@ -15,29 +15,21 @@ token, which `/api/v1` and GraphQL refuse (alva-backend
   `localhost` (a sandbox run's loopback route, `ALVA_ENDPOINT`) is taken as
   authenticated: the route attaches the run's token, and the client sends no
   credential header (`client.brokered`). Any other base URL without a key
-  still fails with `UNAUTHENTICATED` before sending. In keyless mode an
-  `/api/v1` or GraphQL call (`client.v1.*`) fails at once with 403
-  `CREDENTIAL_NOT_ACCEPTED`, since those routes refuse a run's token.
-- Links: `ALVA_WEB_ORIGIN` (SDK `webOrigin`) sets the web origin of printed
-  links when it is an https origin on an Alva web host (`alva.ai`,
-  `www.alva.ai`, `alva.xyz`, `stg.alva.ai`, `stg.alva.xyz`), with no port,
-  path, query or fragment; other values are ignored. Without it, a loopback
-  base URL takes the origin of `ALVA_ENV` (SDK `alvaEnv`: `prd` is
-  `https://alva.ai`, `stg` is `https://stg.alva.xyz`), and any other base URL
-  the origin it implies, as before. Read it as `client.webOrigin`.
+  still fails with `UNAUTHENTICATED` before sending.
+- Links: the SDK's `webOrigin` sets the web origin of printed links
+  (`client.webOrigin`) when it is an https origin on an Alva web host
+  (`alva.ai`, `www.alva.ai`, `alva.xyz`, `stg.alva.ai`, `stg.alva.xyz`), with
+  no port, path, query or fragment; other values are ignored and the origin
+  is derived from the base URL, as before. The CLI sets it from
+  `ALVA_WEB_ORIGIN`, or, on a loopback base URL, from `ALVA_ENV` (`prd` is
+  `https://alva.ai`, `stg` is `https://stg.alva.xyz`).
 - `secrets.value(secretId)` and `secrets.getByName(name)` (the metadata and
   the value).
 - `client.steward` on `/api/v2/steward`: `decide`, `forward`,
   `sendMessage`, `recordBriefing`, `heldDeliveries`, `digest`,
-  `digestPendingDeliveries`, `digestFirstContext` and `publishDigest`. Its
-  class is exported as the type `StewardV2Resource`; `StewardResource` still
-  names the GraphQL class of `client.v1.steward`.
-- `channelGroupSubscriptions.groupChat(sessionId)`,
-  `subscribe(sessionId, automationId)` and
-  `unsubscribe(sessionId, automationId)`.
-- `user.originSession()`: the Session ID and channel of the client's origin
-  session (`GET /api/v2/me/origin-session`, resolved by the server from
-  `X-Alva-Origin-Session-Id`).
+  `digestPendingDeliveries` and `publishDigest`. Name its class as
+  `AlvaClient['steward']`; `StewardResource` still names the GraphQL class of
+  `client.v1.steward`.
 
 ### Changed
 
@@ -59,44 +51,39 @@ token, which `/api/v1` and GraphQL refuse (alva-backend
 - `alva secrets get`: `GET /api/v1/secrets/{name}` → `GET /api/v2/me/secrets`
   and `GET /api/v2/me/secrets/{secretId}/value`. That route answers only an
   execution token; an API key or a session gets 403
-  `CREDENTIAL_NOT_ACCEPTED`, and only then is the value read from
-  `/api/v1` (if that read fails too, the `/api/v2` error is reported). In
-  keyless mode there is no fallback. It prints the `/api/v2` Secret with its
-  `value`: `name`, `value`, `createdAt` and `updatedAt` stay, and `id`,
-  `prefix`, `valueLength` and `version` are added.
-- `alva alert group list|enable|disable`: `/api/v1/channel/group-subscriptions`
-  → `GET /api/v2/me/origin-session` (the server resolves the group's
-  `ALVA_SESSION_ID` to its Session ID), then `GET
-/api/v2/sessions/{sessionId}/group-chat`, `POST
-.../group-subscriptions` or `DELETE .../group-subscriptions/{automationId}`.
-  `--automation-ids` takes one Automation ID (`automation_0…`, as `alert
-group list` and the other 1.x commands print it); a numeric feed ID is
-  refused with a usage error. `list --json` prints the `GroupChat`, `enable`
-  and `disable` the `GroupSubscriptionChange` (`applied`, `reason`).
+  `CREDENTIAL_NOT_ACCEPTED`, and then `/api/v1` reads the value. If that
+  read fails, its error is reported (such as `API_KEY_SCOPE_DENIED` or
+  `NOT_FOUND`), with the `/api/v2` refusal as its `cause`. In keyless mode
+  there is no fallback. It prints the `/api/v2` Secret with its `value`:
+  `name`, `value`, `createdAt` and `updatedAt` stay, and `id`, `prefix`,
+  `valueLength` and `version` are added.
 - Playbook links in `alva playbooks` output use `client.webOrigin`.
 
 ### Deprecated
 
 - `client.v1.steward` (GraphQL): use `client.steward`. The exported
   `StewardResource` class and the `Steward*` param types are still the
-  GraphQL ones.
-- `client.v1.channelGroupSubscriptions`: use `client.channelGroupSubscriptions`
-  with the Session ID `user.originSession()` resolves.
-
-Both stay until the next major version, and they fail under an Alva run's
-execution token, which GraphQL and `/api/v1` refuse.
+  GraphQL ones. It stays until the next major version, and it fails under an
+  Alva run's execution token, which GraphQL refuses.
 
 ### Still on `/api/v1`
 
+Inside an Alva run whose route sends only the run's token, these commands
+fail until they move:
+
+- Feed alerts and history by owner and name (`alert enable|disable
+--automation <owner/name>`, `subscribe-feed`, `unsubscribe-feed`,
+  `notification-history list-feed`, `alert history --automation
+<owner/name>`): the `/api/v2` routes they need now exist (`GET
+/api/v2/automations/by-name/{owner}/{name}`, `DELETE
+/api/v2/me/notification-subscriptions?automationId=`); they move in the
+  next change.
+- `alva alert group list|enable|disable` (`client.v1.channelGroupSubscriptions`):
+  the `/api/v2` group routes refuse the group-guest credential group
+  sandboxes use, so they wait for that to change on the platform.
 - `alva trading subscribe --execute-latest` (`client.v1.trading.subscribe`,
-  with `--source-username`, `--source-feed` and numeric IDs): Backend
-  refuses `initialOrders: FOLLOW_LATEST_SIGNAL` on `/api/v2` for now. It
-  moves when Backend accepts that mode.
-- Feed notification history by owner and name (`notification-history
-list-feed`, `alert history --automation <owner/name>`),
-  `subscriptions.subscribeFeed` and `unsubscribeFeed` (`alert enable|disable
---automation`): `/api/v2` has no Automation lookup by owner and name yet.
-  `alert history --automation-id` is on `/api/v2`.
+  with `--source-username`, `--source-feed` and numeric IDs): the platform
+  refuses `initialOrders: FOLLOW_LATEST_SIGNAL` on `/api/v2` for now.
 
 ## 1.0.0 (unreleased)
 

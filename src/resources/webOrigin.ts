@@ -1,5 +1,3 @@
-import { isLoopbackBaseUrl } from '../loopback.js';
-
 /**
  * Derive the user-facing web origin (where playbooks and theses are browsable) from the
  * API base URL. Playbooks live at `<web-origin>/u/<owner>/playbooks/<name>`, theses at
@@ -32,13 +30,18 @@ const CLIENT_WEB_HOSTS: ReadonlySet<string> = new Set([
   'stg.alva.ai',
   'stg.alva.xyz',
 ]);
-const WEB_ORIGIN_BY_ENV: Readonly<Record<string, string>> = {
-  prd: 'https://alva.ai',
-  stg: 'https://stg.alva.xyz',
-};
+const WEB_ORIGIN_BY_ENV: ReadonlyMap<string, string> = new Map([
+  ['prd', 'https://alva.ai'],
+  ['stg', 'https://stg.alva.xyz'],
+]);
 
-/** A configured web origin's origin when it is https on a client web host, with nothing else. */
-function allowedWebOrigin(value: string | undefined): string | undefined {
+/**
+ * A configured web origin's origin when it is https on an Alva web host,
+ * with no port, credentials, path, query or fragment; else undefined.
+ */
+export function allowedWebOrigin(
+  value: string | undefined
+): string | undefined {
   const text = value?.trim();
   if (!text) return undefined;
   try {
@@ -61,21 +64,20 @@ function allowedWebOrigin(value: string | undefined): string | undefined {
   return undefined;
 }
 
+/** The web origin of an ALVA_ENV (prd, stg); undefined for any other value. */
+export function webOriginOfEnv(
+  alvaEnv: string | undefined
+): string | undefined {
+  return WEB_ORIGIN_BY_ENV.get(alvaEnv?.trim() ?? '');
+}
+
 /**
- * The web origin of links: the configured one (ALVA_WEB_ORIGIN) when it is an
- * allowed https origin; else, on a sandbox run's loopback route, whose host
- * names no environment, the origin of ALVA_ENV (prd, stg); else the one the
- * API base URL implies.
+ * The web origin of links: the configured one when it is allowed
+ * (allowedWebOrigin), else the one the API base URL implies.
  */
 export function resolveWebOrigin(
   apiBaseUrl: string,
-  options: { webOrigin?: string; alvaEnv?: string } = {}
+  webOrigin: string | undefined
 ): string {
-  const configured = allowedWebOrigin(options.webOrigin);
-  if (configured) return configured;
-  if (isLoopbackBaseUrl(apiBaseUrl)) {
-    const byEnv = WEB_ORIGIN_BY_ENV[options.alvaEnv?.trim() ?? ''];
-    if (byEnv) return byEnv;
-  }
-  return webOriginFromApiBase(apiBaseUrl);
+  return allowedWebOrigin(webOrigin) ?? webOriginFromApiBase(apiBaseUrl);
 }

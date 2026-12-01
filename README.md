@@ -120,10 +120,7 @@ shapes as they are. CLIs and SDKs still on 0.x keep working against
   (`follows.followAssets(ids)`; the CLI resolves tickers);
   `subscriptions.subscribeBatch({ automationIds })` and alert history
   `notifications.list({ automationId })` take Automation IDs. By owner and
-  name, use `client.v1.subscriptions` and `client.v1.notifications`. An IM
-  group's alerts are `channelGroupSubscriptions.groupChat`, `subscribe` and
-  `unsubscribe`, by Session ID (`user.originSession()` resolves the
-  sandbox's origin session) and Automation ID.
+  name, use `client.v1.subscriptions` and `client.v1.notifications`.
 - **Account.** `user.me()` returns `Me`; secrets, service accounts,
   feedback and notification preferences return their `/api/v2` schemas. A
   secret's value is `secrets.getByName(name)`: `/api/v2` under an Alva run's
@@ -323,15 +320,14 @@ Without a key, a base URL whose host is `127.0.0.1` or `localhost` is a
 sandbox run's loopback route (`ALVA_ENDPOINT=http://127.0.0.1:<port>/<route>`),
 which attaches the run's execution token itself: the CLI and SDK send no
 credential header and do not ask for a key (`client.brokered`). Any other base
-URL without a key fails with `UNAUTHENTICATED` before sending. In keyless mode
-`/api/v1` and GraphQL calls (`client.v1.*`) fail at once with
-`CREDENTIAL_NOT_ACCEPTED`: those routes refuse a run's token.
+URL without a key fails with `UNAUTHENTICATED` before sending. `/api/v1` and
+GraphQL (`client.v1.*`) refuse a run's token with `CREDENTIAL_NOT_ACCEPTED`.
 
 Printed and built links (Playbook and Thesis pages) use `ALVA_WEB_ORIGIN`
 (SDK: `webOrigin`) when it is an https origin on an Alva web host, such as
-`https://stg.alva.ai`. Otherwise a loopback base URL takes the origin of
-`ALVA_ENV` (SDK: `alvaEnv`; `prd` or `stg`), and any other base URL the origin
-it implies (`https://alva.ai` for an unrecognized host).
+`https://stg.alva.ai`. Otherwise the CLI on a loopback base URL takes the
+origin of `ALVA_ENV` (`prd` or `stg`), and any other base URL the origin it
+implies (`https://alva.ai` for an unrecognized host).
 
 ### Embedded CLI Dispatch
 
@@ -477,7 +473,7 @@ const response = await udf.call('analyze', { ticker: 'AAPL' });
 
 | Resource                           | Methods                                                                                                                                                                                                                                                                                                 |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `client.user`                      | `me()`, `originSession()`                                                                                                                                                                                                                                                                               |
+| `client.user`                      | `me()`                                                                                                                                                                                                                                                                                                  |
 | `client.fs`                        | `read()`, `write()`, `stat()`, `readdir()`, `mkdir()`, `remove()`, `rename()`, `copy()`, `symlink()`, `readlink()`, `chmod()`, `grant()`, `revoke()`                                                                                                                                                    |
 | `client.run`                       | `execute()`                                                                                                                                                                                                                                                                                             |
 | `client.deploy`                    | `create()`, `list()`, `get()`, `update()`, `delete()`, `pause()`, `resume()`, `trigger()`, `listRuns()`, `runStats()`, `getDispatch()`, `getRunLogs()`                                                                                                                                                  |
@@ -498,7 +494,7 @@ const response = await udf.call('analyze', { ticker: 'AAPL' });
 | `client.alerts`                    | `list()`, `follows()`, `enableBatch()`, `disableBatch()`, `history()`, `preferences()`, `updatePreferences()`                                                                                                                                                                                           |
 | `client.notifications`             | `list()`                                                                                                                                                                                                                                                                                                |
 | `client.notificationPreferences`   | `get()`, `update()`                                                                                                                                                                                                                                                                                     |
-| `client.channelGroupSubscriptions` | `groupChat()`, `subscribe()`, `unsubscribe()`, `getGroupChatHistory()`                                                                                                                                                                                                                                  |
+| `client.channelGroupSubscriptions` | `getGroupChatHistory()`                                                                                                                                                                                                                                                                                 |
 | `client.portfolio`                 | `accounts()`, `snapshot()`, `activities()`                                                                                                                                                                                                                                                              |
 | `client.trading`                   | `orders()`, `placeOrders()`, `subscriptions()`, `subscribe()`, `unsubscribe()`, `equity()`, `riskRules()`, `updateRiskRules()`                                                                                                                                                                          |
 | `client.credits`                   | `wallet()`, `entries()`                                                                                                                                                                                                                                                                                 |
@@ -511,8 +507,8 @@ const response = await udf.call('analyze', { ticker: 'AAPL' });
 | `client.sdk`                       | `doc()`, `partitions()`, `partitionSummary()`                                                                                                                                                                                                                                                           |
 | `client.comments`                  | `create()`, `pin()`, `unpin()`                                                                                                                                                                                                                                                                          |
 | `client.remix`                     | `save()`                                                                                                                                                                                                                                                                                                |
-| `client.steward`                   | `decide()`, `forward()`, `sendMessage()`, `recordBriefing()`, `heldDeliveries()`, `digest()`, `digestPendingDeliveries()`, `digestFirstContext()`, `publishDigest()`                                                                                                                                    |
-| `client.v1`                        | `secrets.get()`, `notifications.listFeed()`, `subscriptions.subscribeFeed()`, `subscriptions.unsubscribeFeed()`, `fs`, `trading.subscribe()`, `playbooks`, `playbookSkills`; deprecated: `steward`, `channelGroupSubscriptions` (0.x shapes; CHANGELOG, "Moved to `client.v1`")                         |
+| `client.steward`                   | `decide()`, `forward()`, `sendMessage()`, `recordBriefing()`, `heldDeliveries()`, `digest()`, `digestPendingDeliveries()`, `publishDigest()`                                                                                                                                                            |
+| `client.v1`                        | `secrets.get()`, `notifications.listFeed()`, `subscriptions.subscribeFeed()`, `subscriptions.unsubscribeFeed()`, `channelGroupSubscriptions`, `fs`, `trading.subscribe()`, `playbooks`, `playbookSkills`; deprecated: `steward` (0.x shapes; CHANGELOG, "Moved to `client.v1`")                         |
 
 ### Error Handling
 

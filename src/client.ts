@@ -161,7 +161,7 @@ export class AlvaClient {
    * URL keeps the UNAUTHENTICATED error.
    */
   readonly brokered: boolean;
-  /** The web origin of links (AlvaClientConfig.webOrigin and alvaEnv, else derived from baseUrl). */
+  /** The web origin of links (AlvaClientConfig.webOrigin, else derived from baseUrl). */
   readonly webOrigin: string;
   readonly gaClientId?: string;
   readonly gaSessionId?: string;
@@ -229,10 +229,7 @@ export class AlvaClient {
       !config.pbsvToken &&
       !config.viewer_token &&
       isLoopbackBaseUrl(this.baseUrl);
-    this.webOrigin = resolveWebOrigin(this.baseUrl, {
-      webOrigin: config.webOrigin,
-      alvaEnv: config.alvaEnv,
-    });
+    this.webOrigin = resolveWebOrigin(this.baseUrl, config.webOrigin);
     this.gaClientId = config.gaClientId;
     this.gaSessionId = config.gaSessionId;
     this.utmParams = config.utmParams;
@@ -381,15 +378,6 @@ export class AlvaClient {
     path: string,
     options?: RequestOptions
   ): Promise<unknown> {
-    if (this.brokered && options?.baseUrl === undefined) {
-      // The run's route sends only its execution token, which every /api/v1
-      // and GraphQL door refuses (403 CREDENTIAL_NOT_ACCEPTED).
-      throw new AlvaError(
-        'CREDENTIAL_NOT_ACCEPTED',
-        `${method} ${path} is an /api/v1 or GraphQL route, which refuses an Alva run's execution token; use the /api/v2 method instead`,
-        403
-      );
-    }
     const baseUrl = options?.baseUrl ?? this.baseUrl;
     let url = `${baseUrl}${path}`;
 

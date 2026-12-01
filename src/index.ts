@@ -130,18 +130,13 @@ export {
   type StewardSendDigestRunParams,
   type StewardTarget,
 } from './v1/steward.js';
-// client.steward (/api/v2/steward), whose class is StewardV2Resource: the
-// exported StewardResource is still the deprecated GraphQL one of
-// client.v1.steward.
+// The options of client.steward (/api/v2/steward); name its class as
+// AlvaClient['steward']. The exported StewardResource is still the
+// deprecated GraphQL class of client.v1.steward.
 export type {
-  StewardResource as StewardV2Resource,
   StewardInboxQuery,
   StewardWriteOptions,
 } from './resources/steward.js';
-export {
-  ChannelGroupSubscriptionsResource,
-  type GroupSubscriptionWriteOptions,
-} from './resources/channelGroupSubscriptions.js';
 export type {
   AlvaId,
   AlvaClientConfig,

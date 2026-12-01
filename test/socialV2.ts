@@ -95,35 +95,3 @@ export function aSubscription(
     ...overrides,
   });
 }
-
-export function aGroupChat(
-  overrides: Partial<Schema<'GroupChat'>> = {}
-): Schema<'GroupChat'> {
-  return v2('GroupChat', {
-    sessionId: 'session_001xg',
-    app: 'TELEGRAM',
-    remoteChat: '-100123',
-    admin: {
-      profileId: PROFILE,
-      username: 'alice',
-      appHandle: 'alice_tg',
-      appAddress: '42',
-    },
-    viewerState: { isAdmin: true },
-    subscriptions: [],
-    ...overrides,
-  });
-}
-
-export function aGroupChange(
-  overrides: Partial<Schema<'GroupSubscriptionChange'>> = {}
-): Schema<'GroupSubscriptionChange'> {
-  return v2('GroupSubscriptionChange', {
-    applied: true,
-    reason: null,
-    admin: null,
-    viewerState: { isAdmin: true },
-    subscriptions: [],
-    ...overrides,
-  });
-}

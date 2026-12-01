@@ -133,16 +133,12 @@ describe('StewardResource (/api/v2/steward)', () => {
     });
   });
 
-  it('reads a Daily Brief run, its coverage and first-run context by Digest ID', async () => {
+  it('reads a Daily Brief run and its coverage by Digest ID', async () => {
     const fake = fakeV2({
       [`GET /steward/digests/${DIGEST}`]: () => aDigestRun(),
       [`GET /steward/digests/${DIGEST}/pending-deliveries`]: () => ({
         items: [aHeldDelivery()],
         nextPageToken: null,
-      }),
-      [`GET /steward/digests/${DIGEST}/first-context`]: () => ({
-        snapshot: '{}',
-        sha256: 'f'.repeat(64),
       }),
     });
     restore = fake.restore;
@@ -156,11 +152,7 @@ describe('StewardResource (/api/v2/steward)', () => {
         pageSize: 100,
       })
     ).toEqual({ items: [aHeldDelivery()], nextPageToken: null });
-    expect(
-      await steward.digestFirstContext(DIGEST, { inboxPath: INBOX })
-    ).toEqual({ snapshot: '{}', sha256: 'f'.repeat(64) });
     expect(fake.calls.map((c) => c.query.get('inboxPath'))).toEqual([
-      INBOX,
       INBOX,
       INBOX,
     ]);

@@ -1,54 +1,13 @@
 import type { AlvaClient } from '../client.js';
-import { v2Path, type Schema, type V2Query } from '../platformApi.js';
-
-export interface GroupSubscriptionWriteOptions {
-  /** Idempotency-Key of the subscribe; a new UUID when omitted. */
-  idempotencyKey?: string;
-}
+import type { Schema, V2Query } from '../platformApi.js';
 
 /**
- * External IM groups (Telegram, Discord) attached to a Session: the feed
- * alerts pushed to the group, and its buffered chat. A change is applied
- * only when the caller is the group's Alva admin; otherwise it answers
- * `applied: false` with the reason.
+ * External IM groups. The group subscriptions keep
+ * `client.v1.channelGroupSubscriptions` (they name the group by its numeric
+ * origin session).
  */
 export class ChannelGroupSubscriptionsResource {
   constructor(private client: AlvaClient) {}
-
-  /** The group attached to a Session: its admin, the caller's role and its alert subscriptions. */
-  async groupChat(sessionId: string): Promise<Schema<'GroupChat'>> {
-    this.client._requireAuth();
-    return this.client._v2Request(
-      'GET',
-      v2Path`/sessions/${sessionId}/group-chat`
-    );
-  }
-
-  /** Pushes an Automation's alerts to the Session's group. */
-  async subscribe(
-    sessionId: string,
-    automationId: string,
-    options: GroupSubscriptionWriteOptions = {}
-  ): Promise<Schema<'GroupSubscriptionChange'>> {
-    this.client._requireAuth();
-    return this.client._v2Request(
-      'POST',
-      v2Path`/sessions/${sessionId}/group-subscriptions`,
-      { body: { automationId }, idempotencyKey: options.idempotencyKey }
-    );
-  }
-
-  /** Stops pushing an Automation's alerts to the Session's group. */
-  async unsubscribe(
-    sessionId: string,
-    automationId: string
-  ): Promise<Schema<'GroupSubscriptionChange'>> {
-    this.client._requireAuth();
-    return this.client._v2Request(
-      'DELETE',
-      v2Path`/sessions/${sessionId}/group-subscriptions/${automationId}`
-    );
-  }
 
   /**
    * A group's buffered chat messages between `from` and `to` (RFC 3339),

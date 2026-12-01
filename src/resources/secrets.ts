@@ -53,13 +53,13 @@ export class SecretsResource {
 
   /**
    * A secret's metadata and value, by name. The value comes from /api/v2
-   * (`value`) under an execution. With an API key or a session, which that
-   * route refuses with 403 CREDENTIAL_NOT_ACCEPTED, it comes from /api/v1
-   * (`client.v1.secrets.get`); if that read fails too, the /api/v2 error is
-   * thrown. In keyless mode (`client.brokered`) there is no fallback: the
-   * run's route sends only the execution token, which /api/v1 refuses. Any
-   * other failure is thrown as it is, and a name the caller has no secret
-   * of is NOT_FOUND.
+   * (`value`) under an execution. An API key or a session always gets 403
+   * CREDENTIAL_NOT_ACCEPTED there, so /api/v1 (`client.v1.secrets.get`)
+   * decides: its error is thrown as it is (API_KEY_SCOPE_DENIED, NOT_FOUND,
+   * 429, 5xx), with the /api/v2 refusal as its `cause`. In keyless mode
+   * (`client.brokered`) there is no fallback: the run's route sends only the
+   * execution token, which /api/v1 refuses. Any other /api/v2 failure is
+   * thrown as it is, and a name the caller has no secret of is NOT_FOUND.
    */
   async getByName(name: string): Promise<SecretWithValue> {
     const secret = await this.find(name);
@@ -77,8 +77,10 @@ export class SecretsResource {
       try {
         const legacy = await this.client.v1.secrets.get({ name });
         return { ...secret, value: legacy.value };
-      } catch {
-        throw error;
+      } catch (fallbackError) {
+        if (fallbackError instanceof Error && fallbackError.cause === undefined)
+          fallbackError.cause = error;
+        throw fallbackError;
       }
     }
   }

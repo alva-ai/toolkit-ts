@@ -30,13 +30,7 @@ export class V1Resources {
 
   constructor(private readonly client: AlvaClient) {}
 
-  /**
-   * IM group alert subscriptions by numeric origin session.
-   *
-   * @deprecated Use `client.channelGroupSubscriptions.groupChat`,
-   * `subscribe` and `unsubscribe` (/api/v2), with the Session ID
-   * `client.user.originSession()` resolves.
-   */
+  /** IM group alert subscriptions by numeric origin session. */
   get channelGroupSubscriptions(): V1ChannelGroupSubscriptionsResource {
     return (this._channelGroupSubscriptions ??=
       new V1ChannelGroupSubscriptionsResource(this.client));

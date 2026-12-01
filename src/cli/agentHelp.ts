@@ -78,8 +78,8 @@ briefed  --digest-run-id <briefKey> --delivery-ids <a,b,c>
          the briefKey send printed.
 
 Delivery IDs (steward_delivery_0…) and Digest IDs (digest_0…) are the ones
-pending, status and the Inbox records carry. Request ids are generated when
-omitted; pass one to retry an unclear result.
+pending and status print. Request ids are generated when omitted; pass one
+to retry an unclear result.
 
 Example: alva steward decide --delivery-id steward_delivery_0… --decision digest --reason "routine event"`,
 

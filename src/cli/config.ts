@@ -1,13 +1,17 @@
 import { DEFAULT_ARRAYS_BASE_URL } from '../client.js';
+import { isLoopbackBaseUrl } from '../loopback.js';
+import { allowedWebOrigin, webOriginOfEnv } from '../resources/webOrigin.js';
 
 export interface CliConfig {
   apiKey?: string;
   baseUrl?: string;
   arraysBaseUrl: string;
-  /** The web origin of printed links (ALVA_WEB_ORIGIN; AlvaClientConfig.webOrigin). */
+  /**
+   * The web origin of printed links: ALVA_WEB_ORIGIN when it is an allowed
+   * https origin, else, on a loopback base URL (a sandbox run's route, which
+   * names no environment), that of ALVA_ENV, which sandboxes set.
+   */
   webOrigin?: string;
-  /** The sandbox's environment (ALVA_ENV; AlvaClientConfig.alvaEnv). */
-  alvaEnv?: string;
   profile?: string;
   gaClientId?: string;
   gaSessionId?: string;
@@ -244,11 +248,6 @@ export function loadConfig(deps: ConfigDeps): CliConfig {
   const baseUrlFlag = parseFlag(argv, '--base-url');
   const baseUrlEnv = env.ALVA_ENDPOINT;
 
-  // Web origin of printed links (env-only). A sandbox's loopback
-  // ALVA_ENDPOINT names no environment; ALVA_ENV, which sandboxes set, does.
-  const webOriginEnv = env.ALVA_WEB_ORIGIN;
-  const alvaEnv = env.ALVA_ENV;
-
   // Resolve arrays base URL: flag > env > default (no file layer)
   const arraysBaseUrlFlag = parseFlag(argv, '--arrays-endpoint');
   const arraysBaseUrlEnv = env.ARRAYS_ENDPOINT;
@@ -286,6 +285,14 @@ export function loadConfig(deps: ConfigDeps): CliConfig {
   }
 
   const keyFromFile = apiKeyFlag === undefined && apiKeyEnv === undefined;
+  const baseUrl = baseUrlFlag ?? baseUrlEnv ?? fileProfile.baseUrl;
+  // Web origin of printed links (env-only), as sandbox-agent-ts resolves its
+  // own: a sandbox's loopback ALVA_ENDPOINT names no environment.
+  const webOrigin =
+    allowedWebOrigin(env.ALVA_WEB_ORIGIN) ??
+    (baseUrl !== undefined && isLoopbackBaseUrl(baseUrl)
+      ? webOriginOfEnv(env.ALVA_ENV)
+      : undefined);
   return {
     ...(keyFromFile && fileProfile.permissions
       ? { keyPermissions: fileProfile.permissions }
@@ -297,11 +304,10 @@ export function loadConfig(deps: ConfigDeps): CliConfig {
       ? { keyAuthUrl: fileProfile.authUrl }
       : {}),
     apiKey: apiKeyFlag ?? apiKeyEnv ?? fileProfile.apiKey,
-    baseUrl: baseUrlFlag ?? baseUrlEnv ?? fileProfile.baseUrl,
+    baseUrl,
     arraysBaseUrl:
       arraysBaseUrlFlag ?? arraysBaseUrlEnv ?? DEFAULT_ARRAYS_BASE_URL,
-    webOrigin: webOriginEnv,
-    alvaEnv,
+    webOrigin,
     profile: profileName,
     gaClientId: gaClientIdEnv,
     gaSessionId: gaSessionIdEnv,
