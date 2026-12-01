@@ -20,11 +20,17 @@ export interface AlvaClientConfig {
   baseUrl?: string;
   arraysBaseUrl?: string;
   /**
-   * The web origin of printed and built links (Playbook and Thesis pages),
-   * such as https://stg.alva.ai. Derived from baseUrl when unset; the CLI
-   * reads ALVA_WEB_ORIGIN.
+   * The web origin of printed and built links (Playbook and Thesis pages):
+   * an https origin on an Alva web host, such as https://stg.alva.ai; any
+   * other value is ignored. The CLI reads ALVA_WEB_ORIGIN.
    */
   webOrigin?: string;
+  /**
+   * The sandbox's environment (prd, stg; the CLI reads ALVA_ENV). Without a
+   * webOrigin, a loopback baseUrl names no environment, so this picks the
+   * web origin. Otherwise the origin is derived from baseUrl.
+   */
+  alvaEnv?: string;
   gaClientId?: string;
   gaSessionId?: string;
   utmParams?: string;

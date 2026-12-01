@@ -36,7 +36,12 @@ describe('steward CLI on /api/v2/steward', () => {
       const fake = serve({
         'GET /steward/held-deliveries': [
           () => aHeldPage([aHeldDelivery()], 'p2'),
-          () => aHeldPage([aHeldDelivery({ id: SECOND })]),
+          // A later page's window does not replace the first page's.
+          () =>
+            aHeldPage([aHeldDelivery({ id: SECOND })], null, {
+              windowStartsAt: '2026-09-20T00:00:00Z',
+              windowEndsAt: '2026-09-21T00:00:00Z',
+            }),
         ],
       });
       const result =
@@ -82,6 +87,38 @@ describe('steward CLI on /api/v2/steward', () => {
       to: '2026-09-16T08:33:59.456Z',
       pageSize: '20',
     });
+  });
+
+  it('pending takes --first from 1 to 100, as before', async () => {
+    const fake = serve({
+      'GET /steward/held-deliveries': () => aHeldPage([]),
+    });
+    for (const value of ['0', '101', '1.5', 'ten', '']) {
+      await expect(
+        dispatchSystem(attached(), [
+          'steward',
+          'pending',
+          '--inbox-path',
+          INBOX,
+          '--first',
+          value,
+        ])
+      ).rejects.toMatchObject({
+        code: 'INVALID_ARGUMENT',
+        status: 400,
+        message: 'first must be an integer between 1 and 100',
+      });
+    }
+    expect(fake.calls).toEqual([]);
+    await dispatchSystem(attached(), [
+      'steward',
+      'pending',
+      '--inbox-path',
+      INBOX,
+      '--first',
+      '100',
+    ]);
+    expect(fake.calls[0].query.get('pageSize')).toBe('100');
   });
 
   it('rejects --since/--until that are not RFC 3339 with a timezone', async () => {

@@ -59,10 +59,7 @@ export {
   type PlaybookPageQuery,
   type PlaybookWriteOptions,
 } from './resources/playbooks.js';
-export {
-  resolveWebOrigin,
-  webOriginFromApiBase,
-} from './resources/webOrigin.js';
+export { webOriginFromApiBase } from './resources/webOrigin.js';
 export {
   PlaybookSkillsResource,
   parsePlaybookSkillId,
@@ -133,9 +130,11 @@ export {
   type StewardSendDigestRunParams,
   type StewardTarget,
 } from './v1/steward.js';
-// client.steward (/api/v2/steward). The exported StewardResource class is
-// still the deprecated GraphQL one of client.v1.steward.
+// client.steward (/api/v2/steward), whose class is StewardV2Resource: the
+// exported StewardResource is still the deprecated GraphQL one of
+// client.v1.steward.
 export type {
+  StewardResource as StewardV2Resource,
   StewardInboxQuery,
   StewardWriteOptions,
 } from './resources/steward.js';

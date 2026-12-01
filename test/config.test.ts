@@ -362,7 +362,7 @@ describe('loadConfig', () => {
     expect(result.originSessionKind).toBe('channel_group');
   });
 
-  it('loadConfig reads the web origin of links from ALVA_WEB_ORIGIN', () => {
+  it('loadConfig reads the web origin of links from ALVA_WEB_ORIGIN and ALVA_ENV', () => {
     const load = (env: Record<string, string>) =>
       loadConfig({
         argv: [],
@@ -378,7 +378,9 @@ describe('loadConfig', () => {
         ALVA_WEB_ORIGIN: 'https://stg.alva.ai',
       }).webOrigin
     ).toBe('https://stg.alva.ai');
+    expect(load({ ALVA_ENV: 'stg' }).alvaEnv).toBe('stg');
     expect(load({}).webOrigin).toBeUndefined();
+    expect(load({}).alvaEnv).toBeUndefined();
   });
 
   it('loads no key for a sandbox run route, which supplies the credential', () => {

@@ -150,6 +150,11 @@ Global options:
 
 Config resolution: --api-key flag > ALVA_API_KEY env > profile in ~/.config/alva/config.json
 Profile resolution: --profile flag > ALVA_PROFILE env > "default"
+Keyless mode: with no key and a base URL on 127.0.0.1 or localhost (an Alva
+  run's route, ALVA_ENDPOINT), no credential is sent; the route attaches the
+  run's token. Any other base URL needs a key.
+Links: ALVA_WEB_ORIGIN (an https Alva web origin) sets the web origin of
+  printed links; else ALVA_ENV on a run's route, else the base URL's.
 
 Quick start:
   npm install -g @alva-ai/toolkit
@@ -4391,12 +4396,24 @@ export async function executeParsedCommand(
             );
             return items;
           }
+          const first =
+            flags.first === undefined ? undefined : Number(flags.first);
+          if (
+            first !== undefined &&
+            (!Number.isInteger(first) || first < 1 || first > 100)
+          ) {
+            throw new AlvaError(
+              'INVALID_ARGUMENT',
+              'first must be an integer between 1 and 100',
+              400
+            );
+          }
           // The first page fixes the window; later pages keep it.
           const query = {
             inboxPath,
             from: optionalRfc3339Flag(flags, 'since', command),
             to: optionalRfc3339Flag(flags, 'until', command),
-            pageSize: num(flags.first),
+            pageSize: first,
           };
           let heldWindow:
             | Pick<
@@ -5719,35 +5736,28 @@ export async function executeParsedCommand(
             );
           }
           requireCurrentGroupAlertOrigin(client, command);
-          const automationID =
-            leaf === 'enable' || leaf === 'disable'
-              ? requireSingleGroupAlertAutomationID(flags, command)
-              : undefined;
-          const sessionID = (await client.user.originSession()).id;
-          switch (leaf) {
-            case 'list': {
-              const result =
-                await client.channelGroupSubscriptions.groupChat(sessionID);
-              return boolFlag(flags['json'])
-                ? result
-                : formatGroupAlertList(result);
-            }
-            case 'enable':
-              return client.channelGroupSubscriptions.subscribe(
-                sessionID,
-                automationID!
-              );
-            case 'disable':
-              return client.channelGroupSubscriptions.unsubscribe(
-                sessionID,
-                automationID!
-              );
-            default:
-              throw new CliUsageError(
-                `Unknown subcommand: alert group ${leaf}`,
-                'alert'
-              );
+          if (leaf === 'list') {
+            const sessionID = (await client.user.originSession()).id;
+            const result =
+              await client.channelGroupSubscriptions.groupChat(sessionID);
+            return boolFlag(flags['json'])
+              ? result
+              : formatGroupAlertList(result);
           }
+          const automationID = requireSingleGroupAlertAutomationID(
+            flags,
+            command
+          );
+          const sessionID = (await client.user.originSession()).id;
+          return leaf === 'enable'
+            ? client.channelGroupSubscriptions.subscribe(
+                sessionID,
+                automationID
+              )
+            : client.channelGroupSubscriptions.unsubscribe(
+                sessionID,
+                automationID
+              );
         }
         case 'history': {
           const command = 'alert history';

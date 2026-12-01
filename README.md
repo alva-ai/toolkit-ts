@@ -323,11 +323,15 @@ Without a key, a base URL whose host is `127.0.0.1` or `localhost` is a
 sandbox run's loopback route (`ALVA_ENDPOINT=http://127.0.0.1:<port>/<route>`),
 which attaches the run's execution token itself: the CLI and SDK send no
 credential header and do not ask for a key (`client.brokered`). Any other base
-URL without a key fails with `UNAUTHENTICATED` before sending.
+URL without a key fails with `UNAUTHENTICATED` before sending. In keyless mode
+`/api/v1` and GraphQL calls (`client.v1.*`) fail at once with
+`CREDENTIAL_NOT_ACCEPTED`: those routes refuse a run's token.
 
 Printed and built links (Playbook and Thesis pages) use `ALVA_WEB_ORIGIN`
-(SDK: `webOrigin`, such as `https://stg.alva.ai`) when it is set, else the
-origin the base URL implies (`https://alva.ai` for an unrecognized host).
+(SDK: `webOrigin`) when it is an https origin on an Alva web host, such as
+`https://stg.alva.ai`. Otherwise a loopback base URL takes the origin of
+`ALVA_ENV` (SDK: `alvaEnv`; `prd` or `stg`), and any other base URL the origin
+it implies (`https://alva.ai` for an unrecognized host).
 
 ### Embedded CLI Dispatch
 

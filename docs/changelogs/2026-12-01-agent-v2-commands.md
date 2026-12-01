@@ -3,8 +3,9 @@
 Local record for toolkit-ts. Primary record: alva-backend
 `docs/changelogs/2026-12-01-agent-key-cutover.md`, checklist step 10 (D4
 revised, D11, D15, B12; "Algorithms → Toolkit keyless mode"; the section 4
-table "Legacy doors still used by agents"). The release (Toolkit 1.1) is a
-later step and not part of this change.
+table "Legacy doors still used by agents"). It targets Toolkit 1.1: 1.0.0
+stable is published first, from the current beta content (human decision),
+and this change merges only after that. The release itself is a later step.
 
 Contract: alva-gateway `pkg/v2/api/openapi/openapi.json` at `5b05c02a`,
 vendored byte for byte. Against the previous copy it adds
@@ -37,36 +38,55 @@ Also:
   other base URL without a key keeps `UNAUTHENTICATED` before sending.
 - **Web origin.** Today the origin of links is derived from the base URL
   (`webOriginFromApiBase`), which gives `https://alva.ai` for a loopback
-  route even on STG. `ALVA_WEB_ORIGIN` (SDK `webOrigin`) now sets it, and
-  `client.webOrigin` is used for every printed link (`playbooks` output and
-  the v1 Playbook discovery).
+  route even on STG. Now `client.webOrigin` is used for every printed link
+  (`playbooks` output and the v1 Playbook discovery), resolved as D4 says.
 - **SDK.** Added `client.steward`, `secrets.value` and `secrets.getByName`,
   `channelGroupSubscriptions.groupChat`, `subscribe` and `unsubscribe`, and
-  `user.originSession`. `client.v1.steward` and
-  `client.v1.channelGroupSubscriptions` stay, marked `@deprecated`. The
-  package's export surface is a superset of main's.
+  `user.originSession`, and the type `StewardV2Resource` (the v2 steward
+  class). `client.v1.steward` and `client.v1.channelGroupSubscriptions` stay,
+  marked `@deprecated`, and `StewardResource` still names the GraphQL class.
+  The package's export surface is a superset of main's.
+- **Keyless fail-fast.** In keyless mode, a `_request` call to the Alva base
+  URL (an `/api/v1` or GraphQL door, `client.v1.*`) throws 403
+  `CREDENTIAL_NOT_ACCEPTED` without sending: the route sends only the run's
+  token, which those doors refuse. Arrays calls, which name their own base
+  URL, are unaffected.
 
 ## Decisions
 
 - **D1. Output is the `/api/v2` shape.** This follows Toolkit 1.0 (CLI JSON
   is the route's JSON; D16 IDs with a clean switch, human decision
   2026-11-19). Two container shapes stay: `briefed` prints
-  `{"ok": true}`, and `pending --digest-run-id` prints a list. No caller
-  parses the old steward output ("Steward IDs and callers" below).
+  `{"ok": true}`, and `pending --digest-run-id` prints a list.
+  `pending --first` keeps main's check: an integer from 1 to 100, else
+  `INVALID_ARGUMENT` "first must be an integer between 1 and 100". No caller
+  parses the old steward output ("Steward IDs and callers" below; the public
+  CHANGELOG leaves these repository details out).
 - **D2. Fallback rule.** `secrets.getByName` falls back to `/api/v1` only for
-  status 403 with code `CREDENTIAL_NOT_ACCEPTED`. 404 (reserved or unknown),
-  403 `INSUFFICIENT_PERMISSION`, 401 and 5xx are thrown. A name missing from
-  the list is `NOT_FOUND` and reads no value. Both paths print the `/api/v2`
-  `Secret` with its `value`; the 0.x fields `name`, `value`, `createdAt` and
-  `updatedAt` stay.
+  status 403 with code `CREDENTIAL_NOT_ACCEPTED`, and never in keyless mode,
+  where the route sends only the run's token and `/api/v1` always refuses.
+  - 404 (reserved or unknown), 403 `INSUFFICIENT_PERMISSION`, 401 and 5xx are
+    thrown.
+  - If the `/api/v1` read fails too, the original `/api/v2` error is thrown.
+  - A name missing from the list is `NOT_FOUND` and reads no value.
+  - Both paths print the `/api/v2` `Secret` with its `value`; the 0.x fields
+    `name`, `value`, `createdAt` and `updatedAt` stay.
 - **D3. Keyless mode also selects `/api/v2` for public reads.** `fs read`,
   `playbooks` and `skillhub` used `/api/v1` when there was no API key. That
   door refuses execution tokens, so a brokered client counts as
   credentialed (`hasV2Credential`).
-- **D4. `ALVA_WEB_ORIGIN` takes any http(s) URL's origin.** There is no host
-  allowlist, so local-dev's `http://localhost:…` works; sandbox-agent-ts
-  validates the value it sets. Anything else falls back to the derived
-  origin.
+- **D4. Web origin, as sandbox-agent-ts resolves its own links (corrected).**
+  The first version accepted any http(s) `ALVA_WEB_ORIGIN`. But nothing sets
+  that variable, so once the sandbox route ships, STG sandboxes would have
+  linked to `https://alva.ai`. It now follows `src/mcp.ts resolveWebOrigin`
+  in sandbox-agent-ts:
+  - `ALVA_WEB_ORIGIN` (SDK `webOrigin`) counts only as an https origin on an
+    Alva web host (`alva.ai`, `www.alva.ai`, `alva.xyz`, `stg.alva.ai`,
+    `stg.alva.xyz`), with no port, credentials, path, query or fragment;
+  - otherwise, on a loopback base URL, `ALVA_ENV` (SDK `alvaEnv`), which
+    sandboxes set, picks it: `prd` is `https://alva.ai`, `stg` is
+    `https://stg.alva.xyz`;
+  - otherwise it is derived from the base URL, as before.
 - **D5. The server maps the group's session (rework).**
   - The client already sends `ALVA_SESSION_ID` as
     `X-Alva-Origin-Session-Id` on every authenticated request.
@@ -169,11 +189,16 @@ Other changed outputs:
     transport.
   - `test/resources/secrets.test.ts`: 9 failed.
   - `test/config.test.ts`: the `ALVA_WEB_ORIGIN` test failed.
-- **GREEN after the rework:**
+- **RED, review round 2:**
+  - `test/client.test.ts`: 12 failed (allowlist and `ALVA_ENV`);
+  - `test/config.test.ts`: 1 failed;
+  - `test/resources/secrets.test.ts`: 3 failed (keyless fallback, rethrow);
+  - the v1 fail-fast test failed.
+- **GREEN after review round 2:**
   - `npm run lint`: exit 0;
   - `npm run format:check`: "All matched files use Prettier code style!";
   - `npm run typecheck`: exit 0;
-  - `npm test`: 76 files, 1350 tests passed. The deprecated GraphQL steward
+  - `npm test`: 76 files, 1363 tests passed. The deprecated GraphQL steward
     and v1 group resource tests are back unchanged; the v2 steward tests
     are in `test/resources/stewardV2.test.ts`;
   - `npm run build`: exit 0. `prebuild` fetched the public design-system
@@ -186,7 +211,20 @@ Other changed outputs:
   - `brokered` ignores a configured key: 1 failed;
   - `hasV2Credential` ignores `brokered`: 1 failed;
   - `alert group` uses `ALVA_SESSION_ID` instead of
-    `GET /me/origin-session`: 3 failed.
+    `GET /me/origin-session`: 3 failed;
+  - the web-origin host allowlist removed: 1 failed;
+  - http accepted for the web origin: 1 failed;
+  - `ALVA_ENV` used on any base URL: 1 failed;
+  - the keyless no-fallback rule removed: 1 failed;
+  - the `/api/v1` fallback error thrown instead of the original: 2 failed;
+  - the v1 fail-fast removed: 1 failed;
+  - the fail-fast also blocks Arrays calls: 1 failed;
+  - the `--first` range check removed: 1 failed;
+  - the last held page sets the window: 2 failed.
+- **Type export.** A one-off `tsc --noEmit --strict` over a file that imports
+  the package root checked two things: `StewardV2Resource` names
+  `client.steward`, and `StewardResource` still names `client.v1.steward`
+  (assigning `client.steward` to it is a type error).
 - **Built CLI.** `node dist/cli.js secrets get --name KEY` ran against a local
   echo server, with no key and an empty `XDG_CONFIG_HOME`:
   - with `ALVA_ENDPOINT=http://127.0.0.1:<port>/run-route` it sent
@@ -211,6 +249,7 @@ Other changed outputs:
 --execute-latest` moves to `/api/v2`.
 - sandbox-agent-ts: `CHANNEL_GROUP.md` says `<automation_id>` (above).
 - Backend: drop or rewrite the stale `alva steward decide` prompt line.
+- Merge order: merge only after Toolkit 1.0.0 stable is published.
 - Release order: release Toolkit only after alva-gateway#1577 (the value
   route) is live where it is used. A gateway without the route answers 404,
   which does not fall back, so `secrets get` would fail for API keys too.

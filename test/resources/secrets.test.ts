@@ -186,6 +186,68 @@ describe('SecretsResource.getByName', () => {
     expect(v1).toEqual([]);
   });
 
+  it('does not fall back in keyless mode, where the route strips keys and v1 always refuses', async () => {
+    const fake = fakeV2({
+      'GET /me/secrets': listing,
+      'GET /me/secrets/secret_0k1/value': () =>
+        problem(403, 'CREDENTIAL_NOT_ACCEPTED'),
+    });
+    restore = fake.restore;
+    const v1 = withV1(() => Response.json(v1Value));
+    const brokered = new AlvaClient({ baseUrl: 'http://127.0.0.1:4318' });
+    const legacy = vi.spyOn(brokered.v1.secrets, 'get');
+    await expect(brokered.secrets.getByName('KEY')).rejects.toMatchObject({
+      code: 'CREDENTIAL_NOT_ACCEPTED',
+      status: 403,
+    });
+    expect(legacy).not.toHaveBeenCalled();
+    expect(v1).toEqual([]);
+    expect(fake.calls.map((c) => Object.keys(c.headers))).not.toContainEqual(
+      expect.arrayContaining(['X-Alva-Api-Key'])
+    );
+  });
+
+  it('reads the value on /api/v2 in keyless mode', async () => {
+    const fake = fakeV2({
+      'GET /me/secrets': listing,
+      'GET /me/secrets/secret_0k1/value': () => ({ value: 'sk-run' }),
+    });
+    restore = fake.restore;
+    const brokered = new AlvaClient({ baseUrl: 'http://127.0.0.1:4318' });
+    expect(await brokered.secrets.getByName('KEY')).toEqual({
+      ...aSecret(),
+      value: 'sk-run',
+    });
+  });
+
+  it.each([
+    [
+      'refuses it',
+      () =>
+        Response.json(
+          { error: { code: 'NOT_FOUND', message: 'gone' } },
+          { status: 404 }
+        ),
+    ],
+    ['fails', () => new Response('upstream', { status: 500 })],
+  ])(
+    'rethrows the /api/v2 error when the /api/v1 fallback %s',
+    async (_, answer) => {
+      const fake = fakeV2({
+        'GET /me/secrets': listing,
+        'GET /me/secrets/secret_0k1/value': () =>
+          problem(403, 'CREDENTIAL_NOT_ACCEPTED'),
+      });
+      restore = fake.restore;
+      const v1 = withV1(answer);
+      await expect(client().secrets.getByName('KEY')).rejects.toMatchObject({
+        code: 'CREDENTIAL_NOT_ACCEPTED',
+        status: 403,
+      });
+      expect(v1).toEqual(['/api/v1/secrets/KEY']);
+    }
+  );
+
   it('is NOT_FOUND for a name the list lacks, without reading a value', async () => {
     const fake = fakeV2({ 'GET /me/secrets': listing });
     restore = fake.restore;

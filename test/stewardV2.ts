@@ -34,14 +34,13 @@ export function aHeldDelivery(
 
 export function aHeldPage(
   items: Schema<'StewardHeldDelivery'>[],
-  nextPageToken: string | null = null
-): Schema<'StewardHeldDeliveryList'> {
-  return v2('StewardHeldDeliveryList', {
-    items,
-    nextPageToken,
+  nextPageToken: string | null = null,
+  window: { windowStartsAt: string; windowEndsAt: string } = {
     windowStartsAt: '2026-09-15T13:00:00Z',
     windowEndsAt: '2026-09-16T13:00:00Z',
-  });
+  }
+): Schema<'StewardHeldDeliveryList'> {
+  return v2('StewardHeldDeliveryList', { items, nextPageToken, ...window });
 }
 
 export function aDigestRun(

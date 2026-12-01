@@ -4,9 +4,9 @@ Releases before 1.0.0 are listed under the repository's tags.
 
 ## Unreleased
 
-The commands agents use move to `/api/v2`, so they keep working when an
-Alva run reaches the platform only with its execution token, which
-`/api/v1` and GraphQL refuse (alva-backend
+For 1.1.0, after 1.0.0. The commands agents use move to `/api/v2`, so they
+keep working when an Alva run reaches the platform only with its execution
+token, which `/api/v1` and GraphQL refuse (alva-backend
 `docs/changelogs/2026-12-01-agent-key-cutover.md`, checklist step 10).
 
 ### Added
@@ -15,14 +15,23 @@ Alva run reaches the platform only with its execution token, which
   `localhost` (a sandbox run's loopback route, `ALVA_ENDPOINT`) is taken as
   authenticated: the route attaches the run's token, and the client sends no
   credential header (`client.brokered`). Any other base URL without a key
-  still fails with `UNAUTHENTICATED` before sending.
-- `ALVA_WEB_ORIGIN` (SDK `webOrigin`, read as `client.webOrigin`) sets the
-  web origin of printed links; it is derived from the base URL when unset.
+  still fails with `UNAUTHENTICATED` before sending. In keyless mode an
+  `/api/v1` or GraphQL call (`client.v1.*`) fails at once with 403
+  `CREDENTIAL_NOT_ACCEPTED`, since those routes refuse a run's token.
+- Links: `ALVA_WEB_ORIGIN` (SDK `webOrigin`) sets the web origin of printed
+  links when it is an https origin on an Alva web host (`alva.ai`,
+  `www.alva.ai`, `alva.xyz`, `stg.alva.ai`, `stg.alva.xyz`), with no port,
+  path, query or fragment; other values are ignored. Without it, a loopback
+  base URL takes the origin of `ALVA_ENV` (SDK `alvaEnv`: `prd` is
+  `https://alva.ai`, `stg` is `https://stg.alva.xyz`), and any other base URL
+  the origin it implies, as before. Read it as `client.webOrigin`.
 - `secrets.value(secretId)` and `secrets.getByName(name)` (the metadata and
   the value).
 - `client.steward` on `/api/v2/steward`: `decide`, `forward`,
   `sendMessage`, `recordBriefing`, `heldDeliveries`, `digest`,
-  `digestPendingDeliveries`, `digestFirstContext` and `publishDigest`.
+  `digestPendingDeliveries`, `digestFirstContext` and `publishDigest`. Its
+  class is exported as the type `StewardV2Resource`; `StewardResource` still
+  names the GraphQL class of `client.v1.steward`.
 - `channelGroupSubscriptions.groupChat(sessionId)`,
   `subscribe(sessionId, automationId)` and
   `unsubscribe(sessionId, automationId)`.
@@ -44,15 +53,17 @@ Alva run reaches the platform only with its execution token, which
   `source.automationId|assetId|thesisId`, `category`); `pending
 --digest-run-id` the list of `StewardPendingDelivery`; `status` and
   durable `send` the `StewardDigestRun` (`id`, RFC 3339 `*At` times).
-  `briefed` still prints `{"ok": true}`. ID formats and ID counts are now
-  checked by the gateway, not before sending.
+  `briefed` still prints `{"ok": true}`, and `--first` still takes 1 to 100.
+  ID formats and ID counts are now checked by the gateway, not before
+  sending.
 - `alva secrets get`: `GET /api/v1/secrets/{name}` → `GET /api/v2/me/secrets`
   and `GET /api/v2/me/secrets/{secretId}/value`. That route answers only an
   execution token; an API key or a session gets 403
   `CREDENTIAL_NOT_ACCEPTED`, and only then is the value read from
-  `/api/v1`. It prints the `/api/v2` Secret with its `value`: `name`,
-  `value`, `createdAt` and `updatedAt` stay, and `id`, `prefix`,
-  `valueLength` and `version` are added.
+  `/api/v1` (if that read fails too, the `/api/v2` error is reported). In
+  keyless mode there is no fallback. It prints the `/api/v2` Secret with its
+  `value`: `name`, `value`, `createdAt` and `updatedAt` stay, and `id`,
+  `prefix`, `valueLength` and `version` are added.
 - `alva alert group list|enable|disable`: `/api/v1/channel/group-subscriptions`
   → `GET /api/v2/me/origin-session` (the server resolves the group's
   `ALVA_SESSION_ID` to its Session ID), then `GET
@@ -86,27 +97,6 @@ list-feed`, `alert history --automation <owner/name>`),
   `subscriptions.subscribeFeed` and `unsubscribeFeed` (`alert enable|disable
 --automation`): `/api/v2` has no Automation lookup by owner and name yet.
   `alert history --automation-id` is on `/api/v2`.
-
-### Callers of the changed output
-
-Checked on 2026-12-01:
-
-- **`alva steward`.** No current caller parses its output or passes it
-  numeric delivery IDs or UUID run IDs:
-  - Backend routes every new steward alert to a Backend executor;
-    `StoreStewardInput`, the old Agent Inbox path, has no caller;
-  - the Daily Brief runners call `/api/v2/steward` directly with Digest IDs
-    (`steward_api.js`);
-  - the Slim Skill steward references name no `alva steward` command.
-
-  sdk-monorepo's Toolkit Dispatch artifact test asserts the 0.39 GraphQL
-  calls and output, so it changes when Dispatch vendors 1.x.
-
-- **`alva secrets get`.** The skills show the command and read no field.
-- **`alva alert group`.** sandbox-agent-ts `config/profiles/CHANNEL_GROUP.md`
-  (and its test `src/agent.test.ts`) teaches `--automation-ids <feed_id>`.
-  It should say `<automation_id>`, the ID `alva alert group list` prints.
-  The public Alva skill does not cover `alert group`.
 
 ## 1.0.0 (unreleased)
 

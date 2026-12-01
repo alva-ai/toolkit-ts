@@ -49,21 +49,10 @@ import { ThesesResource } from './resources/theses.js';
 import { CompanyNewsResource } from './resources/companyNews.js';
 import { StewardResource } from './resources/steward.js';
 import { resolveWebOrigin } from './resources/webOrigin.js';
+import { isLoopbackBaseUrl } from './loopback.js';
 
 const DEFAULT_BASE_URL = 'https://api-llm.prd.alva.ai';
 export const DEFAULT_ARRAYS_BASE_URL = 'https://data-tools.prd.space.id';
-
-/** The hosts of a sandbox run's loopback route (keyless mode). */
-const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['127.0.0.1', 'localhost']);
-
-/** Whether baseUrl's host is 127.0.0.1 or localhost. */
-function isLoopback(baseUrl: string): boolean {
-  try {
-    return LOOPBACK_HOSTS.has(new URL(baseUrl).hostname);
-  } catch {
-    return false;
-  }
-}
 
 interface RequestOptions {
   query?: Record<string, unknown>;
@@ -172,7 +161,7 @@ export class AlvaClient {
    * URL keeps the UNAUTHENTICATED error.
    */
   readonly brokered: boolean;
-  /** The web origin of links (AlvaClientConfig.webOrigin, else derived from baseUrl). */
+  /** The web origin of links (AlvaClientConfig.webOrigin and alvaEnv, else derived from baseUrl). */
   readonly webOrigin: string;
   readonly gaClientId?: string;
   readonly gaSessionId?: string;
@@ -239,8 +228,11 @@ export class AlvaClient {
       !config.apiKey &&
       !config.pbsvToken &&
       !config.viewer_token &&
-      isLoopback(this.baseUrl);
-    this.webOrigin = resolveWebOrigin(config.webOrigin, this.baseUrl);
+      isLoopbackBaseUrl(this.baseUrl);
+    this.webOrigin = resolveWebOrigin(this.baseUrl, {
+      webOrigin: config.webOrigin,
+      alvaEnv: config.alvaEnv,
+    });
     this.gaClientId = config.gaClientId;
     this.gaSessionId = config.gaSessionId;
     this.utmParams = config.utmParams;
@@ -389,6 +381,15 @@ export class AlvaClient {
     path: string,
     options?: RequestOptions
   ): Promise<unknown> {
+    if (this.brokered && options?.baseUrl === undefined) {
+      // The run's route sends only its execution token, which every /api/v1
+      // and GraphQL door refuses (403 CREDENTIAL_NOT_ACCEPTED).
+      throw new AlvaError(
+        'CREDENTIAL_NOT_ACCEPTED',
+        `${method} ${path} is an /api/v1 or GraphQL route, which refuses an Alva run's execution token; use the /api/v2 method instead`,
+        403
+      );
+    }
     const baseUrl = options?.baseUrl ?? this.baseUrl;
     let url = `${baseUrl}${path}`;
 
