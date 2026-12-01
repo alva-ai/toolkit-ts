@@ -79,8 +79,10 @@ fail until they move:
 /api/v2/me/notification-subscriptions?automationId=`); they move in the
   next change.
 - `alva alert group list|enable|disable` (`client.v1.channelGroupSubscriptions`):
-  the `/api/v2` group routes refuse the group-guest credential group
-  sandboxes use, so they wait for that to change on the platform.
+  it moves in the next change, with the commands above. Group turns that run
+  as the group's linked Alva user can already use the `/api/v2` group
+  routes. Group-guest turns are refused on `/api/v1` too, so the move takes
+  nothing from them; serving them is separate platform work.
 - `alva trading subscribe --execute-latest` (`client.v1.trading.subscribe`,
   with `--source-username`, `--source-feed` and numeric IDs): the platform
   refuses `initialOrders: FOLLOW_LATEST_SIGNAL` on `/api/v2` for now.

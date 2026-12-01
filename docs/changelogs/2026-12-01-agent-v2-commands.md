@@ -156,19 +156,25 @@ command still on `/api/v1` fails inside runs. So:
     `GET /api/v2/automations/by-name/{owner}/{name}` and
     `DELETE /api/v2/me/notification-subscriptions?automationId=`.
   - They move in the follow-up PR, which must ship before step 12 part 2.
-- **`alert group list|enable|disable` (final review blocker).** This change
-  had moved it to `GET /me/origin-session`, `/sessions/{id}/group-chat` and
-  `/sessions/{id}/group-subscriptions`.
-  - Group sandboxes authenticate with a `group_guest_sandbox` key, and
-    gateway main's policy marks all four routes `group-guests=no`. The
-    access check refuses them with 403 before Backend sees the call; the
-    tests had used a user key against a fake `/api/v2` without that policy.
+- **`alert group list|enable|disable`.** This change had moved it to
+  `GET /me/origin-session`, `/sessions/{id}/group-chat` and
+  `/sessions/{id}/group-subscriptions`. The final review reverted that
+  because gateway main marks all four routes `group-guests=no`.
   - The command stays on `/api/v1` exactly as on main, and
     `client.v1.channelGroupSubscriptions` is not deprecated. The added
     `channelGroupSubscriptions.groupChat`, `subscribe` and `unsubscribe`
     and `user.originSession()` are removed.
-  - It moves once the gateway admits group guests on those routes and
-    Backend checks the group admin there, also before step 12 part 2.
+  - Corrected reason: the gateway follow-up investigation (alva-gateway#1585,
+    `docs/changelogs/2026-12-01-agent-gap-routes-followups.md`) found the
+    move was not a regression.
+    - Only guest-mode group turns get a `group_guest_sandbox` key.
+      Binding-owner group turns run as the linked real user, and the v2
+      routes already admit them.
+    - Group guests are refused on v1 too: Backend's lookup answers 404, and
+      v2 refuses them at the gateway with 403.
+  - So it moves in the part 2 follow-up together with the by-name feed
+    commands, before step 12 part 2. Serving group guests at all needs
+    Backend work and a product decision.
 - **`trading subscribe --execute-latest`.** Backend refuses
   `initialOrders: FOLLOW_LATEST_SIGNAL`
   (`internal/markets/portfolio/create_subscription.go`), so it keeps
@@ -239,9 +245,8 @@ command still on `/api/v1` fails inside runs. So:
     `UNAUTHENTICATED`, sending nothing.
 - **Steward tests** run end to end through the fake `/api/v2` server
   (`test/fakeV2.ts`), which also refuses bodies the contract refuses. Its
-  routes have no gateway access policy, which is how the `alert group`
-  refusal was missed; the final review checked the routes left in this
-  change against gateway main's `policy.golden`.
+  routes have no gateway access policy, so the final review checked the
+  routes left in this change against gateway main's `policy.golden`.
 - **Not run:** the STG E2E of the primary record (Stage 2a: `alva secrets
 get` inside a run). It needs the Backend platform token and the sandbox
   route deployed.
@@ -249,12 +254,11 @@ get` inside a run). It needs the Backend platform token and the sandbox
 ## Remaining work
 
 - **Merge order.** Merge only after Toolkit 1.0.0 stable is published.
-- **Follow-up PR, before sandbox-agent-ts step 12 part 2.** Move the feed
-  by-name commands and the owner/name history onto alva-gateway#1583's
-  routes.
-- **`alert group`.** The gateway admits group guests on the group routes and
-  Backend checks the admin there; then the command moves, before step 12
-  part 2.
+- **Follow-up PR (part 2), before sandbox-agent-ts step 12 part 2.** Move:
+  - the feed by-name commands and the owner/name history, onto
+    alva-gateway#1583's routes;
+  - `alert group`, onto the v2 group routes. Serving group guests needs
+    Backend work and a product decision, and is separate.
 - **`--execute-latest`.** Backend accepts `FOLLOW_LATEST_SIGNAL`; then the
   command moves.
 - **Backend.** Drop or rewrite the stale `alva steward decide` prompt line.
