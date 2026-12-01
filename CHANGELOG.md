@@ -2,7 +2,7 @@
 
 Releases before 1.0.0 are listed under the repository's tags.
 
-## 1.0.0 (unreleased)
+## 1.0.0 (2026-12-01)
 
 1.0.0 moves the SDK and CLI to Alva's platform API, `/api/v2`, and exposes its
 shapes as they are. CLIs and SDKs on 0.x keep working against `/api/v1`.
