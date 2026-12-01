@@ -1,4 +1,5 @@
 import type { AlvaClient } from '../client.js';
+import { AlvaError } from '../error.js';
 
 export interface PostConfigureHook {
   name: string;
@@ -39,6 +40,14 @@ export async function runPostConfigureHooks(
     try {
       await hook.run(client);
     } catch (err) {
+      if (err instanceof AlvaError && err.requiredPermission) {
+        // A key limited to chosen permissions may lack what a hook needs
+        // (the Arrays JWT needs credentials:write); that is not a failure.
+        stderr(
+          `note: skipped "${hook.name}": this key lacks ${err.requiredPermission}\n`
+        );
+        continue;
+      }
       const msg = err instanceof Error ? err.message : String(err);
       stderr(`warning: post-configure hook "${hook.name}" failed: ${msg}\n`);
     }

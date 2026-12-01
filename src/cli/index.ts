@@ -7,6 +7,7 @@ import { Agent, setGlobalDispatcher } from 'undici';
 import { AlvaClient } from '../client.js';
 import { isArrayBuffer } from '../arrayBuffer.js';
 import { AlvaError, alvaErrorOutput, CliUsageError } from '../error.js';
+import { expiryWarning, limitedKeyHint, type LoginTarget } from './keyGrant.js';
 import { handleAuthLogin, handleAuthLoginNoBrowser } from './auth.js';
 import { loadConfig, writeConfig } from './config.js';
 import {
@@ -16,7 +17,7 @@ import {
   dispatchCli as dispatchCore,
   type DispatchRuntimeDeps,
 } from './dispatch.js';
-import { stripGlobalFlags } from './dispatch.js';
+import { stripGlobalFlags, type DispatchMeta } from './dispatch.js';
 import { parseCommand } from './commandSchema.js';
 import { selectMode } from './modeSelect.js';
 import { runPostConfigureHooks } from './postConfigureHooks.js';
@@ -92,7 +93,7 @@ const nodeRuntimeDeps: DispatchRuntimeDeps = {
 export async function dispatch(
   client: AlvaClient,
   args: string[],
-  meta?: { profile?: string; baseUrl?: string; cliVersion?: string },
+  meta?: DispatchMeta,
   deps?: DispatchRuntimeDeps
 ): Promise<unknown> {
   return dispatchCore(client, args, meta, {
@@ -158,6 +159,10 @@ function booleanFlag(value: string | undefined): boolean | undefined {
 }
 
 async function main(): Promise<void> {
+  // The stored key's permissions and where it was issued, for the hint
+  // printed with an error.
+  let keyPermissions: string[] | undefined;
+  let keyTarget: LoginTarget | undefined;
   try {
     const rawArgs = process.argv.slice(2);
     if (rawArgs[0] === '-v' || rawArgs[0] === '--version') {
@@ -195,8 +200,16 @@ async function main(): Promise<void> {
             ? await handleAuthLoginNoBrowser(rawArgs)
             : await handleAuthLogin(rawArgs);
         const keyHint = `${result.apiKey.slice(0, 13)}...`;
+        const limits = [
+          result.permissions
+            ? `limited to ${result.permissions.join(', ')}`
+            : undefined,
+          result.expiresAt
+            ? `expires ${result.expiresAt.slice(0, 10)}`
+            : undefined,
+        ].filter((part) => part !== undefined);
         process.stdout.write(
-          `Logged in as profile "${result.profile}" (api key ${keyHint}).\n`,
+          `Logged in as profile "${result.profile}" (api key ${keyHint}${limits.length ? `; ${limits.join('; ')}` : ''}).\n`,
           () => process.exit(0)
         );
         return;
@@ -211,6 +224,19 @@ async function main(): Promise<void> {
       readFile: (path: string) => fs.readFileSync(path, 'utf8'),
       homedir: () => os.homedir(),
     });
+    keyPermissions = config.keyPermissions;
+    keyTarget = {
+      profile: config.profile,
+      authUrl: config.keyAuthUrl,
+      baseUrl: config.baseUrl,
+    };
+    const expiry = expiryWarning(
+      config.keyExpiresAt,
+      new Date(),
+      config.keyPermissions,
+      keyTarget
+    );
+    if (expiry) process.stderr.write(`${expiry}\n`);
     const client = new AlvaClient({
       apiKey: config.apiKey,
       baseUrl: config.baseUrl,
@@ -225,6 +251,8 @@ async function main(): Promise<void> {
       profile: config.profile,
       baseUrl: config.baseUrl,
       cliVersion: CLI_VERSION,
+      keyPermissions: config.keyPermissions,
+      keyExpiresAt: config.keyExpiresAt,
     });
     if (result && typeof result === 'object' && '_warning' in result) {
       process.stderr.write((result as { _warning: string })._warning + '\n');
@@ -261,8 +289,9 @@ async function main(): Promise<void> {
       if (help) process.stderr.write(`\n${help}\n`);
       process.exitCode = 1;
     } else if (error instanceof AlvaError) {
+      const hint = limitedKeyHint(error, keyPermissions, keyTarget);
       process.stderr.write(
-        `${JSON.stringify(alvaErrorOutput(error), null, 2)}\n`
+        `${JSON.stringify({ ...alvaErrorOutput(error), ...(hint ? { hint } : {}) }, null, 2)}\n`
       );
       process.exitCode = 1;
     } else {

@@ -71,8 +71,15 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
   // deeper leaves.
   command('auth'),
   command('auth login', {
-    values: ['profile', 'auth-url', 'base-url', 'agent'],
-    booleans: ['browser', 'no-browser'],
+    values: [
+      'profile',
+      'auth-url',
+      'base-url',
+      'agent',
+      'permissions',
+      'expires-in',
+    ],
+    booleans: ['browser', 'no-browser', 'read-only'],
   }),
   command('whoami'),
   command('user me'),

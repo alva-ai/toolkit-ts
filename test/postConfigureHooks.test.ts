@@ -82,6 +82,33 @@ describe('runPostConfigureHooks', () => {
     );
   });
 
+  it('skips quietly a hook the key lacks a permission for', async () => {
+    const client = makeClient();
+    const denied = new AlvaError(
+      'PERMISSION_DENIED',
+      'forbidden',
+      403,
+      undefined,
+      {
+        reason: 'INSUFFICIENT_PERMISSION',
+        requiredPermission: 'credentials:write',
+      }
+    );
+    const hooks: PostConfigureHook[] = [
+      { name: 'A', run: vi.fn().mockRejectedValue(denied) },
+    ];
+    const writes: string[] = [];
+    await runPostConfigureHooks(client, {
+      hooks,
+      stderr: (s: string) => {
+        writes.push(s);
+      },
+    });
+    expect(writes.join('')).toBe(
+      'note: skipped "A": this key lacks credentials:write\n'
+    );
+  });
+
   it('default registry includes ensureArraysJwt', () => {
     const match = POST_CONFIGURE_HOOKS.find(
       (h) => h.name === 'ensureArraysJwt'
