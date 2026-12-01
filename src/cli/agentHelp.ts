@@ -61,24 +61,27 @@ identity, profile or endpoint overrides are available.
 
 decide   --delivery-id <id> --decision <immediate|digest|suppress> --reason <text>
          Record the decision first; forward/send are rejected without it.
-forward  --delivery-id <id> [--request-id <uuid>]
+forward  --delivery-id <id> [--request-id <key>]
          Re-post the original alert card by reference (immediate only).
-status   --digest-run-id <uuid>
+status   --digest-run-id <digest id>
          Read the durable state and receipt of this Brief occurrence.
-pending  --digest-run-id <uuid>
+pending  --digest-run-id <digest id>
          Read the complete fixed-window delivery set owned by this run.
-send     --digest-run-id <uuid> [--delivery-ids <a,b,c>] [--body <markdown>]
+send     --digest-run-id <digest id> [--delivery-ids <a,b,c>] [--body <markdown>]
          Publish the reviewed coverage and complete the run. Omit the body
          when reviewed coverage yields no useful content; keep those ids.
 pending  [--since <RFC3339>] [--until <RFC3339>]
-         Legacy fixed-window read; automatic paging and bounded retries.
-send     [--delivery-ids <a,b,c>] --body <markdown> [--request-id <uuid>]
-briefed  --digest-run-id <id> --delivery-ids <a,b,c>
-         Legacy send/completion contract; do not use for durable runs.
+         Legacy fixed-window read of every page.
+send     [--delivery-ids <a,b,c>] --body <markdown> [--request-id <key>]
+briefed  --digest-run-id <briefKey> --delivery-ids <a,b,c>
+         Legacy send/completion contract; do not use for durable runs. Pass
+         the briefKey send printed.
 
-request ids are generated when omitted; pass one to retry an unclear result.
+Delivery IDs (steward_delivery_0…) and Digest IDs (digest_0…) are the ones
+pending, status and the Inbox records carry. Request ids are generated when
+omitted; pass one to retry an unclear result.
 
-Example: alva steward decide --delivery-id 123 --decision digest --reason "routine event"`,
+Example: alva steward decide --delivery-id steward_delivery_0… --decision digest --reason "routine event"`,
 
   schedule: `Usage: alva schedule <subcommand> [options]
 

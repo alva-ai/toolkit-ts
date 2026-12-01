@@ -21,7 +21,10 @@ export type {
   FsReadResult,
   FsWriteOptions,
 } from './resources/fs.js';
-export type { SecretWriteOptions } from './resources/secrets.js';
+export type {
+  SecretWithValue,
+  SecretWriteOptions,
+} from './resources/secrets.js';
 export type { ServiceAccountWriteOptions } from './resources/serviceAccount.js';
 export { V1FsResource } from './v1/fs.js';
 export { V1NotificationsResource } from './v1/notifications.js';
@@ -56,7 +59,10 @@ export {
   type PlaybookPageQuery,
   type PlaybookWriteOptions,
 } from './resources/playbooks.js';
-export { webOriginFromApiBase } from './resources/webOrigin.js';
+export {
+  resolveWebOrigin,
+  webOriginFromApiBase,
+} from './resources/webOrigin.js';
 export {
   PlaybookSkillsResource,
   parsePlaybookSkillId,
@@ -110,23 +116,13 @@ export {
 } from './resources/deploy.js';
 export {
   StewardResource,
-  type StewardBriefedParams,
-  type StewardDigestRun,
-  type StewardDigestRunParams,
-  type StewardDigestRunState,
-  type StewardDecideParams,
-  type StewardDecision,
-  type StewardForwardParams,
-  type StewardPendingItem,
-  type StewardPendingPage,
-  type StewardPendingPageParams,
-  type StewardPendingFullParams,
-  type StewardPendingParams,
-  type StewardPendingResult,
-  type StewardSendParams,
-  type StewardSendDigestRunParams,
-  type StewardTarget,
-} from './v1/steward.js';
+  type StewardInboxQuery,
+  type StewardWriteOptions,
+} from './resources/steward.js';
+export {
+  ChannelGroupSubscriptionsResource,
+  type GroupSubscriptionWriteOptions,
+} from './resources/channelGroupSubscriptions.js';
 export type {
   AlvaId,
   AlvaClientConfig,
@@ -157,16 +153,6 @@ export type {
   FsChmodParams,
   FsGrantParams,
   FsRevokeParams,
-  ChannelGroupSubscriptionTargetType,
-  ChannelGroupSubscriptionTarget,
-  ChannelGroupSubscription,
-  ChannelGroupCallerInfo,
-  ChannelGroupAdminInfo,
-  ChannelGroupSubscriptionSessionParams,
-  ChannelGroupSubscriptionMutationParams,
-  ChannelGroupSubscriptionContextResponse,
-  ChannelGroupSubscriptionListResponse,
-  ChannelGroupSubscriptionMutationResponse,
 } from './types.js';
 export type {
   SkillDoc,
@@ -181,11 +167,6 @@ export type { RunOptions } from './resources/run.js';
 export { XResource } from './resources/x.js';
 
 export type { TradeOptions } from './resources/trading.js';
-export {
-  V1TradingResource,
-  type SubscribeExecutingLatestParams,
-  type TradingSubscription,
-} from './v1/trading.js';
 
 export {
   FollowsResource,
@@ -195,5 +176,4 @@ export {
   SubscriptionsResource,
   type SubscriptionWriteOptions,
 } from './resources/subscriptions.js';
-export { V1ChannelGroupSubscriptionsResource } from './v1/channelGroupSubscriptions.js';
 export { V1SubscriptionsResource } from './v1/subscriptions.js';

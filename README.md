@@ -87,8 +87,8 @@ shapes as they are. CLIs and SDKs still on 0.x keep working against
   write: absent members carry over, `visibility` and `archived` included),
   `archive`/`unarchive(id, { expectedVersionId })`, `getVersion(versionId)`
   and `getVersionByNumber(number, versionNumber)`; `create()` returns the
-  `Thesis`, and `thesisUrl(thesis, webOriginFromApiBase(client.baseUrl))`
-  is its web page (was `url`). A Related read that is
+  `Thesis`, and `thesisUrl(thesis, client.webOrigin)` is its web page (was
+  `url`). A Related read that is
   being prepared throws reason `RELATED_THESES_GENERATING`; leaving paid
   visibility needs `confirmEndPaidRenewals`
   (`PAID_RENEWALS_END_CONFIRMATION_REQUIRED`). CLI `--entity-stances` takes
@@ -113,16 +113,19 @@ shapes as they are. CLIs and SDKs still on 0.x keep working against
   `deploy.getDispatch()`, and Channel schedules are
   `schedules.put(channelId, body)`, Session Inbox ones
   `schedules.putSession(body)`, both with a
-  `rule: { kind: 'AT' | 'EVERY' | 'CRON', ... }`. `steward` is
-  `client.v1.steward`.
+  `rule: { kind: 'AT' | 'EVERY' | 'CRON', ... }`. The push steward is
+  `client.steward` (`/api/v2/steward`, StewardDelivery and Digest IDs).
 - **Follows and alerts.** The watchlist takes Asset IDs
   (`follows.followAssets(ids)`; the CLI resolves tickers);
   `subscriptions.subscribeBatch({ automationIds })` and alert history
   `notifications.list({ automationId })` take Automation IDs. By owner and
-  name, use `client.v1.subscriptions` and `client.v1.notifications`.
+  name, use `client.v1.subscriptions` and `client.v1.notifications`. An IM
+  group's alerts are `channelGroupSubscriptions.groupChat`, `subscribe` and
+  `unsubscribe`, by Session ID and Automation ID.
 - **Account.** `user.me()` returns `Me`; secrets, service accounts,
-  feedback and notification preferences return their `/api/v2` schemas (a
-  secret's value: `client.v1.secrets.get`).
+  feedback and notification preferences return their `/api/v2` schemas. A
+  secret's value is `secrets.getByName(name)`: `/api/v2` under an Alva run's
+  execution token, `/api/v1` with an API key (`client.v1.secrets.get`).
 - **Errors.** `AlvaError` has `code`, `reason` (such as
   `IDEMPOTENCY_KEY_REUSED` or `INSUFFICIENT_CREDITS`), `type`, `status`,
   `message`, `requiredPermission`, `invalidParams` and `retryAfter`, read
@@ -314,6 +317,16 @@ The CLI resolves config in this order:
 2. `ALVA_API_KEY` / `ALVA_ENDPOINT` environment variables
 3. `~/.config/alva/config.json` (or `$XDG_CONFIG_HOME/alva/config.json`)
 
+Without a key, a base URL whose host is `127.0.0.1` or `localhost` is a
+sandbox run's loopback route (`ALVA_ENDPOINT=http://127.0.0.1:<port>/<route>`),
+which attaches the run's execution token itself: the CLI and SDK send no
+credential header and do not ask for a key (`client.brokered`). Any other base
+URL without a key fails with `UNAUTHENTICATED` before sending.
+
+Printed and built links (Playbook and Thesis pages) use `ALVA_WEB_ORIGIN`
+(SDK: `webOrigin`, such as `https://stg.alva.ai`) when it is set, else the
+origin the base URL implies (`https://alva.ai` for an unrecognized host).
+
 ### Embedded CLI Dispatch
 
 Embedded runtimes can reuse the CLI dispatcher directly without loading the
@@ -479,20 +492,21 @@ const response = await udf.call('analyze', { ticker: 'AAPL' });
 | `client.alerts`                    | `list()`, `follows()`, `enableBatch()`, `disableBatch()`, `history()`, `preferences()`, `updatePreferences()`                                                                                                                                                                                           |
 | `client.notifications`             | `list()`                                                                                                                                                                                                                                                                                                |
 | `client.notificationPreferences`   | `get()`, `update()`                                                                                                                                                                                                                                                                                     |
-| `client.channelGroupSubscriptions` | `getGroupChatHistory()`                                                                                                                                                                                                                                                                                 |
+| `client.channelGroupSubscriptions` | `groupChat()`, `subscribe()`, `unsubscribe()`, `getGroupChatHistory()`                                                                                                                                                                                                                                  |
 | `client.portfolio`                 | `accounts()`, `snapshot()`, `activities()`                                                                                                                                                                                                                                                              |
 | `client.trading`                   | `orders()`, `placeOrders()`, `subscriptions()`, `subscribe()`, `unsubscribe()`, `equity()`, `riskRules()`, `updateRiskRules()`                                                                                                                                                                          |
 | `client.credits`                   | `wallet()`, `entries()`                                                                                                                                                                                                                                                                                 |
 | `client.functions`                 | `register()`, `list()`, `delete()`, `invoke()`, `getAllowance()`, `listAllowances()`, `createAllowance()`, `revokeAllowance()`                                                                                                                                                                          |
 | `client.arraysJwt`                 | `ensure()`, `status()`                                                                                                                                                                                                                                                                                  |
 | `client.dataSkills`                | `list()`, `summary()`, `endpoint()`                                                                                                                                                                                                                                                                     |
-| `client.secrets`                   | `create()`, `list()`, `update()`, `delete()`                                                                                                                                                                                                                                                            |
+| `client.secrets`                   | `create()`, `list()`, `value()`, `getByName()`, `update()`, `delete()`                                                                                                                                                                                                                                  |
 | `client.serviceAccount`            | `create()`, `list()`, `delete()`, `grant()`, `revoke()`                                                                                                                                                                                                                                                 |
 | `client.feedback`                  | `submit()`                                                                                                                                                                                                                                                                                              |
 | `client.sdk`                       | `doc()`, `partitions()`, `partitionSummary()`                                                                                                                                                                                                                                                           |
 | `client.comments`                  | `create()`, `pin()`, `unpin()`                                                                                                                                                                                                                                                                          |
 | `client.remix`                     | `save()`                                                                                                                                                                                                                                                                                                |
-| `client.v1`                        | `steward`, `secrets.get()`, `notifications.listFeed()`, `subscriptions.subscribeFeed()`, `subscriptions.unsubscribeFeed()`, `channelGroupSubscriptions`, `fs`, `trading.subscribe()`, `playbooks`, `playbookSkills` (0.x shapes; CHANGELOG, "Moved to `client.v1`")                                     |
+| `client.steward`                   | `decide()`, `forward()`, `sendMessage()`, `recordBriefing()`, `heldDeliveries()`, `digest()`, `digestPendingDeliveries()`, `digestFirstContext()`, `publishDigest()`                                                                                                                                    |
+| `client.v1`                        | `secrets.get()`, `notifications.listFeed()`, `subscriptions.subscribeFeed()`, `subscriptions.unsubscribeFeed()`, `fs`, `playbooks`, `playbookSkills` (0.x shapes; CHANGELOG, "Moved to `client.v1`")                                                                                                    |
 
 ### Error Handling
 

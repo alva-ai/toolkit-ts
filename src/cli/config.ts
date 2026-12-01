@@ -4,6 +4,8 @@ export interface CliConfig {
   apiKey?: string;
   baseUrl?: string;
   arraysBaseUrl: string;
+  /** The web origin of printed links (ALVA_WEB_ORIGIN); derived from baseUrl when unset. */
+  webOrigin?: string;
   profile?: string;
   gaClientId?: string;
   gaSessionId?: string;
@@ -240,6 +242,10 @@ export function loadConfig(deps: ConfigDeps): CliConfig {
   const baseUrlFlag = parseFlag(argv, '--base-url');
   const baseUrlEnv = env.ALVA_ENDPOINT;
 
+  // Web origin of printed links (env-only; the sandbox sets it, since its
+  // loopback ALVA_ENDPOINT names no environment).
+  const webOriginEnv = env.ALVA_WEB_ORIGIN;
+
   // Resolve arrays base URL: flag > env > default (no file layer)
   const arraysBaseUrlFlag = parseFlag(argv, '--arrays-endpoint');
   const arraysBaseUrlEnv = env.ARRAYS_ENDPOINT;
@@ -291,6 +297,7 @@ export function loadConfig(deps: ConfigDeps): CliConfig {
     baseUrl: baseUrlFlag ?? baseUrlEnv ?? fileProfile.baseUrl,
     arraysBaseUrl:
       arraysBaseUrlFlag ?? arraysBaseUrlEnv ?? DEFAULT_ARRAYS_BASE_URL,
+    webOrigin: webOriginEnv,
     profile: profileName,
     gaClientId: gaClientIdEnv,
     gaSessionId: gaSessionIdEnv,

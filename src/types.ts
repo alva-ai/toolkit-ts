@@ -12,8 +12,19 @@ export interface AlvaClientConfig {
   viewer_token?: string;
   pbsvToken?: string;
   apiKey?: string;
+  /**
+   * The API origin, https://api-llm.prd.alva.ai by default. Without a
+   * credential, a loopback URL (host 127.0.0.1 or localhost) is a sandbox
+   * run's route, which attaches the run's credential (`AlvaClient.brokered`).
+   */
   baseUrl?: string;
   arraysBaseUrl?: string;
+  /**
+   * The web origin of printed and built links (Playbook and Thesis pages),
+   * such as https://stg.alva.ai. Derived from baseUrl when unset; the CLI
+   * reads ALVA_WEB_ORIGIN.
+   */
+  webOrigin?: string;
   gaClientId?: string;
   gaSessionId?: string;
   utmParams?: string;
@@ -251,63 +262,4 @@ export interface SubscribeFeedResponse {
 
 export interface UnsubscribeResponse {
   ok: true;
-}
-
-// --- Channel Group Subscriptions ---
-
-export type ChannelGroupSubscriptionTargetType = 'feed';
-
-export interface ChannelGroupSubscriptionTarget {
-  type: ChannelGroupSubscriptionTargetType;
-  id: number;
-}
-
-export interface ChannelGroupSubscription {
-  event_type: string;
-  target: ChannelGroupSubscriptionTarget | null;
-  subscribed_by_user_id: number;
-  enabled: boolean;
-  created_at_ms: number;
-  updated_at_ms: number;
-}
-
-export interface ChannelGroupCallerInfo {
-  user_id: number;
-  is_admin: boolean;
-}
-
-export interface ChannelGroupAdminInfo {
-  user_id: number;
-  username: string;
-  telegram_user_id: string;
-  telegram_username: string;
-}
-
-export interface ChannelGroupSubscriptionSessionParams {
-  session_id: number | string;
-}
-
-export interface ChannelGroupSubscriptionMutationParams extends ChannelGroupSubscriptionSessionParams {
-  target_type: 'feed';
-  target_id: number | string;
-}
-
-export interface ChannelGroupSubscriptionContextResponse {
-  channel_id: string;
-  remote_chat_id: string;
-  caller: ChannelGroupCallerInfo;
-  admin: ChannelGroupAdminInfo | null;
-  subscriptions: ChannelGroupSubscription[];
-}
-
-export interface ChannelGroupSubscriptionListResponse {
-  subscriptions: ChannelGroupSubscription[];
-}
-
-export interface ChannelGroupSubscriptionMutationResponse {
-  ok: boolean;
-  reason: string;
-  caller: ChannelGroupCallerInfo;
-  admin: ChannelGroupAdminInfo | null;
-  subscriptions: ChannelGroupSubscription[];
 }

@@ -241,6 +241,7 @@ async function main(): Promise<void> {
       apiKey: config.apiKey,
       baseUrl: config.baseUrl,
       arraysBaseUrl: config.arraysBaseUrl,
+      webOrigin: config.webOrigin,
       gaClientId: config.gaClientId,
       gaSessionId: config.gaSessionId,
       utmParams: config.utmParams,

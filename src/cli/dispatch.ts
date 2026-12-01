@@ -1,9 +1,9 @@
 import type { ListThesesParams } from '../resources/theses.js';
 import { AlvaClient } from '../client.js';
-import { requireDecision } from '../v1/steward.js';
 import { AlvaError, CliUsageError } from '../error.js';
 import { DECIMAL_PATTERN, type Schema, type V2Query } from '../platformApi.js';
 import { allPages } from './pages.js';
+import { groupSessionId } from './groupSession.js';
 import { parseTickers, resolveTickers } from './watchlist.js';
 import { optionalRfc3339Flag, rfc3339Flag } from './timeFlags.js';
 import { parseCommand, type ParsedCommand } from './commandSchema.js';
@@ -23,7 +23,6 @@ import {
   formatV1PlaybookSkillGet,
   formatV1PlaybookSkillsList,
 } from './playbookSkillsFormat.js';
-import { webOriginFromApiBase } from '../resources/webOrigin.js';
 import {
   formatOwnedPlaybookList,
   formatPlaybook,
@@ -184,9 +183,9 @@ Example: alva company-news create --name my-company-news --tickers NVDA,AMD`,
   steward: `Usage: alva steward <subcommand> [options]
 
 Report a push steward's decisions for Feed alerts routed to its Session Inbox,
-forward or send messages to the steward's own Channel, and run the Daily Brief.
-Embedded commands target the host-attached Inbox; the terminal CLI requires
---inbox-path.
+forward or send messages to the steward's own Channel, and run the Daily Brief
+(/api/v2/steward). Embedded commands target the host-attached Inbox; the
+terminal CLI requires --inbox-path.
 
 Subcommands:
   decide     Record the decision for one delivery (required before forward/send)
@@ -198,24 +197,37 @@ Subcommands:
 
 Flags:
   --inbox-path <path>       Steward Session Inbox (terminal CLI only)
-  --delivery-id <id>        One delivery (decide, forward)
-  --delivery-ids <a,b,c>    Comma-separated deliveries (legacy briefed: max 100; optional for send — omit for a For-You-only Brief)
+  --delivery-id <id>        One StewardDelivery ID, steward_delivery_0… (decide, forward)
+  --delivery-ids <a,b,c>    Comma-separated StewardDelivery IDs (legacy send and
+                            briefed: max 100; optional for send — omit for a
+                            For-You-only Brief)
   --decision <immediate|digest|suppress>
   --reason <text>           Short audit note stored with the decision
   --body <markdown>         Message body (durable send: omit when reviewed coverage yields no useful content)
-  --request-id <uuid>       Idempotency key; generated when omitted
+  --request-id <key>        Idempotency-Key of forward and send; generated when
+                            omitted. Reuse it to retry: the first answer is replayed
   --since <RFC3339>         Lower bound on decision time (pending)
   --until <RFC3339>         Fixed upper bound of the Brief window (pending)
   --first <n>               Internal page size, 1-100 (terminal pending only)
-  --digest-run-id <uuid>    Durable run identity (status/pending/send)
+  --digest-run-id <id>      The run's Digest ID, digest_0… (status/pending/send);
+                            for briefed, the briefKey legacy send printed, or the
+                            digest_request's run id when nothing was sent
+
+Output: the /api/v2 shapes. decide prints the StewardDelivery {id, state};
+forward the StewardForwardedDelivery; send its StewardMessage
+{channelMessageId, briefKey}, or with --digest-run-id the StewardDigestRun;
+status the StewardDigestRun; pending {items, windowStartsAt, windowEndsAt} of
+StewardHeldDelivery, or with --digest-run-id the list of the run's
+StewardPendingDelivery; briefed {"ok": true}. IDs are opaque strings; times
+are RFC 3339.
 
 Examples (terminal; the embedded Agent tool omits --inbox-path):
-  alva steward decide --inbox-path /alva/home/alice/agents/steward-9/.pi/agent/sessions/main.inbox.jsonl --delivery-id 123 --decision immediate --reason "guidance cut 15%"
-  alva steward forward --inbox-path <inbox> --delivery-id 123
-  alva steward status --inbox-path <inbox> --digest-run-id <uuid>
-  alva steward pending --inbox-path <inbox> --digest-run-id <uuid>
-  alva steward send --inbox-path <inbox> --digest-run-id <uuid> --delivery-ids 124,125 --body "Daily Brief..."
-  alva steward briefed --inbox-path <inbox> --digest-run-id <request id echoed by send> --delivery-ids 124,125`,
+  alva steward decide --inbox-path /alva/home/alice/agents/steward-9/.pi/agent/sessions/main.inbox.jsonl --delivery-id steward_delivery_0… --decision immediate --reason "guidance cut 15%"
+  alva steward forward --inbox-path <inbox> --delivery-id <id>
+  alva steward status --inbox-path <inbox> --digest-run-id <digest id>
+  alva steward pending --inbox-path <inbox> --digest-run-id <digest id>
+  alva steward send --inbox-path <inbox> --digest-run-id <digest id> --delivery-ids <id>,<id> --body "Daily Brief..."
+  alva steward briefed --inbox-path <inbox> --digest-run-id <briefKey printed by send> --delivery-ids <id>,<id>`,
   configure: `Usage: alva configure --api-key <key> [--base-url <url>] [--profile <name>]
 
 Save API credentials to ~/.config/alva/config.json (mode 0600).
@@ -817,13 +829,16 @@ Group subcommands:
 
 Group commands must run inside the attached external IM-group sandbox. The
 current group is inferred automatically; there is no session-id argument.
+--automation-ids takes one Automation ID (automation_0…), as group list
+prints it.
 
 Output: list --json prints the /api/v2 NotificationSubscriptionList; follows
 a FollowedPlaybookList page; enable/disable --automation-ids print the
 SubscribeResponse and the removed destinations [{id}]; history
 --automation-id a NotificationDeliveryList page; preferences the
-NotificationPreferences. --automation <owner/name> and the group commands
-call /api/v1 and print its 0.x output.
+NotificationPreferences; group list --json the /api/v2 GroupChat; group
+enable/disable the GroupSubscriptionChange. --automation <owner/name> calls
+/api/v1 and prints its 0.x output.
 
 List flags:
   --first <n>      Optional page size
@@ -851,7 +866,7 @@ Examples:
   alva alert disable --automation alice/btc-ema
   alva alert enable --automation-ids automation_0abc,automation_0abd
   alva alert disable --automation-ids automation_0abc
-  alva alert group enable --automation-ids 13292
+  alva alert group enable --automation-ids automation_0abc
   alva alert history --automation-id automation_0abc --since 2026-11-20T00:00:00Z
   alva alert history --automation alice/btc-ema --status sent
   alva alert preferences`,
@@ -1159,7 +1174,9 @@ Subcommands:
   list       List all secrets: one {items, nextPageToken: null} page of the
              /api/v2 Secret (metadata only: id, name, prefix, version,
              valueLength, timestamps)
-  get        Get a secret's plaintext value (/api/v1: {name, value, ...})
+  get        Get a secret's plaintext value: the /api/v2 Secret with its
+             value. Inside an Alva run the value comes from /api/v2; with
+             an API key, which that route refuses, from /api/v1
   update     Update a secret's value (fails if name doesn't exist)
   delete     Delete a secret (fails if name doesn't exist)
 
@@ -1609,10 +1626,10 @@ Subscribe flags:
   --signal-source-id <id>      The feed's Automation ID (required)
   --playbook-id <id>           Playbook ID (required)
   --playbook-version <ver>     Playbook version (optional)
-  --execute-latest             Also execute the feed's latest signal now. This
-                               stays on /api/v1 and takes its numeric account
-                               and Playbook IDs, with --source-username,
-                               --source-feed and --playbook-version.
+  --execute-latest             Also place orders from the feed's latest signal
+                               now (initialOrders FOLLOW_LATEST_SIGNAL; the
+                               default is NONE). The platform refuses it for
+                               now with INVALID_ARGUMENT.
 
 Unsubscribe flags:
   --subscription-id <id>       Trade subscription ID (required)
@@ -2118,6 +2135,16 @@ function configureRunFetchTimeout(
   deps?.configureFetchTimeout?.(timeoutMs);
 }
 
+/**
+ * Whether /api/v2 reads authenticate: an API key, or keyless mode on a
+ * sandbox run's loopback route (AlvaClient.brokered). Without either, public
+ * discovery and file reads keep /api/v1.
+ */
+function hasV2Credential(client: AlvaClient): boolean {
+  return Boolean(client.apiKey) || client.brokered;
+}
+
+/** The Session ID of the attached group (ALVA_SESSION_ID; see groupSession.ts). */
 function requireCurrentGroupAlertSessionID(
   client: AlvaClient,
   command: string
@@ -2128,23 +2155,24 @@ function requireCurrentGroupAlertSessionID(
       'alert'
     );
   }
-  const sessionID = client.originSessionId;
-  if (sessionID === undefined) {
+  const origin = client.originSessionId;
+  if (origin === undefined) {
     throw new CliUsageError(
       `current group session is unavailable for '${command}'`,
       'alert'
     );
   }
-  if (!/^[1-9]\d*$/.test(sessionID)) {
+  const sessionID = groupSessionId(origin);
+  if (sessionID === undefined) {
     throw new CliUsageError(
-      `current group session must be a positive integer for '${command}', got '${sessionID}'`,
+      `current group session must be a Session ID or a positive integer for '${command}', got '${origin}'`,
       'alert'
     );
   }
   return sessionID;
 }
 
-function requireSingleGroupAlertFeedID(
+function requireSingleGroupAlertAutomationID(
   flags: Record<string, string>,
   command: string
 ): string {
@@ -2161,9 +2189,9 @@ function requireSingleGroupAlertFeedID(
     );
   }
   const ids = csvList(flags['automation-ids']) ?? [];
-  if (ids.length !== 1 || !/^[1-9]\d*$/.test(ids[0]!)) {
+  if (ids.length !== 1) {
     throw new CliUsageError(
-      `Group alerts require exactly one positive --automation-ids value for '${command}'`,
+      `Group alerts require exactly one --automation-ids value (an Automation ID) for '${command}'`,
       'alert'
     );
   }
@@ -3933,8 +3961,9 @@ export async function executeParsedCommand(
           const path = requireFlag(flags, 'path', 'fs read');
           const offset = num(flags['offset']);
           const size = num(flags['size']);
-          // A public read without an API key keeps /api/v1.
-          if (!client.apiKey) return client.v1.fs.read({ path, offset, size });
+          // A public read without a credential keeps /api/v1.
+          if (!hasV2Credential(client))
+            return client.v1.fs.read({ path, offset, size });
           const file = await client.fs.read(
             { path },
             { range: byteRange(offset, size) }
@@ -4287,90 +4316,111 @@ export async function executeParsedCommand(
       if (!subcommand) {
         throw new CliUsageError('Missing subcommand for steward', 'steward');
       }
-      const inboxPath = requireFlag(
-        flags,
-        'inbox-path',
-        `steward ${subcommand}`
-      );
+      const command = `steward ${subcommand}`;
+      const inboxPath = requireFlag(flags, 'inbox-path', command);
       const splitIds = (raw: string): string[] =>
         raw
           .split(',')
           .map((value) => value.trim())
           .filter((value) => value !== '');
-      const ids = (name: string): string[] =>
-        splitIds(requireFlag(flags, name, `steward ${subcommand}`));
       // A For-You-only Brief omits --delivery-ids entirely; treat the missing
-      // flag as an empty set rather than a usage error. `briefed` keeps `ids`.
-      const optionalIds = (name: string): string[] => {
-        const raw = flags[name];
+      // flag as an empty set rather than a usage error. `briefed` requires it.
+      const optionalIds = (): string[] => {
+        const raw = flags['delivery-ids'];
         return raw === undefined ? [] : splitIds(raw);
       };
+      const write = { idempotencyKey: flags['request-id'] };
       switch (subcommand) {
         case 'decide':
-          return client.v1.steward.decide({
-            inboxPath,
-            deliveryId: requireFlag(flags, 'delivery-id', 'steward decide'),
-            decision: requireDecision(
-              requireFlag(flags, 'decision', 'steward decide')
-            ),
-            reason: requireFlag(flags, 'reason', 'steward decide'),
-          });
+          return client.steward.decide(
+            requireFlag(flags, 'delivery-id', command),
+            {
+              inboxPath,
+              decision: enumFlag(
+                requireFlag(flags, 'decision', command),
+                ['IMMEDIATE', 'DIGEST', 'SUPPRESS'] as const,
+                'decision',
+                command
+              ),
+              reason: requireFlag(flags, 'reason', command),
+            }
+          );
         case 'forward':
-          return client.v1.steward.forward({
-            inboxPath,
-            deliveryId: requireFlag(flags, 'delivery-id', 'steward forward'),
-            requestId: flags['request-id'],
-          });
+          return client.steward.forward(
+            requireFlag(flags, 'delivery-id', command),
+            { inboxPath },
+            write
+          );
         case 'send':
           if (flags['digest-run-id'] !== undefined) {
-            return client.v1.steward.sendDigestRun({
-              inboxPath,
-              digestRunId: requireFlag(flags, 'digest-run-id', 'steward send'),
-              deliveryIds: optionalIds('delivery-ids'),
-              body: flags.body,
-            });
+            return client.steward.publishDigest(
+              requireFlag(flags, 'digest-run-id', command),
+              {
+                inboxPath,
+                deliveryIds: optionalIds(),
+                ...(flags.body === undefined ? {} : { body: flags.body }),
+              },
+              write
+            );
           }
-          return client.v1.steward.send({
-            inboxPath,
-            body: requireFlag(flags, 'body', 'steward send'),
-            deliveryIds: optionalIds('delivery-ids'),
-            requestId: flags['request-id'],
-          });
+          return client.steward.sendMessage(
+            {
+              inboxPath,
+              body: requireFlag(flags, 'body', command),
+              deliveryIds: optionalIds(),
+            },
+            write
+          );
         case 'pending': {
           if (flags['digest-run-id'] !== undefined) {
-            return client.v1.steward.digestRunPending({
-              inboxPath,
-              digestRunId: requireFlag(
-                flags,
-                'digest-run-id',
-                'steward pending'
-              ),
-            });
+            const digestId = requireFlag(flags, 'digest-run-id', command);
+            const { items } = await allPages((pageToken) =>
+              client.steward.digestPendingDeliveries(digestId, {
+                inboxPath,
+                pageSize: 100,
+                pageToken,
+              })
+            );
+            return items;
           }
-          const parseTime = (name: 'since' | 'until'): number | undefined =>
-            flags[name] === undefined
-              ? undefined
-              : rfc3339Flag(flags[name], name, 'steward pending');
-          const first =
-            flags.first === undefined ? undefined : Number(flags.first);
-          return client.v1.steward.pending({
+          // The first page fixes the window; later pages keep it.
+          const query = {
             inboxPath,
-            sinceMs: parseTime('since'),
-            untilMs: parseTime('until'),
-            first,
+            from: optionalRfc3339Flag(flags, 'since', command),
+            to: optionalRfc3339Flag(flags, 'until', command),
+            pageSize: num(flags.first),
+          };
+          let heldWindow:
+            | Pick<
+                Schema<'StewardHeldDeliveryList'>,
+                'windowStartsAt' | 'windowEndsAt'
+              >
+            | undefined;
+          const { items } = await allPages(async (pageToken) => {
+            const page = await client.steward.heldDeliveries({
+              ...query,
+              pageToken,
+            });
+            heldWindow ??= {
+              windowStartsAt: page.windowStartsAt,
+              windowEndsAt: page.windowEndsAt,
+            };
+            return page;
           });
+          return { items, ...heldWindow };
         }
         case 'briefed':
-          return client.v1.steward.briefed({
+          await client.steward.recordBriefing({
             inboxPath,
-            deliveryIds: ids('delivery-ids'),
-            digestRunId: requireFlag(flags, 'digest-run-id', 'steward briefed'),
+            deliveryIds: splitIds(requireFlag(flags, 'delivery-ids', command)),
+            briefKey: requireFlag(flags, 'digest-run-id', command),
           });
+          return { ok: true };
         case 'status':
-          return client.v1.steward.digestRun({
-            inboxPath,
-            digestRunId: requireFlag(flags, 'digest-run-id', 'steward status'),
-          });
+          return client.steward.digest(
+            requireFlag(flags, 'digest-run-id', command),
+            { inboxPath }
+          );
         default:
           throw new CliUsageError(
             `Unknown subcommand: steward ${subcommand}`,
@@ -4882,9 +4932,9 @@ export async function executeParsedCommand(
           'playbooks'
         );
       const asJson = boolFlag(flags['json']) ?? false;
-      const webOrigin = webOriginFromApiBase(client.baseUrl);
-      // /api/v2 reads need an API key; without one, discovery reads /api/v1.
-      const keyless = !client.apiKey && subcommand !== 'mine';
+      const webOrigin = client.webOrigin;
+      // /api/v2 reads need a credential; without one, discovery reads /api/v1.
+      const keyless = !hasV2Credential(client) && subcommand !== 'mine';
       switch (subcommand) {
         case 'trending': {
           const sort = trendingPlaybooksSort(flags['sort']);
@@ -5247,9 +5297,9 @@ export async function executeParsedCommand(
             client.secrets.list({ pageSize: 200, pageToken })
           );
         case 'get':
-          return client.v1.secrets.get({
-            name: requireFlag(flags, 'name', 'secrets get'),
-          });
+          return client.secrets.getByName(
+            requireFlag(flags, 'name', 'secrets get')
+          );
         case 'update':
           return client.secrets.update({
             name: requireFlag(flags, 'name', 'secrets update'),
@@ -5335,8 +5385,8 @@ export async function executeParsedCommand(
       if (!subcommand)
         throw new CliUsageError('Missing subcommand for skillhub', 'skillhub');
       const asJson = boolFlag(flags['json']) ?? false;
-      // /api/v2 reads need an API key; without one, Skillhub reads /api/v1.
-      const v1 = client.apiKey ? undefined : client.v1.playbookSkills;
+      // /api/v2 reads need a credential; without one, Skillhub reads /api/v1.
+      const v1 = hasV2Credential(client) ? undefined : client.v1.playbookSkills;
       switch (subcommand) {
         case 'list': {
           if (v1) {
@@ -5657,25 +5707,22 @@ export async function executeParsedCommand(
           const sessionID = requireCurrentGroupAlertSessionID(client, command);
           switch (leaf) {
             case 'list': {
-              const result = await client.v1.channelGroupSubscriptions.list({
-                session_id: sessionID,
-              });
+              const result =
+                await client.channelGroupSubscriptions.groupChat(sessionID);
               return boolFlag(flags['json'])
                 ? result
                 : formatGroupAlertList(result);
             }
             case 'enable':
-              return client.v1.channelGroupSubscriptions.subscribe({
-                session_id: sessionID,
-                target_type: 'feed',
-                target_id: requireSingleGroupAlertFeedID(flags, command),
-              });
+              return client.channelGroupSubscriptions.subscribe(
+                sessionID,
+                requireSingleGroupAlertAutomationID(flags, command)
+              );
             case 'disable':
-              return client.v1.channelGroupSubscriptions.unsubscribe({
-                session_id: sessionID,
-                target_type: 'feed',
-                target_id: requireSingleGroupAlertFeedID(flags, command),
-              });
+              return client.channelGroupSubscriptions.unsubscribe(
+                sessionID,
+                requireSingleGroupAlertAutomationID(flags, command)
+              );
             default:
               throw new CliUsageError(
                 `Unknown subcommand: alert group ${leaf}`,
@@ -6027,28 +6074,10 @@ export async function executeParsedCommand(
             'playbook-id',
             'trading subscribe'
           );
-          if (boolFlag(flags['execute-latest'])) {
-            // /api/v2 does not execute the latest signal yet (client.v1).
-            return client.v1.trading.subscribe({
-              accountId,
-              sourceUsername: requireFlag(
-                flags,
-                'source-username',
-                'trading subscribe --execute-latest'
-              ),
-              sourceFeed: requireFlag(
-                flags,
-                'source-feed',
-                'trading subscribe --execute-latest'
-              ),
-              playbookId,
-              playbookVersion: requireFlag(
-                flags,
-                'playbook-version',
-                'trading subscribe --execute-latest'
-              ),
-            });
-          }
+          retiredFlags(flags, 'trading subscribe', {
+            'source-username': "--signal-source-id (the feed's Automation ID)",
+            'source-feed': "--signal-source-id (the feed's Automation ID)",
+          });
           if (flags['signal-source-id'] === undefined) {
             throw new CliUsageError(
               "--signal-source-id (the feed's Automation ID) is required for 'trading subscribe'; a feed is no longer found by --source-username and --source-feed",
@@ -6059,7 +6088,9 @@ export async function executeParsedCommand(
             playbookId,
             signalSourceId: flags['signal-source-id'],
             playbookVersion: flags['playbook-version'],
-            initialOrders: 'NONE',
+            initialOrders: boolFlag(flags['execute-latest'])
+              ? 'FOLLOW_LATEST_SIGNAL'
+              : 'NONE',
           });
         }
         case 'unsubscribe':

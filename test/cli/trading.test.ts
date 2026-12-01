@@ -111,7 +111,7 @@ describe('trading CLI on /api/v2', () => {
     expect(fake.calls).toHaveLength(1);
   });
 
-  it('subscribes by signal source ID, and executes the latest signal on /api/v1', async () => {
+  it('subscribes by signal source ID on /api/v2, also to execute the latest signal', async () => {
     const fake = fakeV2({
       [`POST /broker-accounts/${ACCOUNT}/trade-subscriptions`]: () =>
         tradeSubscription(),
@@ -141,40 +141,39 @@ describe('trading CLI on /api/v2', () => {
     await expect(
       dispatchCli(client(), [
         ...subscribe,
-        '--source-username',
-        'alice',
-        '--source-feed',
-        'targets',
+        '--signal-source-id',
+        'automation_0a1',
+        '--playbook-version',
+        'v1.0.0',
+        '--execute-latest',
       ])
-    ).rejects.toThrow(/--signal-source-id/);
-
-    const c = client();
-    const legacy = vi.spyOn(c.v1.trading, 'subscribe').mockResolvedValue({
-      id: '9',
-    } as never);
-    await dispatchCli(c, [
-      'trading',
-      'subscribe',
-      '--account-id',
-      '42',
-      '--playbook-id',
-      '7',
-      '--source-username',
-      'alice',
-      '--source-feed',
-      'targets',
-      '--playbook-version',
-      'v1.0.0',
-      '--execute-latest',
-    ]);
-    expect(legacy).toHaveBeenCalledWith({
-      accountId: '42',
-      sourceUsername: 'alice',
-      sourceFeed: 'targets',
-      playbookId: '7',
+    ).resolves.toEqual(tradeSubscription());
+    expect(fake.calls[1].body).toEqual({
+      playbookId: 'playbook_0a1',
+      signalSourceId: 'automation_0a1',
       playbookVersion: 'v1.0.0',
+      initialOrders: 'FOLLOW_LATEST_SIGNAL',
     });
-    expect(fake.calls).toHaveLength(1);
+    for (const retired of [
+      ['--source-username', 'alice'],
+      ['--source-feed', 'targets'],
+    ]) {
+      await expect(
+        dispatchCli(client(), [
+          ...subscribe,
+          '--signal-source-id',
+          'automation_0a1',
+          '--execute-latest',
+          ...retired,
+        ])
+      ).rejects.toThrow(
+        /no longer a flag of 'trading subscribe'; use --signal-source-id/
+      );
+    }
+    await expect(
+      dispatchCli(client(), [...subscribe, '--execute-latest'])
+    ).rejects.toThrow(/--signal-source-id/);
+    expect(fake.calls).toHaveLength(2);
   });
 
   it('places an OrderInstruction with the caller key; embedded plans it unless --live', async () => {

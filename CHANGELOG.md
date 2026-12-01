@@ -2,6 +2,89 @@
 
 Releases before 1.0.0 are listed under the repository's tags.
 
+## Unreleased
+
+The commands agents use move to `/api/v2`, so they keep working when an
+Alva run reaches the platform only with its execution token, which
+`/api/v1` and GraphQL refuse (alva-backend
+`docs/changelogs/2026-12-01-agent-key-cutover.md`, checklist step 10).
+
+### Added
+
+- Keyless mode: without a key, a base URL whose host is `127.0.0.1` or
+  `localhost` (a sandbox run's loopback route, `ALVA_ENDPOINT`) is taken as
+  authenticated: the route attaches the run's token, and the client sends no
+  credential header (`client.brokered`). Any other base URL without a key
+  still fails with `UNAUTHENTICATED` before sending.
+- `ALVA_WEB_ORIGIN` (SDK `webOrigin`, read as `client.webOrigin`) sets the
+  web origin of printed links; it is derived from the base URL when unset.
+- `secrets.value(secretId)` and `secrets.getByName(name)` (the metadata and
+  the value).
+- `client.steward` on `/api/v2/steward`: `decide`, `forward`,
+  `sendMessage`, `recordBriefing`, `heldDeliveries`, `digest`,
+  `digestPendingDeliveries`, `digestFirstContext` and `publishDigest`.
+- `channelGroupSubscriptions.groupChat(sessionId)`,
+  `subscribe(sessionId, automationId)` and
+  `unsubscribe(sessionId, automationId)`.
+
+### Changed
+
+- `alva steward *`: GraphQL `/query` → `/api/v2/steward/*`. Flags are
+  unchanged; their IDs are the API's: `--delivery-id(s)` take StewardDelivery
+  IDs (`steward_delivery_0…`), `--digest-run-id` a Digest ID (`digest_0…`;
+  for `briefed`, the briefKey `send` printed), and `--request-id` is the
+  Idempotency-Key of `forward` and `send`. Output is the `/api/v2` shapes:
+  `decide` prints `{id, state}`; `forward` adds `id`; legacy `send` prints
+  `{channelMessageId, briefKey}` (was `requestId`); `pending` prints
+  `{items, windowStartsAt, windowEndsAt}` (was `windowSinceMs` and
+  `windowUntilMs`), each item a `StewardHeldDelivery` (`id`, `consumedAt`,
+  `source.automationId|assetId|thesisId`, `category`); `pending
+--digest-run-id` the list of `StewardPendingDelivery`; `status` and
+  durable `send` the `StewardDigestRun` (`id`, RFC 3339 `*At` times).
+  `briefed` still prints `{"ok": true}`. ID formats and ID counts are now
+  checked by the gateway, not before sending.
+- `alva secrets get`: `GET /api/v1/secrets/{name}` → `GET /api/v2/me/secrets`
+  and `GET /api/v2/me/secrets/{secretId}/value`. That route answers only an
+  execution token; an API key or a session gets 403
+  `CREDENTIAL_NOT_ACCEPTED`, and only then is the value read from
+  `/api/v1`. It prints the `/api/v2` Secret with its `value` (adds `id`,
+  `prefix`, `valueLength` and `version`).
+- `alva alert group list|enable|disable`: `/api/v1/channel/group-subscriptions`
+  → `GET /api/v2/sessions/{sessionId}/group-chat`, `POST
+/api/v2/sessions/{sessionId}/group-subscriptions` and `DELETE
+.../group-subscriptions/{automationId}`. `--automation-ids` takes one
+  Automation ID (was a numeric feed ID); `list --json` prints the
+  `GroupChat`, `enable` and `disable` the `GroupSubscriptionChange`
+  (`applied`, `reason`). The group is `ALVA_SESSION_ID`, as a Session ID; the
+  CLI encodes a numeric origin session into one until the sandbox passes the
+  ID itself.
+- `alva trading subscribe --execute-latest`: `POST /api/v1/trading/subscribe`
+  → `POST /api/v2/broker-accounts/{accountId}/trade-subscriptions` with
+  `initialOrders: FOLLOW_LATEST_SIGNAL`. It takes the IDs and
+  `--signal-source-id` plain `subscribe` takes; `--source-username` and
+  `--source-feed` are refused. The platform refuses `FOLLOW_LATEST_SIGNAL`
+  for now (400 `INVALID_ARGUMENT`, "choose NONE").
+- Playbook links in `alva playbooks` output use `client.webOrigin`.
+
+### Removed
+
+- `client.v1.steward`, `client.v1.channelGroupSubscriptions` and
+  `client.v1.trading`, with their 0.x types (`StewardDecideParams` and the
+  other `Steward*` params, `ChannelGroupSubscription*`,
+  `V1ChannelGroupSubscriptionsResource`, `V1TradingResource`,
+  `SubscribeExecutingLatestParams`, `TradingSubscription`): they moved back
+  to `client.steward`, `client.channelGroupSubscriptions` and
+  `client.trading.subscribe(accountId, { initialOrders:
+'FOLLOW_LATEST_SIGNAL', ... })`.
+
+### Still on `/api/v1`
+
+- Feed notification history by owner and name (`notification-history
+list-feed`, `alert history --automation <owner/name>`),
+  `subscriptions.subscribeFeed` and `unsubscribeFeed` (`alert enable|disable
+--automation`): `/api/v2` has no Automation lookup by owner and name yet.
+  `alert history --automation-id` is on `/api/v2`.
+
 ## 1.0.0 (unreleased)
 
 1.0.0 moves the SDK and CLI to Alva's platform API, `/api/v2`, and exposes its

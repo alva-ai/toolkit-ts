@@ -361,6 +361,38 @@ describe('loadConfig', () => {
     expect(result.originSessionId).toBe('123');
     expect(result.originSessionKind).toBe('channel_group');
   });
+
+  it('loadConfig reads the web origin of links from ALVA_WEB_ORIGIN', () => {
+    const load = (env: Record<string, string>) =>
+      loadConfig({
+        argv: [],
+        env,
+        readFile: () => {
+          throw new Error('ENOENT');
+        },
+        homedir: () => '/home/test',
+      });
+    expect(
+      load({
+        ALVA_ENDPOINT: 'http://127.0.0.1:4318/route',
+        ALVA_WEB_ORIGIN: 'https://stg.alva.ai',
+      }).webOrigin
+    ).toBe('https://stg.alva.ai');
+    expect(load({}).webOrigin).toBeUndefined();
+  });
+
+  it('loads no key for a sandbox run route, which supplies the credential', () => {
+    const result = loadConfig({
+      argv: [],
+      env: { ALVA_ENDPOINT: 'http://127.0.0.1:4318/route' },
+      readFile: () => {
+        throw new Error('ENOENT');
+      },
+      homedir: () => '/home/test',
+    });
+    expect(result.apiKey).toBeUndefined();
+    expect(result.baseUrl).toBe('http://127.0.0.1:4318/route');
+  });
 });
 
 describe('writeConfig', () => {

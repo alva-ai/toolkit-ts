@@ -166,22 +166,3 @@ describe('TradingResource', () => {
     });
   });
 });
-
-describe('client.v1.trading', () => {
-  it('subscribe() executes the latest signal on /api/v1 with its numeric IDs', async () => {
-    const c = client();
-    const legacy = vi.spyOn(c, '_request').mockResolvedValue({ id: '9' });
-    const params = {
-      accountId: '42',
-      sourceUsername: 'alice',
-      sourceFeed: 'targets',
-      playbookId: '7',
-      playbookVersion: 'v1.0.0',
-    };
-
-    await expect(c.v1.trading.subscribe(params)).resolves.toEqual({ id: '9' });
-    expect(legacy).toHaveBeenCalledWith('POST', '/api/v1/trading/subscribe', {
-      body: { ...params, executeLatest: true },
-    });
-  });
-});

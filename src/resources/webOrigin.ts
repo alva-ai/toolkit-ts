@@ -4,7 +4,9 @@
  * `<web-origin>/thesis/<number>`.
  * Mirrors the env family: `api-llm.prd.alva.ai` → `https://alva.ai`,
  * `api-llm.stg.alva.ai` → `https://stg.alva.ai`. Falls back to
- * `https://alva.ai` for unrecognized hosts (custom base URLs, local-dev).
+ * `https://alva.ai` for unrecognized hosts (custom base URLs, local-dev, a
+ * sandbox run's loopback route): set the web origin itself for those
+ * (`AlvaClientConfig.webOrigin`, the CLI's ALVA_WEB_ORIGIN).
  */
 export function webOriginFromApiBase(apiBaseUrl: string): string {
   try {
@@ -18,4 +20,27 @@ export function webOriginFromApiBase(apiBaseUrl: string): string {
     // Malformed base URL — fall through to the default origin.
   }
   return 'https://alva.ai';
+}
+
+/**
+ * The web origin of links: the configured one's origin when it is an http(s)
+ * URL (`https://stg.alva.ai/` is `https://stg.alva.ai`), else the one
+ * derived from the API base URL.
+ */
+export function resolveWebOrigin(
+  configured: string | undefined,
+  apiBaseUrl: string
+): string {
+  const value = configured?.trim();
+  if (value) {
+    try {
+      const url = new URL(value);
+      if (url.protocol === 'https:' || url.protocol === 'http:') {
+        return url.origin;
+      }
+    } catch {
+      // Not a URL: derive the origin instead.
+    }
+  }
+  return webOriginFromApiBase(apiBaseUrl);
 }

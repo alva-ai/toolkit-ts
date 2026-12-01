@@ -459,7 +459,7 @@ function notFound(): AlvaError {
 
 /**
  * A Thesis's web page, `<origin>/thesis/<number>`: the page takes the Thesis
- * number, not its ID. `webOrigin` is `webOriginFromApiBase(client.baseUrl)`.
+ * number, not its ID. `webOrigin` is `client.webOrigin`.
  */
 export function thesisUrl(thesis: Schema<'Thesis'>, webOrigin: string): string {
   return `${webOrigin}/thesis/${thesis.number}`;

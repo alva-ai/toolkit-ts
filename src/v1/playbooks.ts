@@ -1,6 +1,5 @@
 import type { AlvaClient } from '../client.js';
 import { AlvaError } from '../error.js';
-import { webOriginFromApiBase } from '../resources/webOrigin.js';
 import type { AlvaId } from '../types.js';
 
 // Keyless Playbook discovery on /api/v1, with its 0.x types and IDs: every
@@ -177,7 +176,7 @@ export class V1PlaybooksResource {
       '/api/v1/playbooks/trending',
       { query }
     )) as RawTrendingPlaybooksResponse;
-    const webOrigin = webOriginFromApiBase(this.client.baseUrl);
+    const webOrigin = this.client.webOrigin;
     return {
       playbooks: (raw.playbooks ?? []).map((p) => agentPlaybook(p, webOrigin)),
       has_next: raw.has_next ?? false,
