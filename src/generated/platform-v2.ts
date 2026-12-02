@@ -489,6 +489,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/automations/by-name/{owner}/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires automation:read. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    owner: string;
+                    name: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Automation"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/automations/{automationId}": {
         parameters: {
             query?: never;
@@ -3138,6 +3178,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/automation-onboardings/{flow}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires automation:read. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    flow: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AutomationOnboarding"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/automations": {
         parameters: {
             query?: never;
@@ -4274,7 +4353,30 @@ export interface paths {
                 default: components["responses"]["Problem"];
             };
         };
-        delete?: never;
+        /** @description Requires automation:write. */
+        delete: {
+            parameters: {
+                query: {
+                    automationId: components["schemas"]["AutomationID"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -4896,6 +4998,43 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["SignalPreferences"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/today-deck": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires channel:read. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TodayDeck"];
                     };
                 };
                 default: components["responses"]["Problem"];
@@ -7269,6 +7408,45 @@ export interface paths {
         };
         trace?: never;
     };
+    "/theses/{thesisId}/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires content:read. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    thesisId: components["schemas"]["ThesisID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThesisOverview"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/theses/{thesisId}/rebalance-proposals": {
         parameters: {
             query?: never;
@@ -8453,6 +8631,17 @@ export interface components {
         };
         /** @description The ID of an Automation. */
         AutomationID: string;
+        AutomationOnboarding: {
+            automationId: components["schemas"]["AutomationID"] | null;
+            cronjobId: components["schemas"]["CronjobID"] | null;
+            errorCode: string | null;
+            errorMessage: string | null;
+            flow: string;
+            state: components["schemas"]["AutomationOnboardingState"];
+            updatedAt: components["schemas"]["DateTime"] | null;
+        };
+        /** @enum {string} */
+        AutomationOnboardingState: "NOT_STARTED" | "INSTALLING" | "READY" | "FAILED";
         AutomationPin: {
             automationId: components["schemas"]["AutomationID"];
             /** Format: int32 */
@@ -9258,6 +9447,8 @@ export interface components {
             archived: boolean;
             authorId: components["schemas"]["ProfileID"] | null;
             id: components["schemas"]["ThesisID"];
+            /** Format: int64 */
+            number: number;
             summary: string;
             title: string;
         };
@@ -9960,6 +10151,8 @@ export interface components {
             session: components["schemas"]["TradingSession"];
         };
         /** @enum {string} */
+        QuoteSpeakerStatus: "NAMED" | "UNNAMED" | "UNAVAILABLE" | "UNKNOWN";
+        /** @enum {string} */
         RebalanceDecider: "AUTHOR" | "AUTO" | "YOLO" | "UNKNOWN";
         /** @enum {string} */
         RebalanceImportance: "MAJOR" | "NOTABLE" | "MINOR" | "UNKNOWN";
@@ -10288,16 +10481,27 @@ export interface components {
             value: string;
         };
         Signal: {
+            clip: components["schemas"]["SignalClip"] | null;
             evidence: string | null;
             explanation: string;
             id: components["schemas"]["SignalID"];
             informationKind: string;
+            name: string | null;
+            /** Format: int64 */
+            number: number;
             publishedAt: components["schemas"]["DateTime"] | null;
+            quoteSpeaker: components["schemas"]["SignalQuoteSpeaker"] | null;
             source: components["schemas"]["SignalSource"];
             stance: components["schemas"]["SignalStance"];
             statement: string;
             thesisId: components["schemas"]["ThesisID"];
             versionId: components["schemas"]["ThesisVersionID"];
+        };
+        SignalClip: {
+            /** Format: int64 */
+            endSeconds: number | null;
+            /** Format: int64 */
+            startSeconds: number;
         };
         /** @description The ID of a Signal. */
         SignalID: string;
@@ -10321,11 +10525,21 @@ export interface components {
             kinds?: components["schemas"]["SignalKind"][];
             minImportance?: components["schemas"]["SignalMinImportance"];
         };
+        SignalQuoteSpeaker: {
+            name: string | null;
+            status: components["schemas"]["QuoteSpeakerStatus"];
+        };
         SignalSource: {
+            openUrl: string | null;
             publishedAt: components["schemas"]["DateTime"] | null;
+            publisher: components["schemas"]["SignalSourcePublisher"] | null;
             title: string;
             type: string;
             url: string | null;
+        };
+        SignalSourcePublisher: {
+            domain: string;
+            name: string;
         };
         /** @enum {string} */
         SignalStance: "SUPPORTS" | "REFUTES" | "MIXED" | "UNKNOWN";
@@ -10731,6 +10945,21 @@ export interface components {
             items: components["schemas"]["Thesis"][];
             nextPageToken: string | null;
         };
+        ThesisOverview: {
+            challenges: components["schemas"]["ThesisOverviewItem"][];
+            days: components["schemas"]["ThesisOverviewDay"][];
+            supports: components["schemas"]["ThesisOverviewItem"][];
+            updatedDate: components["schemas"]["Date"] | null;
+        };
+        ThesisOverviewDay: {
+            bullets: components["schemas"]["ThesisOverviewItem"][];
+            date: components["schemas"]["Date"] | null;
+            headline: string;
+        };
+        ThesisOverviewItem: {
+            signals: components["schemas"]["Signal"][];
+            text: string;
+        };
         ThesisPatch: {
             confirmEndPaidRenewals?: boolean;
             visibility: components["schemas"]["Visibility"];
@@ -10854,6 +11083,15 @@ export interface components {
             sources?: components["schemas"]["TodaySourceInput"][];
             text: string;
         };
+        TodayCard: {
+            id: components["schemas"]["TodayCardID"];
+            /** Format: int32 */
+            index: number;
+            state: components["schemas"]["TodayCardState"];
+            title: string;
+        };
+        /** @description The ID of a TodayCard. */
+        TodayCardID: string;
         TodayCardInput: {
             alva?: components["schemas"]["TodayAlvaBlockInput"] | null;
             anchor: components["schemas"]["TodayAnchorInput"];
@@ -10862,6 +11100,28 @@ export interface components {
             title: string;
             visual?: string | null;
         };
+        TodayCardProgress: {
+            latestUpdate: string | null;
+            resultText: string | null;
+            status: components["schemas"]["TodayCardProgressStatus"];
+            title: string | null;
+        };
+        /** @enum {string} */
+        TodayCardProgressStatus: "WORKING" | "NEEDS_INPUT" | "DONE" | "FAILED" | "INTERRUPTED";
+        TodayCardReply: {
+            /** Format: int32 */
+            index: number | null;
+            progress: components["schemas"]["TodayCardProgress"] | null;
+        };
+        TodayCardState: {
+            reply: components["schemas"]["TodayCardReply"] | null;
+        };
+        TodayDeck: {
+            cards: components["schemas"]["TodayCard"][];
+            id: components["schemas"]["TodayDeckID"];
+        };
+        /** @description The ID of a TodayDeck. */
+        TodayDeckID: string;
         TodayDeckInput: {
             cards?: components["schemas"]["TodayCardInput"][];
             quiet: boolean;
