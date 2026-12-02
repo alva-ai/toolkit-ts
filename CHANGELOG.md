@@ -87,7 +87,7 @@ fail until they move:
   with `--source-username`, `--source-feed` and numeric IDs): the platform
   refuses `initialOrders: FOLLOW_LATEST_SIGNAL` on `/api/v2` for now.
 
-## 1.0.0 (unreleased)
+## 1.0.0 (2026-12-01)
 
 1.0.0 moves the SDK and CLI to Alva's platform API, `/api/v2`, and exposes its
 shapes as they are. CLIs and SDKs on 0.x keep working against `/api/v1`.
