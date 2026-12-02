@@ -42,8 +42,10 @@ name)` (`GET /api/v2/automations/by-name/{owner}/{name}`, the `Automation`
   `NotificationDeliveryList`). `unsubscribeFeed` also stops an automation
   the caller can no longer read: when the name lookup answers `NOT_FOUND` or
   `PERMISSION_DENIED`, it takes the automation of that name among the
-  caller's subscriptions (`automationName`) that the caller cannot read; a
-  readable one of that name is another owner's and is never removed. None
+  caller's subscriptions (`automationName`) that the caller cannot read (no
+  route gives an unreadable automation's owner, and such a subscription
+  delivers nothing); a readable one of that name is another owner's and is
+  never removed. None
   is `NOT_FOUND`; several are `INVALID_ARGUMENT`, with their IDs in
   `details.automationIds`. A deleted automation's subscriptions carry no
   name: remove them by ID (`subscriptions.unsubscribeBatch`, CLI `alert

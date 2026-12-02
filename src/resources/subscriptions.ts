@@ -202,10 +202,11 @@ export class SubscriptionsResource {
         if (s.automationName === name) named.add(s.automationId);
       }
     }
-    const unreadable: string[] = [];
-    for (const automationId of named) {
-      if (await this.cannotRead(automationId)) unreadable.push(automationId);
-    }
+    const candidates = [...named];
+    const refused = await Promise.all(
+      candidates.map((automationId) => this.cannotRead(automationId))
+    );
+    const unreadable = candidates.filter((_, i) => refused[i]);
     if (unreadable.length === 1) return unreadable[0]!;
     const target = `${owner}/${name}`;
     const error =

@@ -283,6 +283,14 @@ members #1583 and #1587 made required.
   thrown without the fallback. The read is a refinement of the gateway
   record's rule ("exactly one matching automation"): without it, a typo in
   the owner would remove another owner's same-named feed.
+  - Residual (Codex review): an unreadable automation's owner is unknown.
+    No route or Backend RPC returns it (gateway record above), so when the
+    named automation has no subscription, the caller's one unreadable
+    subscription of that name is taken even if another owner's. Such a
+    subscription delivers nothing: Backend re-authorizes each personal
+    subscriber at delivery (`classifyFeedAlertRecipients`,
+    `internal/notification/notification/resolver_feed_alert.go`). The output
+    names the removed `automationId`.
 - **P2. Output.** The `/api/v2` shapes (Toolkit 1.0, D1 above):
   `SubscribeResponse` for enable, `NotificationDeliveryList` for history,
   `GroupChat` and `GroupSubscriptionChange` for the group commands. Disable

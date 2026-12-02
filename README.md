@@ -692,7 +692,7 @@ alva markets watchlist list --limit 50
 alva people search --query "cathie wood" --kind person
 alva people follows follow --id profile_0abc
 alva people follows list
-alva people follows theses --cursor <next_cursor>
+alva people follows theses --sync-token <nextSyncToken>
 ```
 
 `people follows theses` lists the Thesis Updates of the profiles the user
