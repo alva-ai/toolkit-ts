@@ -61,7 +61,12 @@ import {
   aSchedule,
 } from './automationV2.js';
 import { fakeV2 } from './fakeV2.js';
-import { aPlaybookFollow, aSubscription } from './socialV2.js';
+import {
+  aGroupChange,
+  aGroupChat,
+  aPlaybookFollow,
+  aSubscription,
+} from './socialV2.js';
 
 vi.mock('fs', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
@@ -129,6 +134,9 @@ function makeClient(
   client.user.me = vi
     .fn()
     .mockResolvedValue(aMe({ toolkitMinVersion: '0.1.0' }));
+  client.user.originSession = vi
+    .fn()
+    .mockResolvedValue({ id: 'session_0grp', channelId: null });
   client.fs.read = vi.fn().mockResolvedValue(fileContent('hello'));
   client.fs.stat = vi.fn().mockResolvedValue({ name: 'f', sizeBytes: 0 });
   client.fs.readdir = vi.fn().mockResolvedValue({ entries: [] });
@@ -276,17 +284,12 @@ function makeClient(
   client.subscriptions.unfollowPlaybook = vi
     .fn()
     .mockResolvedValue(aPlaybookFollow({ following: false }));
-  client.v1.subscriptions.subscribeFeed = vi.fn().mockResolvedValue({
-    subscription: {
-      target: { type: 'FEED', id: '42' },
-      created_at_ms: 1700000000000,
-      updated_at_ms: 1700000000000,
-    },
-    feed_path: '/alva/home/alice/feeds/btc-ema',
-  });
-  client.v1.subscriptions.unsubscribeFeed = vi
+  client.subscriptions.subscribeFeed = vi
     .fn()
-    .mockResolvedValue({ ok: true });
+    .mockResolvedValue({ subscriptions: [aSubscription()] });
+  client.subscriptions.unsubscribeFeed = vi
+    .fn()
+    .mockResolvedValue({ automationId: 'automation_0abc' });
   client.subscriptions.subscribeBatch = vi
     .fn()
     .mockResolvedValue({ subscriptions: [aSubscription()] });
@@ -375,9 +378,9 @@ function makeClient(
   client.comments.create = vi.fn().mockResolvedValue(COMMENT);
   client.comments.pin = vi.fn().mockResolvedValue(COMMENT);
   client.comments.unpin = vi.fn().mockResolvedValue(COMMENT);
-  client.v1.notifications.listFeed = vi
+  client.notifications.listFeed = vi
     .fn()
-    .mockResolvedValue({ items: [], next_cursor: '', feed_path: '~/f' });
+    .mockResolvedValue({ items: [aDelivery()], nextPageToken: null });
   client.notificationPreferences.get = vi
     .fn()
     .mockResolvedValue({ sessionCompleted: null });
@@ -385,18 +388,15 @@ function makeClient(
     .fn()
     .mockResolvedValue({ sessionCompleted: false });
   client.feedback.submit = vi.fn().mockResolvedValue(aFeedback());
-  client.v1.channelGroupSubscriptions.context = vi
+  client.channelGroupSubscriptions.groupChat = vi
     .fn()
-    .mockResolvedValue({ subscriptions: [] });
-  client.v1.channelGroupSubscriptions.list = vi
+    .mockResolvedValue(aGroupChat());
+  client.channelGroupSubscriptions.subscribe = vi
     .fn()
-    .mockResolvedValue({ subscriptions: [] });
-  client.v1.channelGroupSubscriptions.subscribe = vi
+    .mockResolvedValue(aGroupChange());
+  client.channelGroupSubscriptions.unsubscribe = vi
     .fn()
-    .mockResolvedValue({ ok: true, subscriptions: [] });
-  client.v1.channelGroupSubscriptions.unsubscribe = vi
-    .fn()
-    .mockResolvedValue({ ok: true, subscriptions: [] });
+    .mockResolvedValue(aGroupChange());
   client.remix.save = vi.fn().mockResolvedValue(aPlaybook());
   client.functions.register = vi.fn().mockResolvedValue(playbookFunction());
   client.functions.list = vi.fn().mockResolvedValue({
@@ -2638,24 +2638,9 @@ components: {}
     });
   });
 
-  it('dispatches notification-history list-feed', async () => {
+  it('dispatches notification-history list-feed to the /api/v2 deliveries of the named automation', async () => {
     const client = makeClient();
-    vi.mocked(client.v1.notifications.listFeed).mockResolvedValueOnce({
-      items: [
-        {
-          id: '1',
-          event_type: 'feed_alert_ready',
-          user_id: '7',
-          channel: 'telegram',
-          status: 'sent',
-          created_at: 1777355703,
-          feed_id: '42',
-        },
-      ],
-      next_cursor: '',
-      feed_path: '~/f',
-    });
-    const result = (await dispatch(client, [
+    const result = await dispatch(client, [
       'notification-history',
       'list-feed',
       '--username',
@@ -2664,20 +2649,27 @@ components: {}
       'btc-ema',
       '--delivery-provider',
       'telegram',
+      '--status',
+      'sent',
       '--since',
       '2023-11-14T22:13:20Z',
-    ])) as { items: Array<Record<string, unknown>> };
-    expect(client.v1.notifications.listFeed).toHaveBeenCalledWith({
-      username: 'alice',
-      name: 'btc-ema',
-      channel: 'telegram',
-      status: undefined,
-      since_time: 1700000000,
-      first: undefined,
-      cursor: undefined,
-    });
-    expect(result.items[0]).toMatchObject({ delivery_provider: 'telegram' });
-    expect(result.items[0]!.channel).toBeUndefined();
+      '--first',
+      '5',
+      '--cursor',
+      'c1',
+    ]);
+    expect(client.notifications.listFeed).toHaveBeenCalledWith(
+      'alice',
+      'btc-ema',
+      {
+        deliveryProvider: 'telegram',
+        status: 'SENT',
+        since: '2023-11-14T22:13:20.000Z',
+        pageSize: 5,
+        pageToken: 'c1',
+      }
+    );
+    expect(result).toEqual({ items: [aDelivery()], nextPageToken: null });
   });
 
   it('rejects the legacy notification-history --channel flag', async () => {
@@ -2696,7 +2688,7 @@ components: {}
     ).rejects.toThrow(
       /--channel is no longer supported.*use --delivery-provider/
     );
-    expect(client.v1.notifications.listFeed).not.toHaveBeenCalled();
+    expect(client.notifications.listFeed).not.toHaveBeenCalled();
   });
 
   it('refuses a Unix-seconds notification-history --since, naming the change', async () => {
@@ -2715,7 +2707,7 @@ components: {}
     ).rejects.toThrow(
       /--since takes an RFC 3339 time .* since toolkit 1\.0; Unix timestamps are no longer accepted/
     );
-    expect(client.v1.notifications.listFeed).not.toHaveBeenCalled();
+    expect(client.notifications.listFeed).not.toHaveBeenCalled();
   });
 
   it('dispatches notification-preferences list', async () => {
@@ -2821,7 +2813,7 @@ components: {}
     await expect(
       dispatch(client, ['channel', 'group-subscriptions', 'list'])
     ).rejects.toThrow("Unknown command: 'channel'");
-    expect(client.v1.channelGroupSubscriptions.list).not.toHaveBeenCalled();
+    expect(client.channelGroupSubscriptions.groupChat).not.toHaveBeenCalled();
   });
 
   it('rejects the removed screenshot command', async () => {
@@ -3720,7 +3712,7 @@ describe('help text', () => {
     expect(result.text).toContain('--automation <owner/name>');
     expect(result.text).toContain('--automation-ids <a,b>');
     expect(result.text).toContain('--delivery-provider <name>');
-    expect(result.text).toContain('Alva channel ID');
+    expect(result.text).toContain('Alva Channel ID, channel_0…');
     expect(result.text).not.toContain('--channel <name>');
     expect(result.text).toContain('preferences');
   });
@@ -4886,31 +4878,40 @@ describe('CLI dispatch — FEED alerts and playbook follows (mono-meta#584 W3)',
 
   it('lists current group alerts through the explicit group subcommand', async () => {
     const client = makeClient('123', 'channel_group');
-    vi.mocked(client.v1.channelGroupSubscriptions.list).mockResolvedValueOnce({
-      subscriptions: [
-        {
-          event_type: 'feed_alert_ready',
-          target: { type: 'feed', id: 42 },
-          subscribed_by_user_id: 7,
-          enabled: true,
-          created_at_ms: 1,
-          updated_at_ms: 1,
-        },
-      ],
-    });
+    vi.mocked(client.channelGroupSubscriptions.groupChat).mockResolvedValueOnce(
+      aGroupChat({
+        subscriptions: [
+          {
+            automationId: 'automation_0a',
+            eventType: 'feed_alert_ready',
+            subscribedByProfileId: 'profile_0p',
+            enabled: true,
+            createdAt: '2026-11-20T00:00:00Z',
+            updatedAt: '2026-11-20T00:00:00Z',
+          },
+        ],
+      })
+    );
     const result = await dispatch(client, ['alert', 'group', 'list']);
-    expect(client.v1.channelGroupSubscriptions.list).toHaveBeenCalledWith({
-      session_id: '123',
-    });
+    // The server resolves the origin session 123 to its Session ID.
+    expect(client.user.originSession).toHaveBeenCalled();
+    expect(client.channelGroupSubscriptions.groupChat).toHaveBeenCalledWith(
+      'session_0grp'
+    );
     expect(client.alerts.list).not.toHaveBeenCalled();
-    expect(result).toEqual(expect.stringContaining('1 group alert(s):'));
+    expect(result).toBe(
+      '1 group alert(s):\n\n• automation automation_0a  [enabled]\n    event: feed_alert_ready\n'
+    );
+    expect(
+      await dispatch(client, ['alert', 'group', 'list', '--json'])
+    ).toEqual(aGroupChat());
   });
 
   it('keeps the regular alert command personal inside a group session', async () => {
     const client = makeClient('123', 'channel_group');
     await dispatch(client, ['alert', 'list']);
     expect(client.alerts.list).toHaveBeenCalled();
-    expect(client.v1.channelGroupSubscriptions.list).not.toHaveBeenCalled();
+    expect(client.channelGroupSubscriptions.groupChat).not.toHaveBeenCalled();
   });
 
   it('dispatches alert follows with pagination flags', async () => {
@@ -4943,17 +4944,66 @@ describe('CLI dispatch — FEED alerts and playbook follows (mono-meta#584 W3)',
       '--automation',
       'alice/btc-ema',
     ]);
-    expect(client.v1.subscriptions.subscribeFeed).toHaveBeenCalledWith({
-      username: 'alice',
-      name: 'btc-ema',
-    });
-    expect(client.v1.subscriptions.unsubscribeFeed).toHaveBeenCalledWith({
-      username: 'alice',
-      name: 'btc-ema',
-    });
+    expect(client.subscriptions.subscribeFeed).toHaveBeenCalledWith(
+      'alice',
+      'btc-ema',
+      { channelId: undefined }
+    );
+    expect(client.subscriptions.unsubscribeFeed).toHaveBeenCalledWith(
+      'alice',
+      'btc-ema'
+    );
   });
 
-  it('dispatches name-addressed alert enable with an explicit channel id', async () => {
+  it('prints the /api/v2 SubscribeResponse for enable, and {ok, automationId} for disable', async () => {
+    const client = makeClient();
+    expect(
+      await dispatch(client, [
+        'alert',
+        'enable',
+        '--automation',
+        'alice/btc-ema',
+      ])
+    ).toEqual({ subscriptions: [aSubscription()] });
+    expect(
+      await dispatch(client, [
+        'alert',
+        'disable',
+        '--automation',
+        'alice/btc-ema',
+      ])
+    ).toEqual({ ok: true, automationId: 'automation_0abc' });
+    expect(
+      await dispatch(client, [
+        'subscriptions',
+        'subscribe-feed',
+        '--username',
+        'alice',
+        '--name',
+        'btc-ema',
+      ])
+    ).toEqual({ subscriptions: [aSubscription()] });
+    expect(
+      await dispatch(client, [
+        'subscriptions',
+        'unsubscribe-feed',
+        '--username',
+        'alice',
+        '--name',
+        'btc-ema',
+      ])
+    ).toEqual({ ok: true, automationId: 'automation_0abc' });
+    expect(client.subscriptions.subscribeFeed).toHaveBeenLastCalledWith(
+      'alice',
+      'btc-ema'
+    );
+    expect(client.subscriptions.unsubscribeFeed).toHaveBeenLastCalledWith(
+      'alice',
+      'btc-ema'
+    );
+  });
+
+  it('dispatches name-addressed alert enable with a Channel ID, 0 for the Agent channel', async () => {
     const client = makeClient();
 
     await dispatch(client, [
@@ -4962,15 +5012,57 @@ describe('CLI dispatch — FEED alerts and playbook follows (mono-meta#584 W3)',
       '--automation',
       'alice/btc-ema',
       '--channel-id',
-      '7',
+      'channel_0c',
+    ]);
+    await dispatch(client, [
+      'alert',
+      'enable',
+      '--automation',
+      'alice/btc-ema',
+      '--channel-id',
+      '0',
     ]);
 
-    expect(client.v1.subscriptions.subscribeFeed).toHaveBeenCalledWith({
-      username: 'alice',
-      name: 'btc-ema',
-      channelId: '7',
-    });
+    expect(client.subscriptions.subscribeFeed).toHaveBeenNthCalledWith(
+      1,
+      'alice',
+      'btc-ema',
+      { channelId: 'channel_0c' }
+    );
+    expect(client.subscriptions.subscribeFeed).toHaveBeenNthCalledWith(
+      2,
+      'alice',
+      'btc-ema',
+      { channelId: undefined }
+    );
     expect(client.alerts.enableBatch).not.toHaveBeenCalled();
+  });
+
+  it('refuses a channel number for --channel-id before any request', async () => {
+    const client = makeClient();
+    for (const target of [
+      ['--automation', 'alice/btc-ema'],
+      ['--automation-ids', 'automation_0a'],
+    ]) {
+      await expect(
+        dispatch(client, ['alert', 'enable', ...target, '--channel-id', '44'])
+      ).rejects.toThrow(
+        /--channel-id takes a Channel ID \(channel_0…\) for 'alert enable', not a channel number/
+      );
+    }
+    await expect(
+      dispatch(client, [
+        'subscriptions',
+        'subscribe',
+        '--feed-ids',
+        'automation_0a',
+        '--channel-id',
+        '44',
+      ])
+    ).rejects.toThrow(/takes a Channel ID/);
+    expect(client.subscriptions.subscribeFeed).not.toHaveBeenCalled();
+    expect(client.alerts.enableBatch).not.toHaveBeenCalled();
+    expect(client.subscriptions.subscribeBatch).not.toHaveBeenCalled();
   });
 
   it('rejects flags that alert subcommands do not consume', async () => {
@@ -4996,7 +5088,7 @@ describe('CLI dispatch — FEED alerts and playbook follows (mono-meta#584 W3)',
     ).rejects.toThrow(/--channel-id is not supported for 'alert group list'/);
 
     expect(client.alerts.list).not.toHaveBeenCalled();
-    expect(client.v1.subscriptions.unsubscribeFeed).not.toHaveBeenCalled();
+    expect(client.subscriptions.unsubscribeFeed).not.toHaveBeenCalled();
     expect(client.alerts.disableBatch).not.toHaveBeenCalled();
   });
 
@@ -5048,27 +5140,23 @@ describe('CLI dispatch — FEED alerts and playbook follows (mono-meta#584 W3)',
       'group',
       'enable',
       '--automation-ids',
-      '42',
+      'automation_0a',
     ]);
     await dispatch(client, [
       'alert',
       'group',
       'disable',
       '--automation-ids',
-      '42',
+      'automation_0a',
     ]);
-    expect(client.v1.channelGroupSubscriptions.subscribe).toHaveBeenCalledWith({
-      session_id: '123',
-      target_type: 'feed',
-      target_id: '42',
-    });
-    expect(
-      client.v1.channelGroupSubscriptions.unsubscribe
-    ).toHaveBeenCalledWith({
-      session_id: '123',
-      target_type: 'feed',
-      target_id: '42',
-    });
+    expect(client.channelGroupSubscriptions.subscribe).toHaveBeenCalledWith(
+      'session_0grp',
+      'automation_0a'
+    );
+    expect(client.channelGroupSubscriptions.unsubscribe).toHaveBeenCalledWith(
+      'session_0grp',
+      'automation_0a'
+    );
     expect(client.alerts.enableBatch).not.toHaveBeenCalled();
     expect(client.alerts.disableBatch).not.toHaveBeenCalled();
   });
@@ -5081,9 +5169,9 @@ describe('CLI dispatch — FEED alerts and playbook follows (mono-meta#584 W3)',
         'group',
         'enable',
         '--automation-ids',
-        '42,43',
+        'automation_0a,automation_0b',
       ])
-    ).rejects.toThrow(/exactly one positive/);
+    ).rejects.toThrow(/exactly one --automation-ids value/);
     await expect(
       dispatch(client, [
         'alert',
@@ -5102,7 +5190,7 @@ describe('CLI dispatch — FEED alerts and playbook follows (mono-meta#584 W3)',
     await expect(dispatch(client, ['alert', 'group', 'list'])).rejects.toThrow(
       /only available inside an external IM-group sandbox/
     );
-    expect(client.v1.channelGroupSubscriptions.list).not.toHaveBeenCalled();
+    expect(client.channelGroupSubscriptions.groupChat).not.toHaveBeenCalled();
   });
 
   it('requires the attached group session id without accepting it as input', async () => {
@@ -5110,7 +5198,26 @@ describe('CLI dispatch — FEED alerts and playbook follows (mono-meta#584 W3)',
     await expect(dispatch(client, ['alert', 'group', 'list'])).rejects.toThrow(
       /current group session is unavailable/
     );
-    expect(client.v1.channelGroupSubscriptions.list).not.toHaveBeenCalled();
+    expect(client.channelGroupSubscriptions.groupChat).not.toHaveBeenCalled();
+  });
+
+  it('refuses an attached group session that is not a number', async () => {
+    const client = makeClient('session_0grp', 'channel_group');
+    await expect(dispatch(client, ['alert', 'group', 'list'])).rejects.toThrow(
+      /must be a positive integer/
+    );
+    expect(client.user.originSession).not.toHaveBeenCalled();
+  });
+
+  it('refuses a numeric feed ID for group alerts before any request', async () => {
+    const client = makeClient('123', 'channel_group');
+    await expect(
+      dispatch(client, ['alert', 'group', 'enable', '--automation-ids', '42'])
+    ).rejects.toThrow(
+      /takes an Automation ID .* numeric feed IDs are no longer accepted/
+    );
+    expect(client.user.originSession).not.toHaveBeenCalled();
+    expect(client.channelGroupSubscriptions.subscribe).not.toHaveBeenCalled();
   });
 
   it('does not accept an explicit session id for alert group commands', async () => {
@@ -5118,7 +5225,7 @@ describe('CLI dispatch — FEED alerts and playbook follows (mono-meta#584 W3)',
     await expect(
       dispatch(client, ['alert', 'group', 'list', '--session-id', '456'])
     ).rejects.toThrow(/does not accept --session-id/);
-    expect(client.v1.channelGroupSubscriptions.list).not.toHaveBeenCalled();
+    expect(client.channelGroupSubscriptions.groupChat).not.toHaveBeenCalled();
   });
 
   it('rejects playbook ids for alert batch mutations', async () => {
@@ -5129,24 +5236,9 @@ describe('CLI dispatch — FEED alerts and playbook follows (mono-meta#584 W3)',
     expect(client.alerts.disableBatch).not.toHaveBeenCalled();
   });
 
-  it('dispatches alert history by owner and name to /api/v1', async () => {
+  it('dispatches alert history by owner and name to /api/v2', async () => {
     const client = makeClient();
-    vi.mocked(client.v1.notifications.listFeed).mockResolvedValueOnce({
-      items: [
-        {
-          id: '1',
-          event_type: 'feed_alert_ready',
-          user_id: '7',
-          channel: 'web',
-          status: 'sent',
-          created_at: 1777355703,
-          feed_id: '42',
-        },
-      ],
-      next_cursor: '',
-      feed_path: '~/f',
-    });
-    const result = (await dispatch(client, [
+    const result = await dispatch(client, [
       'alert',
       'history',
       '--automation',
@@ -5161,18 +5253,19 @@ describe('CLI dispatch — FEED alerts and playbook follows (mono-meta#584 W3)',
       '5',
       '--cursor',
       'c1',
-    ])) as { items: Array<Record<string, unknown>> };
-    expect(client.v1.notifications.listFeed).toHaveBeenCalledWith({
-      username: 'alice',
-      name: 'btc-ema',
-      channel: 'web',
-      status: 'sent',
-      since_time: 1777355703,
-      first: 5,
-      cursor: 'c1',
-    });
-    expect(result.items[0]).toMatchObject({ delivery_provider: 'web' });
-    expect(result.items[0]!.channel).toBeUndefined();
+    ]);
+    expect(client.notifications.listFeed).toHaveBeenCalledWith(
+      'alice',
+      'btc-ema',
+      {
+        deliveryProvider: 'web',
+        status: 'SENT',
+        since: '2026-04-28T05:55:03.000Z',
+        pageSize: 5,
+        pageToken: 'c1',
+      }
+    );
+    expect(result).toEqual({ items: [aDelivery()], nextPageToken: null });
     expect(client.alerts.history).not.toHaveBeenCalled();
   });
 
@@ -5203,7 +5296,7 @@ describe('CLI dispatch — FEED alerts and playbook follows (mono-meta#584 W3)',
       pageToken: 'c1',
     });
     expect(result).toEqual({ items: [aDelivery()], nextPageToken: null });
-    expect(client.v1.notifications.listFeed).not.toHaveBeenCalled();
+    expect(client.notifications.listFeed).not.toHaveBeenCalled();
     await expect(
       dispatch(client, [
         'alert',
@@ -5230,7 +5323,7 @@ describe('CLI dispatch — FEED alerts and playbook follows (mono-meta#584 W3)',
     ).rejects.toThrow(
       /--channel is no longer supported.*use --delivery-provider/
     );
-    expect(client.v1.notifications.listFeed).not.toHaveBeenCalled();
+    expect(client.notifications.listFeed).not.toHaveBeenCalled();
   });
 
   it('dispatches alert preferences', async () => {

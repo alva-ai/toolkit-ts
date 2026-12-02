@@ -3,8 +3,9 @@ import type { Schema, V2Query } from '../platformApi.js';
 
 /**
  * Product-facing alert API: delegates to the subscriptions, notifications and
- * notification preferences resources. Enabling one feed by owner and name is
- * `client.v1.subscriptions.subscribeFeed`.
+ * notification preferences resources. One feed by owner and name is
+ * `subscriptions.subscribeFeed`, `unsubscribeFeed` and
+ * `notifications.listFeed`.
  */
 export class AlertsResource {
   constructor(private client: AlvaClient) {}

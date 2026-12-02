@@ -9,7 +9,7 @@ export interface AutomationWriteOptions {
 }
 
 /**
- * Product-facing automation API. inspect, update and delivery call
+ * Product-facing automation API. inspect, getByName, update and delivery call
  * /api/v2/automations; list, stop, resume, delete and publish delegate to the
  * feed and release resources.
  */
@@ -28,6 +28,19 @@ export class AutomationResource {
   async inspect(automationId: string): Promise<Schema<'Automation'>> {
     this.client._requireAuth();
     return this.client._v2Request('GET', v2Path`/automations/${automationId}`);
+  }
+
+  /**
+   * The automation its owner's username and its name identify (the
+   * `owner/name` of a feed), read as `inspect` reads it: NOT_FOUND or
+   * PERMISSION_DENIED when the caller may not read it.
+   */
+  async getByName(owner: string, name: string): Promise<Schema<'Automation'>> {
+    this.client._requireAuth();
+    return this.client._v2Request(
+      'GET',
+      v2Path`/automations/by-name/${owner}/${name}`
+    );
   }
 
   /**

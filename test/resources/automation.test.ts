@@ -55,6 +55,16 @@ describe('AutomationResource', () => {
     );
   });
 
+  it('getByName() returns the Automation its owner and name name', async () => {
+    const fake = fakeV2({
+      'GET /automations/by-name/alice/btc%20ema': () => anAutomation(),
+    });
+    restore = fake.restore;
+    expect(await client().automation.getByName('alice', 'btc ema')).toEqual(
+      anAutomation()
+    );
+  });
+
   it('update() publishes a version with the PublishVersionBody', async () => {
     const version = v2('AutomationVersion', {
       automationId: AUTOMATION,

@@ -203,7 +203,11 @@ export {
 } from './resources/follows.js';
 export {
   SubscriptionsResource,
+  type FeedSubscribeOptions,
+  type FeedUnsubscribed,
   type SubscriptionWriteOptions,
 } from './resources/subscriptions.js';
+export type { FeedDeliveryQuery } from './resources/notifications.js';
+export type { GroupSubscriptionWriteOptions } from './resources/channelGroupSubscriptions.js';
 export { V1ChannelGroupSubscriptionsResource } from './v1/channelGroupSubscriptions.js';
 export { V1SubscriptionsResource } from './v1/subscriptions.js';

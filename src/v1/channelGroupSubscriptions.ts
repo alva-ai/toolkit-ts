@@ -11,8 +11,9 @@ import type {
 /**
  * Group push subscriptions for an external channel session, on
  * /api/v1/channel/group-subscriptions with the 0.x types: they name the
- * group by the numeric origin session the sandbox holds, and /api/v2 takes
- * a Session ID.
+ * group by the numeric origin session the sandbox holds. Deprecated:
+ * `client.channelGroupSubscriptions` does this on /api/v2 with the Session ID
+ * of `client.user.originSession()`.
  *
  * These APIs subscribe the Telegram/Discord group attached to `session_id`
  * to feed push events the group admin may read. Mutations are idempotent no-ops

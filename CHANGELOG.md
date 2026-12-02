@@ -30,6 +30,30 @@ token, which `/api/v1` and GraphQL refuse (alva-backend
   `digestPendingDeliveries` and `publishDigest`. Name its class as
   `AlvaClient['steward']`; `StewardResource` still names the GraphQL class of
   `client.v1.steward`.
+- One feed by owner and name on `/api/v2`: `automation.getByName(owner,
+name)` (`GET /api/v2/automations/by-name/{owner}/{name}`, the `Automation`
+  `inspect` returns, for a caller who may read it);
+  `subscriptions.subscribeFeed(owner, name, { channelId })` (the
+  `SubscribeResponse`); `subscriptions.unsubscribeFeed(owner, name)`, which
+  stops the alerts on every channel and returns `{ automationId }`;
+  `subscriptions.unsubscribeAutomation(automationId)` (`DELETE
+/api/v2/me/notification-subscriptions?automationId=`, `{}`); and
+  `notifications.listFeed(owner, name, query)` (the
+  `NotificationDeliveryList`). `unsubscribeFeed` also stops an automation
+  the caller can no longer read: when the name lookup answers `NOT_FOUND` or
+  `PERMISSION_DENIED`, it takes the automation of that name among the
+  caller's subscriptions (`automationName`) that the caller cannot read; a
+  readable one of that name is another owner's and is never removed. None
+  is `NOT_FOUND`; several are `INVALID_ARGUMENT`, with their IDs in
+  `details.automationIds`. A deleted automation's subscriptions carry no
+  name: remove them by ID (`subscriptions.unsubscribeBatch`, CLI `alert
+disable --automation-ids`).
+- Group alerts on `/api/v2`: `user.originSession()` (`GET
+/api/v2/me/origin-session`: the Session the client's
+  `X-Alva-Origin-Session-Id` names, with its channel) and
+  `channelGroupSubscriptions.groupChat(sessionId)`,
+  `subscribe(sessionId, automationId)` and
+  `unsubscribe(sessionId, automationId)`.
 
 ### Changed
 
@@ -58,34 +82,94 @@ token, which `/api/v1` and GraphQL refuse (alva-backend
   `name`, `value`, `createdAt` and `updatedAt` stay, and `id`, `prefix`,
   `valueLength` and `version` are added.
 - Playbook links in `alva playbooks` output use `client.webOrigin`.
+- `alva alert enable --automation <owner/name>` and `alva subscriptions
+subscribe-feed`: `POST /api/v1/subscriptions/feed/{username}/{name}` →
+  `GET /api/v2/automations/by-name/{owner}/{name}`, then `POST
+/api/v2/me/notification-subscriptions`. They print the `/api/v2`
+  `SubscribeResponse` `{subscriptions: [NotificationSubscription]}`, as
+  `--automation-ids` does (was `{subscription, feed_path}`, with snake_case
+  members and numeric IDs). `--channel-id` takes a Channel ID (`channel_0…`),
+  as with `--automation-ids` since 1.0 (was the channel number); 0 or none
+  is the Agent channel.
+- `--channel-id` of `alert enable` and `subscriptions subscribe`: a channel
+  number is refused before sending (`/api/v2` takes only Channel IDs; it
+  answered `INVALID_ARGUMENT` before).
+- `alva alert disable --automation <owner/name>` and `alva subscriptions
+unsubscribe-feed`: `DELETE /api/v1/subscriptions/feed/{username}/{name}`
+  → `GET /api/v2/automations/by-name/{owner}/{name}`, then `DELETE
+/api/v2/me/notification-subscriptions?automationId=`, which stops the
+  alerts on every channel. They print `{ok: true, automationId}` (adds
+  `automationId`). An automation the caller can no longer read is found by
+  its name among the caller's alerts (`unsubscribeFeed`, above); a deleted
+  one has no name and is disabled with `--automation-ids`.
+- `alva alert history --automation <owner/name>` and `alva
+notification-history list-feed`: `GET /api/v1/feed/{username}/{name}/notifications`
+  → `GET /api/v2/automations/by-name/{owner}/{name}`, then `GET
+/api/v2/me/notification-deliveries?automationId=`. They print the
+  `/api/v2` `NotificationDeliveryList` page `{items, nextPageToken}`, as
+  `--automation-id` does (was `{items, next_cursor, feed_path}`, whose items
+  had `event_type`, `user_id`, `delivery_provider`, a lower-case `status`,
+  Unix-seconds `created_at`, `error_msg` and `feed_id`). `--status` is
+  upper-cased (`sent` is `SENT`), and `--cursor` takes the `nextPageToken`.
+- `alva alert group list|enable|disable`: `/api/v1/channel/group-subscriptions?session_id=`
+  → `GET /api/v2/me/origin-session` (the run's numeric origin session,
+  `ALVA_SESSION_ID`, sent as `X-Alva-Origin-Session-Id`), then `GET
+/api/v2/sessions/{id}/group-chat`, `POST
+/api/v2/sessions/{id}/group-subscriptions` or `DELETE
+/api/v2/sessions/{id}/group-subscriptions/{automationId}`.
+  `--automation-ids` takes one Automation ID (`automation_0…`, as `alert
+list` and `alert group list` print it); a numeric feed ID is refused before
+  sending. Output: `list --json` prints the `GroupChat` (`sessionId`, `app`,
+  `remoteChat`, `viewerState.isAdmin`, `admin`, `subscriptions` with
+  `automationId`, `eventType`, `enabled`, `subscribedByProfileId`,
+  `createdAt`, `updatedAt`; was `{subscriptions}` with `event_type`,
+  `target`, `subscribed_by_user_id` and `*_at_ms`), and the summary names the
+  `automationId`; `enable` and `disable` print the `GroupSubscriptionChange`
+  (`applied`, `reason`, `viewerState`, `admin`, `subscriptions`; was `ok`,
+  `reason`, `caller`, `admin`, `subscriptions`). Group turns that run as the
+  group's linked Alva user use it. A group guest's turn, which the gateway
+  refuses (403 `INSUFFICIENT_PERMISSION`; `/api/v1` answered 404), gets a
+  message that group guests cannot read or change group alerts, with the
+  same code and the gateway's error as its `cause`.
+- `alva trading subscribe --execute-latest`: in keyless mode it is refused
+  before sending: subscribe without it (initial orders `NONE`, with
+  `--signal-source-id`) and execute the latest signal in the Alva App.
+  `/api/v2` refuses `initialOrders: FOLLOW_LATEST_SIGNAL`, and agents do
+  not execute the latest signal. With an API key it is unchanged
+  (`client.v1.trading.subscribe` on `/api/v1`).
+- The vendored contract is alva-gateway `52204402`: it adds the routes
+  above, and `Signal` and `FollowedThesis` gain members (`number`; `name`,
+  `quoteSpeaker`, `clip`, `source.openUrl`, `source.publisher`).
 
 ### Deprecated
 
+They stay until the next major version, and fail under an Alva run's
+execution token, which `/api/v1` and GraphQL refuse.
+
 - `client.v1.steward` (GraphQL): use `client.steward`. The exported
   `StewardResource` class and the `Steward*` param types are still the
-  GraphQL ones. It stays until the next major version, and it fails under an
-  Alva run's execution token, which GraphQL refuses.
+  GraphQL ones.
+- `client.v1.subscriptions` (`subscribeFeed`, `unsubscribeFeed`): use
+  `client.subscriptions.subscribeFeed(owner, name)` and
+  `unsubscribeFeed(owner, name)`.
+- `client.v1.notifications.listFeed`: use
+  `client.notifications.listFeed(owner, name, query)`.
+- `client.v1.channelGroupSubscriptions`: use
+  `client.channelGroupSubscriptions` with the Session ID of
+  `client.user.originSession()`.
 
 ### Still on `/api/v1`
 
-Inside an Alva run whose route sends only the run's token, these commands
-fail until they move:
+Every command agents use calls `/api/v2`. Only these still call `/api/v1`,
+and none of them under an Alva run's token:
 
-- Feed alerts and history by owner and name (`alert enable|disable
---automation <owner/name>`, `subscribe-feed`, `unsubscribe-feed`,
-  `notification-history list-feed`, `alert history --automation
-<owner/name>`): the `/api/v2` routes they need now exist (`GET
-/api/v2/automations/by-name/{owner}/{name}`, `DELETE
-/api/v2/me/notification-subscriptions?automationId=`); they move in the
-  next change.
-- `alva alert group list|enable|disable` (`client.v1.channelGroupSubscriptions`):
-  it moves in the next change, with the commands above. Group turns that run
-  as the group's linked Alva user can already use the `/api/v2` group
-  routes. Group-guest turns are refused on `/api/v1` too, so the move takes
-  nothing from them; serving them is separate platform work.
-- `alva trading subscribe --execute-latest` (`client.v1.trading.subscribe`,
-  with `--source-username`, `--source-feed` and numeric IDs): the platform
-  refuses `initialOrders: FOLLOW_LATEST_SIGNAL` on `/api/v2` for now.
+- `alva trading subscribe --execute-latest` with an API key
+  (`client.v1.trading`); inside a run it is refused (above).
+- `alva secrets get` with an API key, after `/api/v2` refuses it (never in
+  keyless mode).
+- Without any credential (no key and no run route): public Playbook,
+  Skillhub and file reads (`client.v1.playbooks`, `playbookSkills`, `fs`).
+- The `alva auth login` code exchange (`/api/v1/oauth/token`).
 
 ## 1.0.0 (2026-12-01)
 
