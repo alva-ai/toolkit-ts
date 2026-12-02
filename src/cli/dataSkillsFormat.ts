@@ -1,4 +1,9 @@
-import type { SkillSummary, SkillDoc } from '../resources/dataSkills.js';
+import type {
+  DataSkillEndpointMatch,
+  DataSkillsFindResult,
+  SkillDoc,
+  SkillSummary,
+} from '../resources/dataSkills.js';
 
 export function formatSkillsList(payload: { skills: SkillSummary[] }): string {
   const skills = payload.skills ?? [];
@@ -83,5 +88,68 @@ export function formatSkillEndpoint(doc: SkillDoc): string {
   }
   sections.push('---');
   sections.push((doc.content ?? '').trimEnd());
+  return sections.join('\n\n') + '\n';
+}
+
+function candidateLine(match: DataSkillEndpointMatch): string {
+  return `  ${match.method} ${match.path}  (${match.skill} ${match.file})${
+    match.description ? ` - ${match.description}` : ''
+  }`;
+}
+
+export function formatSkillFind(result: DataSkillsFindResult): string {
+  const sections: string[] = [];
+  const unavailable =
+    result.unavailable && result.unavailable.length > 0
+      ? `Not searched (summary unavailable): ${result.unavailable.join(', ')}`
+      : '';
+  if (!result.match) {
+    sections.push(`No endpoint matched "${result.query}".`);
+    const skills = result.skills ?? [];
+    if (skills.length > 0) {
+      sections.push(
+        [
+          'Skills whose summary mentions it (read with `alva data-skills summary <skill>`):',
+          ...skills.map(
+            (skill) =>
+              `  ${skill.skill}${skill.description ? ` - ${skill.description}` : ''}`
+          ),
+        ].join('\n')
+      );
+    } else {
+      sections.push('Try other words, or `alva data-skills list`.');
+    }
+    if (unavailable) sections.push(unavailable);
+    return sections.join('\n\n') + '\n';
+  }
+  const match = result.match;
+  sections.push(
+    [
+      `Best match for "${result.query}": ${match.method} ${match.path}`,
+      `  skill: ${match.skill}  file: ${match.file}  matched: ${match.matched.join(', ')}`,
+    ].join('\n')
+  );
+  if (result.candidates.length > 0) {
+    sections.push(
+      [
+        'Other candidates (read with `alva data-skills endpoint <skill> <file>`):',
+        ...result.candidates.map(candidateLine),
+      ].join('\n')
+    );
+  }
+  if (unavailable) sections.push(unavailable);
+  if (result.summary) {
+    sections.push('---');
+    sections.push(formatSkillSummary(result.summary).trimEnd());
+  }
+  if (result.endpoint_error) {
+    sections.push(
+      `Endpoint documentation unavailable (${result.endpoint_error}); retry with \`alva data-skills endpoint ${match.skill} ${match.file}\`.`
+    );
+  }
+  if (result.endpoint) {
+    sections.push('---');
+    sections.push(formatSkillEndpoint(result.endpoint).trimEnd());
+  }
   return sections.join('\n\n') + '\n';
 }

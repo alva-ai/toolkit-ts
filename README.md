@@ -308,7 +308,14 @@ public — no Alva credentials required.
 alva data-skills list                            # catalog of skills
 alva data-skills summary <skill>                 # endpoints table for a skill
 alva data-skills endpoint <skill> <file>         # full endpoint spec
+alva data-skills find "treasury yield"           # best endpoint's spec + candidates, one call
 ```
+
+`find` reads every skill's endpoints table concurrently, ranks the endpoints
+by the keyword's words (file and path, description, skill, and summary
+examples that call the path), and prints the best endpoint's full spec with
+the next candidates. `--limit <n>` sets how many candidates (default 5),
+`--summary` adds the skill summary, and `--json` returns the result object.
 
 ### Config Resolution
 

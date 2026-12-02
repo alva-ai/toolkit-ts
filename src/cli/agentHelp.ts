@@ -286,7 +286,11 @@ JSON.stringify(...).`,
 Subcommands:
   list
   summary <skill-name>
-  endpoint <skill-name> <endpoint-file>`,
+  endpoint <skill-name> <endpoint-file>
+  find "<keyword>" [--limit N] [--summary]
+
+find ranks every skill's endpoints against the keyword in one call and prints
+the best endpoint's full documentation plus the next candidates.`,
 
   skillhub: `Usage: alva skillhub <subcommand>
 

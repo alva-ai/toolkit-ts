@@ -452,6 +452,11 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
     booleans: ['json'],
     positionals: ['skill name', 'endpoint file'],
   }),
+  command('data-skills find', {
+    values: ['limit'],
+    booleans: ['json', 'summary'],
+    positionals: ['keyword'],
+  }),
 
   command('skillhub list', {
     values: ['tag', 'username'],

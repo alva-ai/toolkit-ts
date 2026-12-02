@@ -344,6 +344,9 @@ function makeClient(
   client.dataSkills.endpoint = vi
     .fn()
     .mockResolvedValue({ name: 'x', description: '', content: '' });
+  client.dataSkills.find = vi
+    .fn()
+    .mockResolvedValue({ query: 'x', match: null, candidates: [], skills: [] });
   client.playbookSkills.list = vi
     .fn()
     .mockResolvedValue({ items: [], nextPageToken: null });
@@ -3963,7 +3966,7 @@ describe('help-text drift guard', () => {
     playbooks: ['trending'],
     secrets: ['create', 'list', 'get', 'update', 'delete'],
     sdk: ['doc', 'partitions', 'partition-summary'],
-    'data-skills': ['list', 'summary', 'endpoint'],
+    'data-skills': ['list', 'summary', 'endpoint', 'find'],
     skillhub: ['list', 'tags', 'get', 'file'],
     comments: ['create', 'pin', 'unpin'],
     feedback: ['submit'],
@@ -4069,6 +4072,52 @@ describe('data-skills dispatch', () => {
     await expect(
       dispatch(client, ['data-skills', 'endpoint'])
     ).rejects.toSatisfy(
+      (err: unknown) =>
+        err instanceof CliUsageError && err.command === 'data-skills'
+    );
+  });
+
+  it('dispatches data-skills find with keyword, limit and summary', async () => {
+    const client = makeClient();
+    await dispatch(client, [
+      'data-skills',
+      'find',
+      'treasury yield',
+      '--limit',
+      '3',
+      '--summary',
+    ]);
+    expect(client.dataSkills.find).toHaveBeenCalledWith({
+      query: 'treasury yield',
+      limit: 3,
+      summary: true,
+    });
+  });
+
+  it('dispatches data-skills find with defaults', async () => {
+    const client = makeClient();
+    const out = await dispatch(client, ['data-skills', 'find', 'gold']);
+    expect(client.dataSkills.find).toHaveBeenCalledWith({
+      query: 'gold',
+      limit: undefined,
+      summary: false,
+    });
+    expect(out).toContain('No endpoint matched "x"');
+  });
+
+  it('rejects a non-integer data-skills find --limit', async () => {
+    const client = makeClient();
+    await expect(
+      dispatch(client, ['data-skills', 'find', 'gold', '--limit', '0'])
+    ).rejects.toSatisfy(
+      (err: unknown) =>
+        err instanceof CliUsageError && err.command === 'data-skills'
+    );
+  });
+
+  it('throws when data-skills find is missing the keyword', async () => {
+    const client = makeClient();
+    await expect(dispatch(client, ['data-skills', 'find'])).rejects.toSatisfy(
       (err: unknown) =>
         err instanceof CliUsageError && err.command === 'data-skills'
     );

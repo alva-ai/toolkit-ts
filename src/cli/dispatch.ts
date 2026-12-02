@@ -15,6 +15,7 @@ import {
   formatSkillsList,
   formatSkillSummary,
   formatSkillEndpoint,
+  formatSkillFind,
 } from './dataSkillsFormat.js';
 import {
   formatPlaybookSkillGet,
@@ -124,7 +125,7 @@ Commands:
   secrets     Secret management (create, list, get, update, delete)
   sdk         SDK documentation (doc, partitions, partition-summary)
   skillhub    Playbook skills (list, tags, get, file)
-  data-skills Data-skill documentation from the Arrays backend (list, summary, endpoint)
+  data-skills Data-skill documentation from the Arrays backend (list, summary, endpoint, find)
   comments    Playbook comments (create, pin, unpin)
   notification-history  Feed notification delivery history (list-feed)
   notification-preferences  Notification preferences (list, enable-session-completed, disable-session-completed)
@@ -1242,9 +1243,14 @@ Subcommands:
   list                            List all available data skills
   summary <skill>                 Get the endpoints table for a skill
   endpoint <skill> <file>         Get full documentation for a specific endpoint
+  find "<keyword>"                Find the endpoint for a topic in one call: searches
+                                  every skill's endpoints table, prints the best
+                                  endpoint's full documentation and the next candidates
 
 Flags:
   --json             Emit raw JSON instead of the readable rendering (for scripting / jq)
+  --limit <n>        find: number of other candidates to list (default 5, max 20)
+  --summary          find: also print the best match's skill summary
 
 Output: by default, summary/endpoint print the skill's markdown content directly,
 and list prints a name → description summary. Pass --json to get the raw JSON
@@ -1259,7 +1265,9 @@ Examples:
   alva data-skills list --json
   alva data-skills summary <skill>
   alva data-skills endpoint <skill> <endpoint-file>
-  alva data-skills summary <skill> --json | jq '.content'`,
+  alva data-skills summary <skill> --json | jq '.content'
+  alva data-skills find "treasury yield"
+  alva data-skills find "earnings calendar" --limit 3`,
 
   skillhub: `Usage: alva skillhub <subcommand> [options]
 
@@ -5443,6 +5451,20 @@ export async function executeParsedCommand(
           const file = positionals[1]!;
           const result = await client.dataSkills.endpoint({ name, file });
           return asJson ? result : formatSkillEndpoint(result);
+        }
+        case 'find': {
+          const query = positionals[0]!;
+          const limit =
+            flags['limit'] === undefined
+              ? undefined
+              : requirePositiveIntegerFlag(flags, 'limit', 'data-skills find');
+          const summary = boolFlag(flags['summary']) ?? false;
+          const result = await client.dataSkills.find({
+            query,
+            limit,
+            summary,
+          });
+          return asJson ? result : formatSkillFind(result);
         }
         default:
           throw new CliUsageError(
