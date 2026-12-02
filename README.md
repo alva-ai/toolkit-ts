@@ -626,7 +626,7 @@ alva skillhub <list|tags|get|file> [<user>/<name>] [<file>] [--tag <t>] [--usern
 alva data-skills <list|summary|endpoint> [<skill>] [<file>] [--json]
 alva comments <create|pin|unpin>
 alva notification-preferences <list|enable-session-completed|disable-session-completed>
-alva alert <list|follows|enable|disable|history|preferences> [--automation <owner/name> | --automation-ids <a,b>] [--channel-id <channel_0…>]
+alva alert <list|follows|enable|disable|history|preferences> [--automation <owner/name> | --automation-ids <a,b>] [--channel-id <channel_0…|current>]
 alva alert group <list|enable|disable> [--automation-ids <automation_id>]  # inside an IM-group sandbox
 alva remix --child-username <u> --child-name <n> --parents <json>
 alva markets narrative --ticker <symbol>

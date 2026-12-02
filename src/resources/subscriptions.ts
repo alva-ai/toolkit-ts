@@ -202,11 +202,12 @@ export class SubscriptionsResource {
         if (s.automationName === name) named.add(s.automationId);
       }
     }
-    const candidates = [...named];
-    const refused = await Promise.all(
-      candidates.map((automationId) => this.cannotRead(automationId))
-    );
-    const unreadable = candidates.filter((_, i) => refused[i]);
+    // One at a time: usually one or two, and a failed read must fail the
+    // call at once, not leave sibling reads retrying.
+    const unreadable: string[] = [];
+    for (const automationId of named) {
+      if (await this.cannotRead(automationId)) unreadable.push(automationId);
+    }
     if (unreadable.length === 1) return unreadable[0]!;
     const target = `${owner}/${name}`;
     const error =

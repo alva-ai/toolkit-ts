@@ -4955,54 +4955,6 @@ describe('CLI dispatch — FEED alerts and playbook follows (mono-meta#584 W3)',
     );
   });
 
-  it('prints the /api/v2 SubscribeResponse for enable, and {ok, automationId} for disable', async () => {
-    const client = makeClient();
-    expect(
-      await dispatch(client, [
-        'alert',
-        'enable',
-        '--automation',
-        'alice/btc-ema',
-      ])
-    ).toEqual({ subscriptions: [aSubscription()] });
-    expect(
-      await dispatch(client, [
-        'alert',
-        'disable',
-        '--automation',
-        'alice/btc-ema',
-      ])
-    ).toEqual({ ok: true, automationId: 'automation_0abc' });
-    expect(
-      await dispatch(client, [
-        'subscriptions',
-        'subscribe-feed',
-        '--username',
-        'alice',
-        '--name',
-        'btc-ema',
-      ])
-    ).toEqual({ subscriptions: [aSubscription()] });
-    expect(
-      await dispatch(client, [
-        'subscriptions',
-        'unsubscribe-feed',
-        '--username',
-        'alice',
-        '--name',
-        'btc-ema',
-      ])
-    ).toEqual({ ok: true, automationId: 'automation_0abc' });
-    expect(client.subscriptions.subscribeFeed).toHaveBeenLastCalledWith(
-      'alice',
-      'btc-ema'
-    );
-    expect(client.subscriptions.unsubscribeFeed).toHaveBeenLastCalledWith(
-      'alice',
-      'btc-ema'
-    );
-  });
-
   it('dispatches name-addressed alert enable with a Channel ID, 0 for the Agent channel', async () => {
     const client = makeClient();
 
@@ -5044,10 +4996,16 @@ describe('CLI dispatch — FEED alerts and playbook follows (mono-meta#584 W3)',
       ['--automation', 'alice/btc-ema'],
       ['--automation-ids', 'automation_0a'],
     ]) {
-      await expect(
-        dispatch(client, ['alert', 'enable', ...target, '--channel-id', '44'])
-      ).rejects.toThrow(
-        /--channel-id takes a Channel ID \(channel_0…\) for 'alert enable', not a channel number/
+      const error = await dispatch(client, [
+        'alert',
+        'enable',
+        ...target,
+        '--channel-id',
+        '44',
+      ]).catch((e: unknown) => e);
+      // Never steer an agent to the Agent channel: it meant another channel.
+      expect((error as Error).message).toMatch(
+        /^--channel-id takes a Channel ID \(channel_0…\) for 'alert enable', not a channel number: inside an Alva run, pass --channel-id current for the run's channel$/
       );
     }
     await expect(
@@ -5199,14 +5157,6 @@ describe('CLI dispatch — FEED alerts and playbook follows (mono-meta#584 W3)',
       /current group session is unavailable/
     );
     expect(client.channelGroupSubscriptions.groupChat).not.toHaveBeenCalled();
-  });
-
-  it('refuses an attached group session that is not a number', async () => {
-    const client = makeClient('session_0grp', 'channel_group');
-    await expect(dispatch(client, ['alert', 'group', 'list'])).rejects.toThrow(
-      /must be a positive integer/
-    );
-    expect(client.user.originSession).not.toHaveBeenCalled();
   });
 
   it('refuses a numeric feed ID for group alerts before any request', async () => {

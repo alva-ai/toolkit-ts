@@ -232,6 +232,37 @@ describe('SubscriptionsResource by owner and name', () => {
     expect(fake.calls.map(removedAll).filter(Boolean)).toEqual([]);
   });
 
+  it('unsubscribeFeed() removes only the unreadable one of two same-named Automations', async () => {
+    const fake = fakeV2({
+      [BY_NAME]: () => problem(403, 'PERMISSION_DENIED'),
+      [LIST]: () => ({
+        items: [
+          aSubscription({
+            id: 'notification_subscription_0b',
+            automationId: 'automation_0b0b',
+          }),
+          aSubscription({
+            id: 'notification_subscription_0a',
+            automationId: 'automation_0a1',
+          }),
+        ],
+        nextPageToken: null,
+      }),
+      'GET /automations/automation_0b0b': () =>
+        anAutomation({ id: 'automation_0b0b', name: 'btc-ema' }),
+      'GET /automations/automation_0a1': () =>
+        problem(403, 'PERMISSION_DENIED'),
+      [REMOVE_ALL]: () => ({}),
+    });
+    restore = fake.restore;
+    expect(
+      await client().subscriptions.unsubscribeFeed('alice', 'btc-ema')
+    ).toEqual({ automationId: 'automation_0a1' });
+    expect(fake.calls.map(removedAll).filter(Boolean)).toEqual([
+      ['/me/notification-subscriptions', 'automation_0a1'],
+    ]);
+  });
+
   it('unsubscribeFeed() refuses several unreadable Automations of the same name', async () => {
     const fake = fakeV2({
       [BY_NAME]: () => problem(403, 'PERMISSION_DENIED'),

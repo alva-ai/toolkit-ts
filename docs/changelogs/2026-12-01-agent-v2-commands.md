@@ -274,7 +274,9 @@ members #1583 and #1587 made required.
   `NOT_FOUND` (404) or `PERMISSION_DENIED` (403), `unsubscribeFeed` lists
   the caller's subscriptions and collects the automations whose
   `automationName` is the name. The row carries no owner, so each is read
-  (`GET /automations/{id}`): a readable one is excluded, because by-name
+  (`GET /automations/{id}`, one at a time: usually one or two, and a failed
+  read fails the call at once, with no sibling reads left retrying; a
+  `Promise.all` from review was reverted): a readable one is excluded, because by-name
   answers exactly what that read answers, so a readable automation of that
   name is another owner's. One left is removed; none is `NOT_FOUND`;
   several are `INVALID_ARGUMENT` with `details.automationIds`. A deleted
@@ -300,15 +302,30 @@ members #1583 and #1587 made required.
   `--automation-ids` an Automation ID, as the batch flags have since 1.0. A
   number is refused before sending: a v2 ID is never all digits, and clients
   do not encode IDs (alva-gateway `pkg/v2/nodeid`: "IDs are opaque to
-  clients"). See remaining work for the prompt that still names numbers.
+  clients").
+  - **`--channel-id current`** names the channel of the run's session, for
+    the topic-channel alerts the channel prompt asks for. `GET
+/me/origin-session` resolves the session `X-Alva-Origin-Session-Id`
+    names: Backend `BatchGetSessions` gives a channel's main session
+    (`GetChannelByMainSession`) or a task's session its channel, and the
+    gateway returns it as `channelId` (`pkg/v2/api/channel/sessions.go`).
+    No `ALVA_SESSION_ID` is a usage error before sending; a session of no
+    channel (`channelId: null`, an IM group or a standalone session) is
+    `INVALID_ARGUMENT`; a foreign or malformed one is the gateway's
+    `NOT_FOUND`.
+  - The number refusal points to `--channel-id current` and never to the
+    Agent channel: an agent that passed a number meant another channel.
 - **P4. Group guests.** All four group routes are `group-guests=no`; a
   guest's execution or key holds no permission, so the first call
   (`/me/origin-session`) is 403 `INSUFFICIENT_PERMISSION`. `alert group`
-  turns that 403 into a message that group guests cannot read or change
+  turns that call's 403, and only that call's, into a message that group guests cannot read or change
   group alerts (human decision 2026-12-01), keeping the code, status and
   `requiredPermission`, with the gateway's error as `cause`. Any other error
-  is unchanged. Binding-owner turns hold the agent set, so the message
-  cannot be reached by them.
+  is unchanged, so a credential with `channel:read` but not `channel:write`
+  keeps the gateway's own error on the change. Binding-owner turns hold the
+  agent set, so the message cannot be reached by them. The client no longer
+  checks that the origin session is a number: the gateway answers
+  `NOT_FOUND` for a malformed one (`sessions.go`, `errNoOriginSession`).
 - **P5. `--execute-latest`** (human decision 2026-12-01: dropped for
   agents). In keyless mode (`client.brokered`) it is a usage error before
   sending; with a key it stays `client.v1.trading.subscribe`. The embedded
@@ -331,16 +348,17 @@ members #1583 and #1587 made required.
 - **Agent prompts (sandbox-agent-ts, step 12 part 2).**
   - `CHANNEL_GROUP.md` names `--automation-ids <automation_id>` (already
     planned).
-  - `CHANNEL.md` tells the agent to pass the prefill's numeric channel id
-    as `--channel-id`, which `/api/v2` cannot take (already so for
-    `--automation-ids` in 1.0). Backend's prefill
-    (`internal/conversation/llm/llm_prefill.go`) should name the Channel ID,
-    and the prompt say so, before Toolkit 1.1 is in the image.
+  - **Gate for the sandbox capability PR:** `CHANNEL.md` tells the agent to
+    pass the prefill's numeric channel id as `--channel-id` for
+    current-topic-channel alerts, which `/api/v2` cannot take (already so
+    for `--automation-ids` in 1.0). It must say `--channel-id current`
+    before Toolkit 1.1 is in the image.
 - **Part 1** merged as toolkit-ts#233 after Toolkit 1.0.0; **part 2** is
   above, before sandbox-agent-ts step 12 part 2.
 - **Backend.** Drop or rewrite the stale `alva steward decide` prompt line.
 - **Release order.** Release Toolkit only after alva-gateway#1577 (the value
-  route) and #1583 (by-name, unsubscribe all) are live where they are used. A gateway without the route answers 404,
+  route) and #1583 (by-name, unsubscribe all) are live where they are
+  used. A gateway without the value route answers 404,
   which does not fall back, so `secrets get` would fail for API keys too.
 - **Then:** the Toolkit 1.1 release, then sdk-monorepo Dispatch (checklist
   step 11), whose artifact test is rewritten for `/api/v2`.

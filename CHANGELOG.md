@@ -50,6 +50,11 @@ name)` (`GET /api/v2/automations/by-name/{owner}/{name}`, the `Automation`
   `details.automationIds`. A deleted automation's subscriptions carry no
   name: remove them by ID (`subscriptions.unsubscribeBatch`, CLI `alert
 disable --automation-ids`).
+- CLI `--channel-id current` (`alert enable`, `subscriptions subscribe`):
+  inside an Alva run, the channel of the run's session, which `GET
+/api/v2/me/origin-session` resolves from `ALVA_SESSION_ID`. Without an
+  origin session it is refused before sending; for a session of no channel
+  (an IM group or a standalone session) it is `INVALID_ARGUMENT`.
 - Group alerts on `/api/v2`: `user.originSession()` (`GET
 /api/v2/me/origin-session`: the Session the client's
   `X-Alva-Origin-Session-Id` names, with its channel) and
@@ -91,11 +96,12 @@ subscribe-feed`: `POST /api/v1/subscriptions/feed/{username}/{name}` →
   `SubscribeResponse` `{subscriptions: [NotificationSubscription]}`, as
   `--automation-ids` does (was `{subscription, feed_path}`, with snake_case
   members and numeric IDs). `--channel-id` takes a Channel ID (`channel_0…`),
-  as with `--automation-ids` since 1.0 (was the channel number); 0 or none
-  is the Agent channel.
+  as with `--automation-ids` since 1.0 (was the channel number), or
+  `current` inside an Alva run (above); 0 or none is the Agent channel.
 - `--channel-id` of `alert enable` and `subscriptions subscribe`: a channel
-  number is refused before sending (`/api/v2` takes only Channel IDs; it
-  answered `INVALID_ARGUMENT` before).
+  number is refused before sending, pointing to `--channel-id current`
+  inside a run (`/api/v2` takes only Channel IDs; it answered
+  `INVALID_ARGUMENT` before).
 - `alva alert disable --automation <owner/name>` and `alva subscriptions
 unsubscribe-feed`: `DELETE /api/v1/subscriptions/feed/{username}/{name}`
   → `GET /api/v2/automations/by-name/{owner}/{name}`, then `DELETE
@@ -103,7 +109,11 @@ unsubscribe-feed`: `DELETE /api/v1/subscriptions/feed/{username}/{name}`
   alerts on every channel. They print `{ok: true, automationId}` (adds
   `automationId`). An automation the caller can no longer read is found by
   its name among the caller's alerts (`unsubscribeFeed`, above); a deleted
-  one has no name and is disabled with `--automation-ids`.
+  one has no name and is disabled with `--automation-ids`. One the caller
+  can no longer read and has no subscription of now exits 1 with
+  `NOT_FOUND`, where `/api/v1` printed `{"ok": true}` (it resolved the name
+  without a read check). So a retry after a lost response to such a removal
+  fails with `NOT_FOUND`.
 - `alva alert history --automation <owner/name>` and `alva
 notification-history list-feed`: `GET /api/v1/feed/{username}/{name}/notifications`
   → `GET /api/v2/automations/by-name/{owner}/{name}`, then `GET
@@ -113,6 +123,9 @@ notification-history list-feed`: `GET /api/v1/feed/{username}/{name}/notificatio
   had `event_type`, `user_id`, `delivery_provider`, a lower-case `status`,
   Unix-seconds `created_at`, `error_msg` and `feed_id`). `--status` is
   upper-cased (`sent` is `SENT`), and `--cursor` takes the `nextPageToken`.
+  A feed the caller cannot read fails as before: `/api/v1` checked read
+  access too and answered `NOT_FOUND`; by-name answers `NOT_FOUND` or
+  `PERMISSION_DENIED`.
 - `alva alert group list|enable|disable`: `/api/v1/channel/group-subscriptions?session_id=`
   → `GET /api/v2/me/origin-session` (the run's numeric origin session,
   `ALVA_SESSION_ID`, sent as `X-Alva-Origin-Session-Id`), then `GET

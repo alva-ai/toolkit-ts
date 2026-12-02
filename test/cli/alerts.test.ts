@@ -167,6 +167,80 @@ describe('feed alerts by owner and name on /api/v2', () => {
   });
 });
 
+describe('--channel-id current', () => {
+  const TOPIC = { sessionId: '2047213140224270336', kind: 'channel' };
+
+  it("routes alerts to the channel of the run's session", async () => {
+    const subscribed = { subscriptions: [aSubscription()] };
+    const fake = fakeV2({
+      'GET /me/origin-session': () => ({
+        id: 'session_0t',
+        channelId: 'channel_0tpc',
+      }),
+      [BY_NAME]: () => anAutomation(),
+      'POST /me/notification-subscriptions': () => subscribed,
+    });
+    restore = fake.restore;
+    const client = keyless(TOPIC);
+    for (const target of [
+      ['--automation', 'alice/btc-ema'],
+      ['--automation-ids', AUTOMATION],
+    ]) {
+      await expect(
+        dispatchCli(client, [
+          'alert',
+          'enable',
+          ...target,
+          '--channel-id',
+          'current',
+        ])
+      ).resolves.toEqual(subscribed);
+    }
+    expect(fake.calls.map(route)).toEqual([
+      'GET /me/origin-session',
+      BY_NAME,
+      'POST /me/notification-subscriptions',
+      'GET /me/origin-session',
+      'POST /me/notification-subscriptions',
+    ]);
+    expect(fake.calls[0].headers['X-Alva-Origin-Session-Id']).toBe(
+      TOPIC.sessionId
+    );
+    for (const post of [fake.calls[2], fake.calls[4]]) {
+      expect(post.body).toEqual({
+        automationIds: [AUTOMATION],
+        channelId: 'channel_0tpc',
+      });
+    }
+  });
+
+  it('is refused without an origin session, and for a session of no channel', async () => {
+    const fake = fakeV2({
+      'GET /me/origin-session': () => ({ id: 'session_0g', channelId: null }),
+    });
+    restore = fake.restore;
+    const argv = [
+      'alert',
+      'enable',
+      '--automation',
+      'alice/btc-ema',
+      '--channel-id',
+      'current',
+    ];
+    await expect(dispatchCli(keyless(), argv)).rejects.toThrow(
+      /--channel-id current is the channel of the Alva run's session \(ALVA_SESSION_ID\), and none is set/
+    );
+    expect(fake.calls).toEqual([]);
+    await expect(
+      dispatchCli(keyless({ sessionId: '7', kind: 'channel_group' }), argv)
+    ).rejects.toMatchObject({
+      code: 'INVALID_ARGUMENT',
+      message: expect.stringMatching(/belongs to no Alva channel/),
+    });
+    expect(fake.calls.map(route)).toEqual(['GET /me/origin-session']);
+  });
+});
+
 describe('alert group on /api/v2', () => {
   const GROUP = { sessionId: '2047213140224270336', kind: 'channel_group' };
 
@@ -267,5 +341,30 @@ describe('alert group on /api/v2', () => {
       code: 'PERMISSION_DENIED',
       message: 'PERMISSION_DENIED detail',
     });
+  });
+
+  it('keeps a 403 on the change itself as the gateway answered it', async () => {
+    // A credential with channel:read but not channel:write is no group guest.
+    const fake = fakeV2({
+      'GET /me/origin-session': () => ({ id: 'session_0grp', channelId: null }),
+      'POST /sessions/session_0grp/group-subscriptions': () =>
+        problem(403, 'INSUFFICIENT_PERMISSION', {
+          requiredPermission: 'channel:write',
+        }),
+    });
+    restore = fake.restore;
+    const error = await dispatchCli(keyless(GROUP), [
+      'alert',
+      'group',
+      'enable',
+      '--automation-ids',
+      'automation_0a',
+    ]).catch((e: unknown) => e);
+    expect(error).toMatchObject({
+      code: 'INSUFFICIENT_PERMISSION',
+      requiredPermission: 'channel:write',
+      message: 'INSUFFICIENT_PERMISSION detail',
+    });
+    expect((error as Error).cause).toBeUndefined();
   });
 });

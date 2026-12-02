@@ -823,8 +823,9 @@ Target flags (choose one):
 
 Enable routing:
   --channel-id <id>          Alva Channel ID, channel_0… (optional; omit or 0
-                             for your Agent channel). A channel number is
-                             refused
+                             for your Agent channel). Inside an Alva run,
+                             current is the channel of the run's session. A
+                             channel number is refused
 
 --automation <owner/name> needs an automation you can read. disable
 --automation also stops an automation you can no longer read, found by its
@@ -874,6 +875,7 @@ Examples:
   alva alert enable --automation-ids automation_0abc,automation_0abd
   alva alert disable --automation-ids automation_0abc
   alva alert enable --automation alice/btc-ema --channel-id channel_0xyz
+  alva alert enable --automation alice/btc-ema --channel-id current
   alva alert group enable --automation-ids automation_0abc
   alva alert history --automation-id automation_0abc --since 2026-11-20T00:00:00Z
   alva alert history --automation alice/btc-ema --status sent
@@ -1409,8 +1411,9 @@ Name-addressed flags:
 
 Batch flags:
   --feed-ids <a,b>       Comma-separated automation ids (automation_0…)
-  --channel-id <id>      Alva channel ID for subscribe (optional; 0 or none is
-                         your Agent channel)
+  --channel-id <id>      Alva Channel ID for subscribe (optional; 0 or none is
+                         your Agent channel; current is the channel of an Alva
+                         run's session)
 
 List flags:
   --first <n>            Optional page size (a non-null nextPageToken means
@@ -2158,28 +2161,22 @@ function requireCurrentGroupAlertOrigin(
       'alert'
     );
   }
-  const sessionID = client.originSessionId;
-  if (sessionID === undefined) {
+  if (!client.originSessionId) {
     throw new CliUsageError(
       `current group session is unavailable for '${command}'`,
-      'alert'
-    );
-  }
-  if (!/^[1-9]\d*$/.test(sessionID)) {
-    throw new CliUsageError(
-      `current group session must be a positive integer for '${command}', got '${sessionID}'`,
       'alert'
     );
   }
 }
 
 /**
- * A group guest's group alert command. The gateway refuses group guests on
- * the group routes (403 INSUFFICIENT_PERMISSION), and Backend could not serve
- * them either: group guests do not manage group alerts (alva-backend
- * docs/changelogs/2026-12-01-agent-key-cutover.md, section 6). Binding-owner
- * group turns run as the linked Alva user, which holds the permission. Any
- * other error is returned as it is.
+ * A group guest's group alert command, from the error of its first call,
+ * GET /me/origin-session. The gateway refuses group guests on the group
+ * routes (403 INSUFFICIENT_PERMISSION: they hold no permission), and Backend
+ * could not serve them either: group guests do not manage group alerts
+ * (alva-backend docs/changelogs/2026-12-01-agent-key-cutover.md, section 6).
+ * Binding-owner group turns run as the linked Alva user, which holds
+ * channel:read. Any other error is returned as it is.
  */
 function groupGuestRefusal(error: unknown, command: string): unknown {
   if (
@@ -2484,24 +2481,56 @@ function requireAutomationIds(
 }
 
 /**
- * --channel-id of an alert: a Channel ID, or 0 (or none) for the Agent
- * channel. A channel number, which /api/v2 does not take, is refused before
- * sending.
+ * --channel-id of an alert: a Channel ID; `current`, the channel of the Alva
+ * run's session; or 0 (or none) for the Agent channel. A channel number,
+ * which /api/v2 does not take, is refused before sending.
  */
-function alertChannelFlag(
+async function alertChannel(
+  client: AlvaClient,
   flags: Record<string, string>,
   command: string
-): string | undefined {
+): Promise<string | undefined> {
   if (flags['channel-id'] === undefined) return undefined;
   const id = requireIdFlag(flags, 'channel-id', command);
   if (id === '0') return undefined;
+  if (id === 'current') return currentChannelId(client, command);
   if (/^\d+$/.test(id)) {
     throw new CliUsageError(
-      `--channel-id takes a Channel ID (channel_0…) for '${command}', not a channel number; omit it or pass 0 for your Agent channel`,
+      `--channel-id takes a Channel ID (channel_0…) for '${command}', not a channel number: inside an Alva run, pass --channel-id current for the run's channel`,
       command.split(' ')[0]
     );
   }
   return id;
+}
+
+/**
+ * The Channel ID of the Alva run's session, for --channel-id current: GET
+ * /me/origin-session resolves the session the client sends as
+ * X-Alva-Origin-Session-Id (ALVA_SESSION_ID) to its channel: a topic or Agent
+ * channel's main session, or a task's session, names its channel. Without an
+ * origin session, or for a session of no channel (an IM group or a
+ * standalone session), it is refused; a session that is not the caller's is
+ * NOT_FOUND.
+ */
+async function currentChannelId(
+  client: AlvaClient,
+  command: string
+): Promise<string> {
+  if (!client.originSessionId) {
+    throw new CliUsageError(
+      `--channel-id current is the channel of the Alva run's session (ALVA_SESSION_ID), and none is set for '${command}'; pass a Channel ID (channel_0…)`,
+      command.split(' ')[0]
+    );
+  }
+  const session = await client.user.originSession();
+  if (session.channelId === null) {
+    throw new AlvaError(
+      'INVALID_ARGUMENT',
+      `--channel-id current: the run's session (${session.id}) belongs to no Alva channel (an IM group or a standalone session); pass a Channel ID (channel_0…)`,
+      400
+    );
+  }
+  return session.channelId;
 }
 
 function rejectPlaybookAlertTarget(
@@ -5643,7 +5672,7 @@ export async function executeParsedCommand(
           }
           return client.subscriptions.subscribeBatch({
             automationIds: requireAutomationIds(flags, 'feed-ids', command),
-            channelId: alertChannelFlag(flags, command),
+            channelId: await alertChannel(client, flags, command),
           });
         case 'unsubscribe':
           if (flags['playbook-ids'] !== undefined) {
@@ -5691,14 +5720,14 @@ export async function executeParsedCommand(
             }
             return client.alerts.enableBatch({
               automationIds,
-              channelId: alertChannelFlag(flags, 'alert enable'),
+              channelId: await alertChannel(client, flags, 'alert enable'),
             });
           }
           const target = requireAutomationAlertTarget(flags, 'alert enable');
           return client.subscriptions.subscribeFeed(
             target.username,
             target.name,
-            { channelId: alertChannelFlag(flags, 'alert enable') }
+            { channelId: await alertChannel(client, flags, 'alert enable') }
           );
         }
         case 'disable': {
@@ -5745,21 +5774,22 @@ export async function executeParsedCommand(
             leaf === 'list'
               ? undefined
               : requireSingleGroupAlertAutomationID(flags, command);
+          let sessionID: string;
           try {
-            const sessionID = (await client.user.originSession()).id;
-            const groups = client.channelGroupSubscriptions;
-            if (automationID === undefined) {
-              const result = await groups.groupChat(sessionID);
-              return boolFlag(flags['json'])
-                ? result
-                : formatGroupAlertList(result);
-            }
-            return leaf === 'enable'
-              ? await groups.subscribe(sessionID, automationID)
-              : await groups.unsubscribe(sessionID, automationID);
+            sessionID = (await client.user.originSession()).id;
           } catch (error) {
             throw groupGuestRefusal(error, command);
           }
+          const groups = client.channelGroupSubscriptions;
+          if (automationID === undefined) {
+            const result = await groups.groupChat(sessionID);
+            return boolFlag(flags['json'])
+              ? result
+              : formatGroupAlertList(result);
+          }
+          return leaf === 'enable'
+            ? groups.subscribe(sessionID, automationID)
+            : groups.unsubscribe(sessionID, automationID);
         }
         case 'history': {
           const command = 'alert history';

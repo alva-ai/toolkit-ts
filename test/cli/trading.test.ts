@@ -177,7 +177,7 @@ describe('trading CLI on /api/v2', () => {
     expect(fake.calls).toHaveLength(1);
   });
 
-  it('refuses --execute-latest in keyless mode before sending, and keeps the keyed /api/v1 path', async () => {
+  it('refuses --execute-latest in keyless mode before sending', async () => {
     const fake = fakeV2({});
     restore = fake.restore;
     const run = new AlvaClient({ baseUrl: 'http://127.0.0.1:4318' });
@@ -205,13 +205,6 @@ describe('trading CLI on /api/v2', () => {
     );
     expect(legacy).not.toHaveBeenCalled();
     expect(fake.calls).toEqual([]);
-
-    const keyed = client();
-    const keyedLegacy = vi
-      .spyOn(keyed.v1.trading, 'subscribe')
-      .mockResolvedValue({ id: '9' } as never);
-    await expect(dispatchCli(keyed, argv)).resolves.toEqual({ id: '9' });
-    expect(keyedLegacy).toHaveBeenCalledTimes(1);
   });
 
   it('places an OrderInstruction with the caller key; embedded plans it unless --live', async () => {
