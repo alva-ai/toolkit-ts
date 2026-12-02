@@ -2,12 +2,12 @@
 
 Releases before 1.0.0 are listed under the repository's tags.
 
-## Unreleased
+## 1.1.0 (2026-12-02)
 
-For 1.1.0, after 1.0.0. The commands agents use move to `/api/v2`, so they
-keep working when an Alva run reaches the platform only with its execution
-token, which `/api/v1` and GraphQL refuse (alva-backend
-`docs/changelogs/2026-12-01-agent-key-cutover.md`, checklist step 10).
+The commands agents use move to `/api/v2`, so they keep working when an Alva
+run reaches the platform only with its execution token, which `/api/v1` and
+GraphQL refuse (alva-backend `docs/changelogs/2026-12-01-agent-key-cutover.md`,
+checklist step 10).
 
 ### Added
 
