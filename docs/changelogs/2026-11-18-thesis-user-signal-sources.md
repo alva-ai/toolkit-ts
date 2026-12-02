@@ -10,7 +10,9 @@ alva-ai/alva-gateway#1586.
 - `alva x sources list [--limit 1-200] [--cursor]`, `summary`,
   `search --query <handle|x.com link|name>`,
   `add --handle <h> | --x-account-id <id>` and `sync` over
-  `/api/v2/me/signal-sources`.
+  `/api/v2/me/signal-sources`. A handle is looked up only with the user's
+  connected X; `add --handle` without it asks to connect X (owner,
+  2026-12-02).
 - `alva thesis my-sources get --id <id>` and
   `set --id <id> --enabled true|false` over
   `/api/v2/theses/{thesisId}/my-sources`.

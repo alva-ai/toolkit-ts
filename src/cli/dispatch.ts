@@ -340,9 +340,11 @@ sources: your source pool, the X accounts every Thesis of yours with
   sources summary   {selectedCount, pendingCount, sync, syncedAt}
   sources search --query <handle|x.com link|name>  up to 20 candidates, each
        with status NEW, IN_MY_POOL_SELECTED, IN_MY_POOL_PENDING, NOT_ACCEPTED or
-       SELECTED_ELSEWHERE (already read elsewhere: adding selects it at once)
+       SELECTED_ELSEWHERE (already read elsewhere: adding selects it at once);
+       a handle or link is looked up only with the user's connected X
   sources add --handle <handle> | --x-account-id <id>  adds one account; it is
-       screened and reviewed by Alva unless already read; at most 20 may wait
+       screened and reviewed by Alva unless already read; at most 20 may wait;
+       --handle needs X connected (otherwise ask the user to connect X in Alva)
   sources sync      syncs the user's X follows into the pool (needs X connected
        with follows access; otherwise ask the user to reconnect X in Alva)
 Search before adding and confirm the matches with the user first. Accounts go
