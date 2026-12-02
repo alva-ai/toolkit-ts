@@ -252,39 +252,27 @@ export class DataSkillsResource {
       ).length;
       return Math.log(1 + indexed.length / Math.max(1, rows));
     });
-    const ranked: {
-      own: number;
-      rarity: number;
-      match: DataSkillEndpointMatch;
-    }[] = [];
+    const ranked: { own: number; match: DataSkillEndpointMatch }[] = [];
     for (const entry of indexed) {
       const matched: string[] = [];
       let own = 0;
-      let ownRarity = 0;
       let score = 0;
       tokens.forEach((token, index) => {
         const file = matchesToken(token, entry.fileWords);
         const desc = matchesToken(token, entry.descWords);
         const inSkill = matchesToken(token, entry.skillWords);
-        // A word naming the skill ("polymarket") appears in most of its
-        // examples, so there an example match counts half.
-        const example =
-          matchesToken(token, entry.exampleWords) * (inSkill > 0 ? 0.5 : 1);
+        const example = matchesToken(token, entry.exampleWords);
         const rowWeight = 3 * file + 2 * desc + example;
-        const weight = rowWeight + inSkill;
-        if (rowWeight > 0) {
-          own += 1;
-          ownRarity += rarity[index]! * Math.max(file, desc, example);
-        }
-        if (weight > 0) {
-          matched.push(token.word);
-          score += weight * rarity[index]! ** 2;
-        }
+        // A direct or equivalent match counts 1, a broader-term match 0.5.
+        own += Math.max(file, desc, example);
+        // A skill-level match is a flat bonus: its words are not counted in
+        // row rarity, so rarity would overrate them.
+        score += rowWeight * rarity[index]! ** 2 + inSkill;
+        if (rowWeight + inSkill > 0) matched.push(token.word);
       });
       if (own > 0) {
         ranked.push({
           own,
-          rarity: ownRarity,
           match: {
             skill: entry.skill,
             file: entry.row.file,
@@ -299,9 +287,9 @@ export class DataSkillsResource {
     }
 
     // Rank by how many query words the row itself matches (file, path,
-    // description, examples), then by how rare those words are, then by the
-    // weighted score; skill and file names break exact ties so a catalog
-    // reorder does not change the result.
+    // description, examples; broader synonyms count half), then by the
+    // rarity-weighted score; skill and file names break exact ties so a
+    // catalog reorder does not change the result.
     ranked.sort(
       (a, b) =>
         b.own - a.own ||
@@ -331,7 +319,9 @@ export class DataSkillsResource {
         result.summary = enrichSummary(best.skill, doc);
       }
     } else {
-      skillMatches.sort((a, b) => b.score - a.score);
+      skillMatches.sort(
+        (a, b) => b.score - a.score || a.skill.localeCompare(b.skill)
+      );
       result.skills = skillMatches.slice(0, Math.max(limit, 1));
     }
     if (unavailable.length > 0) result.unavailable = unavailable;
@@ -460,29 +450,27 @@ export function parseEndpointRows(content: string): EndpointRow[] {
       context: '',
     });
   }
-  // A path as a whole path: `/price` matches neither `/prices-history` nor
-  // `/other/price` (a host before it, as in `example.org/price`, is fine).
-  const patterns = rows.map(
-    (row) =>
-      new RegExp(
-        `(?<!\\/[\\w-]+)${row.path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w/-])`
-      )
+  // Each non-table line's request paths, compared whole: `/price` is not
+  // `/prices-history`, `/other/price` or `/price.json`. A line naming
+  // several endpoints is prose, not a call, and belongs to none of them.
+  const known = new Set(rows.map((row) => row.path));
+  const lineCalls = lines.map((line) => {
+    if (line.trim().startsWith('|')) return null;
+    const called = linePaths(line).filter((path) => known.has(path));
+    return new Set(called).size === 1 ? called[0]! : null;
+  });
+  const mentionsAny = lines.map(
+    (line) =>
+      !line.trim().startsWith('|') &&
+      linePaths(line).some((path) => known.has(path))
   );
-  const callsAnyPath = (line: string) =>
-    !line.trim().startsWith('|') && patterns.some((p) => p.test(line));
-  rows.forEach((row, rowIndex) => {
+  rows.forEach((row) => {
     const context: string[] = [];
     lines.forEach((line, index) => {
-      if (line.trim().startsWith('|') || !patterns[rowIndex]!.test(line)) {
-        return;
-      }
+      if (lineCalls[index] !== row.path) return;
       // Up to two lines before the call, stopping at another request.
       let start = index;
-      while (
-        start > index - 2 &&
-        start > 0 &&
-        !callsAnyPath(lines[start - 1]!)
-      ) {
+      while (start > index - 2 && start > 0 && !mentionsAny[start - 1]) {
         start -= 1;
       }
       context.push(...lines.slice(start, index + 1));
@@ -490,6 +478,21 @@ export function parseEndpointRows(content: string): EndpointRow[] {
     row.context = context.join(' ');
   });
   return rows;
+}
+
+/**
+ * Request paths on a line: after a URL's host, after a `{base}` style
+ * placeholder, or standing alone; query strings and trailing punctuation
+ * are dropped.
+ */
+function linePaths(line: string): string[] {
+  const paths: string[] = [];
+  const pattern =
+    /(?:https?:\/\/[^\s/"'`)]+|\}|(?<![\w./-]))(\/[\w./{}-]*[\w}])/g;
+  for (const match of line.matchAll(pattern)) {
+    paths.push(match[1]!);
+  }
+  return paths;
 }
 
 const STOP_WORDS = new Set([
@@ -527,10 +530,18 @@ function stem(word: string): string {
 }
 
 function textWords(text: string): string[] {
-  return text
+  const words = text
     .toLowerCase()
     .split(/[^a-z0-9]+/)
     .filter(Boolean);
+  // Index "exchange rate" the way queries read it (see queryTokens).
+  for (let i = 0; i + 1 < words.length; i += 1) {
+    if (FOREX_RATE_WORDS.has(words[i]!) && stem(words[i + 1]!) === 'rate') {
+      words.push('forex');
+      break;
+    }
+  }
+  return words;
 }
 
 const FOREX_RATE_WORDS = new Set(['currency', 'exchange', 'forex', 'fx']);

@@ -361,6 +361,60 @@ describe('DataSkillsResource.find', () => {
     }
   });
 
+  it('reads "exchange rate" in an endpoint description too', async () => {
+    const client = makeClient();
+    routeSkills(client, {
+      'arrays-data-api-fx': [
+        '| Method | Path | File | Description |',
+        '|---|---|---|---|',
+        '| GET | `/api/v1/fx` | `fx-pairs` | Exchange rates for currency pairs. |',
+      ].join('\n'),
+    });
+
+    const result = await new DataSkillsResource(client).find({
+      query: 'exchange rate',
+    });
+
+    expect(result.match?.file).toBe('fx-pairs');
+  });
+
+  it('prefers an equivalent synonym over a broader one', async () => {
+    const client = makeClient();
+    routeSkills(client, {
+      'arrays-data-api-mixed': [
+        '| Method | Path | File | Description |',
+        '|---|---|---|---|',
+        '| GET | `/api/v1/crypto/detail` | `crypto-detail` | Crypto token metadata. |',
+        '| GET | `/api/v1/holdings` | `holdings` | Company BTC holdings. |',
+      ].join('\n'),
+    });
+
+    const result = await new DataSkillsResource(client).find({
+      query: 'bitcoin',
+    });
+
+    expect(result.match?.file).toBe('holdings');
+    expect(result.candidates.map((c) => c.file)).toEqual(['crypto-detail']);
+  });
+
+  it('orders the skill fallback by name on equal scores', async () => {
+    const client = makeClient();
+    const summaries = {
+      'arrays-data-api-zeta': 'All responses share one envelope.',
+      'arrays-data-api-alpha': 'All responses share one envelope.',
+    };
+    routeSkills(client, summaries);
+
+    const result = await new DataSkillsResource(client).find({
+      query: 'envelope',
+      limit: 1,
+    });
+
+    expect(result.skills?.map((s) => s.skill)).toEqual([
+      'arrays-data-api-alpha',
+    ]);
+  });
+
   it('breaks exact ties by skill and file name', async () => {
     const client = makeClient();
     const table = (files: string[]) =>
@@ -470,6 +524,12 @@ describe('parseEndpointRows', () => {
         'GET /price?token=1',
         '# another host',
         'GET /other/price?token=2',
+        '# a file',
+        'GET /price.json',
+        '# local',
+        'curl https://localhost/price?token=3',
+        '# overview',
+        'Use /price for one token and /prices-history for a range.',
       ].join('\n')
     );
 
@@ -478,5 +538,9 @@ describe('parseEndpointRows', () => {
     expect(rows[0]!.context).not.toContain('weekly history');
     expect(rows[0]!.context).not.toContain('prices-history');
     expect(rows[0]!.context).not.toContain('another host');
+    expect(rows[0]!.context).not.toContain('a file');
+    expect(rows[0]!.context).toContain('local');
+    expect(rows[0]!.context).not.toContain('overview');
+    expect(rows[1]!.context).not.toContain('overview');
   });
 });
