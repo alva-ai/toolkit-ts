@@ -13,7 +13,9 @@ import { V1TradingResource } from './trading.js';
  * `client.v1`: the 0.x methods that have no /api/v2 route. They call /api/v1
  * or GraphQL with their 0.x types and IDs, accept the credentials 0.x
  * accepts, and move back to the client when their /api/v2 route exists.
- * CHANGELOG 1.0.0 lists them.
+ * CHANGELOG 1.0.0 lists them. Those whose route now exists stay here,
+ * deprecated, until the next major version. /api/v1 and GraphQL refuse an
+ * Alva run's execution token.
  */
 export class V1Resources {
   private _channelGroupSubscriptions?: V1ChannelGroupSubscriptionsResource;
@@ -54,12 +56,20 @@ export class V1Resources {
     return (this._playbookSkills ??= new V1PlaybookSkillsResource(this.client));
   }
 
-  /** A secret's value. */
+  /**
+   * A secret's value for an API key or a session, which /api/v2 refuses
+   * (`client.secrets.getByName` falls back to it).
+   */
   get secrets(): V1SecretsResource {
     return (this._secrets ??= new V1SecretsResource(this.client));
   }
 
-  /** Push steward commands and the Daily Brief (GraphQL /query). */
+  /**
+   * Push steward commands and the Daily Brief (GraphQL /query).
+   *
+   * @deprecated Use `client.steward` (/api/v2/steward), which takes
+   * StewardDelivery and Digest IDs.
+   */
   get steward(): StewardResource {
     return (this._steward ??= new StewardResource(this.client));
   }
@@ -69,7 +79,11 @@ export class V1Resources {
     return (this._subscriptions ??= new V1SubscriptionsResource(this.client));
   }
 
-  /** Trade subscriptions that execute the latest signal at once. */
+  /**
+   * Trade subscriptions that execute the latest signal at once. It moves to
+   * `client.trading.subscribe` (initialOrders FOLLOW_LATEST_SIGNAL) once
+   * Backend accepts that mode.
+   */
   get trading(): V1TradingResource {
     return (this._trading ??= new V1TradingResource(this.client));
   }

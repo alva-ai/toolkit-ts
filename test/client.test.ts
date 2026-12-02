@@ -619,6 +619,117 @@ describe('AlvaClient', () => {
     });
   });
 
+  // Keyless mode (alva-backend 2026-12-01-agent-key-cutover.md, D4 revised):
+  // a sandbox run's loopback route attaches the run's execution token, so a
+  // client without a key that points at it is authenticated by the route.
+  describe('keyless mode', () => {
+    const route = 'http://127.0.0.1:4318/0b5e7a3c-route';
+
+    it.each([
+      route,
+      'http://localhost:4318/0b5e7a3c-route',
+      'http://LOCALHOST:4318',
+    ])('treats %s without a credential as brokered', (baseUrl) => {
+      const client = new AlvaClient({ baseUrl });
+      expect(client.brokered).toBe(true);
+      expect(() => client._requireAuth()).not.toThrow();
+    });
+
+    it.each([
+      'https://api-llm.prd.alva.ai',
+      'http://127.0.0.2:4318',
+      'http://localhost.evil.example',
+      'http://[::1]:4318',
+      'not a url',
+    ])('keeps the missing-credential error on %s', (baseUrl) => {
+      const client = new AlvaClient({ baseUrl });
+      expect(client.brokered).toBe(false);
+      expect(() => client._requireAuth()).toThrow(
+        expect.objectContaining({ code: 'UNAUTHENTICATED', status: 401 })
+      );
+    });
+
+    it('keeps the error without a base URL (the production default)', () => {
+      expect(() => new AlvaClient({})._requireAuth()).toThrow(
+        expect.objectContaining({ code: 'UNAUTHENTICATED' })
+      );
+    });
+
+    it('is off when a credential is configured', () => {
+      expect(new AlvaClient({ baseUrl: route, apiKey: 'k' }).brokered).toBe(
+        false
+      );
+      expect(
+        new AlvaClient({ baseUrl: route, viewer_token: 'v' }).brokered
+      ).toBe(false);
+      expect(new AlvaClient({ baseUrl: route, pbsvToken: 'p' }).brokered).toBe(
+        false
+      );
+    });
+
+    it('sends no credential header to the route', async () => {
+      const fetch = vi.fn(async () => Response.json({ id: 'user_01' }));
+      globalThis.fetch = fetch as unknown as typeof globalThis.fetch;
+      const client = new AlvaClient({ baseUrl: route });
+      await client._v2Request('GET', '/me');
+      await client._request('GET', '/api/v1/me');
+      const calls = fetch.mock.calls as unknown as [string, RequestInit][];
+      expect(calls.map(([url]) => url)).toEqual([
+        `${route}/api/v2/me`,
+        `${route}/api/v1/me`,
+      ]);
+      for (const [, init] of calls) {
+        const names = Object.keys(init.headers as Record<string, string>).map(
+          (name) => name.toLowerCase()
+        );
+        expect(names).not.toContain('x-alva-api-key');
+        expect(names).not.toContain('authorization');
+        expect(names).not.toContain('x-playbook-viewer');
+      }
+    });
+  });
+
+  describe('webOrigin', () => {
+    it('is the configured origin when it is an allowed https origin', () => {
+      for (const [webOrigin, expected] of [
+        ['https://stg.alva.ai/', 'https://stg.alva.ai'],
+        [' https://alva.ai ', 'https://alva.ai'],
+        ['https://stg.alva.xyz', 'https://stg.alva.xyz'],
+      ]) {
+        expect(
+          new AlvaClient({ baseUrl: 'http://127.0.0.1:4318/route', webOrigin })
+            .webOrigin
+        ).toBe(expected);
+      }
+    });
+
+    it.each([
+      '',
+      '  ',
+      'stg.alva.ai',
+      'http://stg.alva.ai',
+      'https://evil.example',
+      'https://stg.alva.ai:8443',
+      'https://u:p@stg.alva.ai',
+      'https://stg.alva.ai/path',
+      'https://stg.alva.ai/?q=1',
+      'https://stg.alva.ai/#x',
+      'javascript:alert(1)',
+    ])('ignores %j and derives the origin from the base URL', (webOrigin) => {
+      expect(
+        new AlvaClient({ baseUrl: 'https://api-llm.stg.alva.ai', webOrigin })
+          .webOrigin
+      ).toBe('https://stg.alva.ai');
+    });
+
+    it('is derived from the base URL without one', () => {
+      expect(
+        new AlvaClient({ baseUrl: 'https://api-llm.stg.alva.ai' }).webOrigin
+      ).toBe('https://stg.alva.ai');
+      expect(new AlvaClient({}).webOrigin).toBe('https://alva.ai');
+    });
+  });
+
   describe('v1', () => {
     it('is one V1Resources per client', () => {
       const client = new AlvaClient({ apiKey: 'key' });

@@ -440,6 +440,30 @@ describe('CLI dispatch', () => {
     );
   });
 
+  it('keyless mode reads files and Playbooks on /api/v2, not the v1 public fallback', async () => {
+    const fake = fakeV2({
+      'GET /fs/read': () =>
+        new Response('hello', {
+          status: 200,
+          headers: { 'content-type': 'text/plain' },
+        }),
+      'GET /playbooks': () => ({ items: [], nextPageToken: null }),
+    });
+    try {
+      const client = new AlvaClient({ baseUrl: 'http://127.0.0.1:4318' });
+      expect(await dispatch(client, ['fs', 'read', '--path', '~/f'])).toBe(
+        'hello'
+      );
+      await dispatch(client, ['playbooks', 'trending', '--json']);
+      expect(fake.calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+        'GET /fs/read',
+        'GET /playbooks',
+      ]);
+    } finally {
+      fake.restore();
+    }
+  });
+
   it('fs read turns --offset and --size into one byte range', async () => {
     const client = makeClient();
     await dispatch(client, [
@@ -883,13 +907,35 @@ describe('CLI dispatch', () => {
     ]);
   });
 
-  it('secrets get reads the value through client.v1', async () => {
+  it('secrets get reads the value by name through client.secrets', async () => {
     const client = makeClient();
-    expect(await dispatch(client, ['secrets', 'get', '--name', 'K'])).toEqual({
-      name: 'K',
-      value: 'V',
+    client.secrets.getByName = vi
+      .fn()
+      .mockResolvedValue({ ...aSecret(), value: 'V' });
+    expect(await dispatch(client, ['secrets', 'get', '--name', 'KEY'])).toEqual(
+      { ...aSecret(), value: 'V' }
+    );
+    expect(client.secrets.getByName).toHaveBeenCalledWith('KEY');
+    expect(client.v1.secrets.get).not.toHaveBeenCalled();
+  });
+
+  it('secrets get reads /api/v2 without a credential on a run route', async () => {
+    const fake = fakeV2({
+      'GET /me/secrets': () => ({ items: [aSecret()], nextPageToken: null }),
+      'GET /me/secrets/secret_0k1/value': () => ({ value: 'V' }),
     });
-    expect(client.v1.secrets.get).toHaveBeenCalledWith({ name: 'K' });
+    try {
+      const client = new AlvaClient({ baseUrl: 'http://127.0.0.1:4318' });
+      expect(
+        await dispatch(client, ['secrets', 'get', '--name', 'KEY'])
+      ).toEqual({ ...aSecret(), value: 'V' });
+      expect(fake.calls).toHaveLength(2);
+      for (const call of fake.calls) {
+        expect(Object.keys(call.headers)).not.toContain('X-Alva-Api-Key');
+      }
+    } finally {
+      fake.restore();
+    }
   });
 
   it('secrets delete finds the Secret ID by name', async () => {

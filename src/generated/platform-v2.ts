@@ -3440,7 +3440,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Requires market:read. */
+        /** @description Requires credentials:read. */
         get: {
             parameters: {
                 query?: never;
@@ -3479,7 +3479,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Requires market:read. */
+        /** @description Requires credentials:write. */
         post: {
             parameters: {
                 query?: never;
@@ -4566,6 +4566,45 @@ export interface paths {
                 default: components["responses"]["Problem"];
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/secrets/{secretId}/value": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires credentials:read from an execution token; sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    secretId: components["schemas"]["SecretID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SecretValue"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -5932,6 +5971,48 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["SessionSchedule"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/session-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Public: no credential is needed. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    Authorization?: string;
+                    Dpop?: string;
+                    /** @description A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string. */
+                    "Idempotency-Key"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SessionToken"];
                     };
                 };
                 default: components["responses"]["Problem"];
@@ -10138,6 +10219,9 @@ export interface components {
             items: components["schemas"]["Secret"][];
             nextPageToken: string | null;
         };
+        SecretValue: {
+            value: string;
+        };
         SendTaskMessageBody: {
             expectedTurnId?: string | null;
             interruptCurrent?: boolean;
@@ -10188,6 +10272,11 @@ export interface components {
         SessionScheduleList: {
             items: components["schemas"]["SessionSchedule"][];
             nextPageToken: string | null;
+        };
+        SessionToken: {
+            accessToken: string;
+            expiresAt: components["schemas"]["DateTime"] | null;
+            tokenType: string;
         };
         SetAllowanceBody: {
             credits: components["schemas"]["Decimal"];

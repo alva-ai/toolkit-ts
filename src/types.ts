@@ -12,8 +12,20 @@ export interface AlvaClientConfig {
   viewer_token?: string;
   pbsvToken?: string;
   apiKey?: string;
+  /**
+   * The API origin, https://api-llm.prd.alva.ai by default. Without a
+   * credential, a loopback URL (host 127.0.0.1 or localhost) is a sandbox
+   * run's route, which attaches the run's credential (`AlvaClient.brokered`).
+   */
   baseUrl?: string;
   arraysBaseUrl?: string;
+  /**
+   * The web origin of printed and built links (Playbook and Thesis pages):
+   * an https origin on an Alva web host, such as https://stg.alva.ai; any
+   * other value is ignored. Derived from baseUrl when unset. The CLI sets it
+   * from ALVA_WEB_ORIGIN, or from ALVA_ENV on a sandbox run's loopback route.
+   */
+  webOrigin?: string;
   gaClientId?: string;
   gaSessionId?: string;
   utmParams?: string;

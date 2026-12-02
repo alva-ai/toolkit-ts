@@ -2,6 +2,91 @@
 
 Releases before 1.0.0 are listed under the repository's tags.
 
+## Unreleased
+
+For 1.1.0, after 1.0.0. The commands agents use move to `/api/v2`, so they
+keep working when an Alva run reaches the platform only with its execution
+token, which `/api/v1` and GraphQL refuse (alva-backend
+`docs/changelogs/2026-12-01-agent-key-cutover.md`, checklist step 10).
+
+### Added
+
+- Keyless mode: without a key, a base URL whose host is `127.0.0.1` or
+  `localhost` (a sandbox run's loopback route, `ALVA_ENDPOINT`) is taken as
+  authenticated: the route attaches the run's token, and the client sends no
+  credential header (`client.brokered`). Any other base URL without a key
+  still fails with `UNAUTHENTICATED` before sending.
+- Links: the SDK's `webOrigin` sets the web origin of printed links
+  (`client.webOrigin`) when it is an https origin on an Alva web host
+  (`alva.ai`, `www.alva.ai`, `alva.xyz`, `stg.alva.ai`, `stg.alva.xyz`), with
+  no port, path, query or fragment; other values are ignored and the origin
+  is derived from the base URL, as before. The CLI sets it from
+  `ALVA_WEB_ORIGIN`, or, on a loopback base URL, from `ALVA_ENV` (`prd` is
+  `https://alva.ai`, `stg` is `https://stg.alva.xyz`).
+- `secrets.value(secretId)` and `secrets.getByName(name)` (the metadata and
+  the value).
+- `client.steward` on `/api/v2/steward`: `decide`, `forward`,
+  `sendMessage`, `recordBriefing`, `heldDeliveries`, `digest`,
+  `digestPendingDeliveries` and `publishDigest`. Name its class as
+  `AlvaClient['steward']`; `StewardResource` still names the GraphQL class of
+  `client.v1.steward`.
+
+### Changed
+
+- `alva steward *`: GraphQL `/query` → `/api/v2/steward/*`. Flags are
+  unchanged; their IDs are the API's: `--delivery-id(s)` take StewardDelivery
+  IDs (`steward_delivery_0…`), `--digest-run-id` a Digest ID (`digest_0…`;
+  for `briefed`, the briefKey `send` printed), and `--request-id` is the
+  Idempotency-Key of `forward` and `send`. Output is the `/api/v2` shapes:
+  `decide` prints `{id, state}`; `forward` adds `id`; legacy `send` prints
+  `{channelMessageId, briefKey}` (was `requestId`); `pending` prints
+  `{items, windowStartsAt, windowEndsAt}` (was `windowSinceMs` and
+  `windowUntilMs`), each item a `StewardHeldDelivery` (`id`, `consumedAt`,
+  `source.automationId|assetId|thesisId`, `category`); `pending
+--digest-run-id` the list of `StewardPendingDelivery`; `status` and
+  durable `send` the `StewardDigestRun` (`id`, RFC 3339 `*At` times).
+  `briefed` still prints `{"ok": true}`, and `--first` still takes 1 to 100.
+  ID formats and ID counts are now checked by the gateway, not before
+  sending.
+- `alva secrets get`: `GET /api/v1/secrets/{name}` → `GET /api/v2/me/secrets`
+  and `GET /api/v2/me/secrets/{secretId}/value`. That route answers only an
+  execution token; an API key or a session gets 403
+  `CREDENTIAL_NOT_ACCEPTED`, and then `/api/v1` reads the value. If that
+  read fails, its error is reported (such as `API_KEY_SCOPE_DENIED` or
+  `NOT_FOUND`), with the `/api/v2` refusal as its `cause`. In keyless mode
+  there is no fallback. It prints the `/api/v2` Secret with its `value`:
+  `name`, `value`, `createdAt` and `updatedAt` stay, and `id`, `prefix`,
+  `valueLength` and `version` are added.
+- Playbook links in `alva playbooks` output use `client.webOrigin`.
+
+### Deprecated
+
+- `client.v1.steward` (GraphQL): use `client.steward`. The exported
+  `StewardResource` class and the `Steward*` param types are still the
+  GraphQL ones. It stays until the next major version, and it fails under an
+  Alva run's execution token, which GraphQL refuses.
+
+### Still on `/api/v1`
+
+Inside an Alva run whose route sends only the run's token, these commands
+fail until they move:
+
+- Feed alerts and history by owner and name (`alert enable|disable
+--automation <owner/name>`, `subscribe-feed`, `unsubscribe-feed`,
+  `notification-history list-feed`, `alert history --automation
+<owner/name>`): the `/api/v2` routes they need now exist (`GET
+/api/v2/automations/by-name/{owner}/{name}`, `DELETE
+/api/v2/me/notification-subscriptions?automationId=`); they move in the
+  next change.
+- `alva alert group list|enable|disable` (`client.v1.channelGroupSubscriptions`):
+  it moves in the next change, with the commands above. Group turns that run
+  as the group's linked Alva user can already use the `/api/v2` group
+  routes. Group-guest turns are refused on `/api/v1` too, so the move takes
+  nothing from them; serving them is separate platform work.
+- `alva trading subscribe --execute-latest` (`client.v1.trading.subscribe`,
+  with `--source-username`, `--source-feed` and numeric IDs): the platform
+  refuses `initialOrders: FOLLOW_LATEST_SIGNAL` on `/api/v2` for now.
+
 ## 1.0.0 (2026-12-01)
 
 1.0.0 moves the SDK and CLI to Alva's platform API, `/api/v2`, and exposes its
