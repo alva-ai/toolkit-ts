@@ -324,6 +324,60 @@ describe('DataSkillsResource.find', () => {
     expect((await find('press')).match).toBeNull();
   });
 
+  it('does not let a prefix match or an object key match', async () => {
+    const client = makeClient();
+    routeSkills(client, {
+      'arrays-data-api-crypto': [
+        '| Method | Path | File | Description |',
+        '|---|---|---|---|',
+        '| GET | `/api/v1/crypto/funding-rate` | `funding-rate` | Funding rates. Constructor example. |',
+        '| GET | `/api/v1/etf/holdings` | `holdings` | Fund constituents. |',
+      ].join('\n'),
+    });
+    const find = (query: string) =>
+      new DataSkillsResource(client).find({ query });
+
+    const fund = await find('fund');
+    expect(fund.match?.file).toBe('holdings');
+    expect(fund.candidates).toEqual([]);
+    expect((await find('gold')).match).toBeNull();
+  });
+
+  it('reads "exchange rate" as currency pairs', async () => {
+    const client = makeClient();
+    routeSkills(client, {
+      'arrays-data-api-macro': [
+        '| Method | Path | File | Description |',
+        '|---|---|---|---|',
+        '| GET | `/api/v1/crypto/funding-rate` | `funding-rate` | Perpetual funding rate. |',
+        '| GET | `/api/v1/crypto/exchange-flows` | `exchange-flows` | Exchange inflows. |',
+        '| GET | `/api/v1/macro/forex/historical` | `macro-forex-historical` | Currency pair history. |',
+      ].join('\n'),
+    });
+
+    for (const query of ['exchange rate', 'fx rates']) {
+      const result = await new DataSkillsResource(client).find({ query });
+      expect(result.match?.file).toBe('macro-forex-historical');
+    }
+  });
+
+  it('breaks exact ties by skill and file name', async () => {
+    const client = makeClient();
+    const table = (files: string[]) =>
+      [
+        '| Method | Path | File | Description |',
+        '|---|---|---|---|',
+        ...files.map(
+          (f) => `| GET | \`/api/v1/${f}\` | \`${f}\` | SEC data. |`
+        ),
+      ].join('\n');
+    routeSkills(client, { 'arrays-data-api-b': table(['sec-b', 'sec-a']) });
+
+    const result = await new DataSkillsResource(client).find({ query: 'SEC' });
+
+    expect(result.match?.file).toBe('sec-a');
+  });
+
   it('fetches summaries with bounded concurrency', async () => {
     const client = makeClient();
     const summaries: Record<string, string> = {};
@@ -414,11 +468,15 @@ describe('parseEndpointRows', () => {
         'GET /prices-history?market=1',
         '# latest quote',
         'GET /price?token=1',
+        '# another host',
+        'GET /other/price?token=2',
       ].join('\n')
     );
 
     expect(rows.map((row) => row.file)).toEqual(['price', 'prices-history']);
     expect(rows[0]!.context).toContain('latest quote');
     expect(rows[0]!.context).not.toContain('weekly history');
+    expect(rows[0]!.context).not.toContain('prices-history');
+    expect(rows[0]!.context).not.toContain('another host');
   });
 });

@@ -243,10 +243,12 @@ export class DataSkillsResource {
     // A query word found in many endpoint rows ("stock", "price") tells
     // less than a rare one ("treasury"), so weights scale with its rarity.
     const rarity = tokens.map((token) => {
+      // Same row fields the ranking counts as the row's own match.
       const rows = indexed.filter(
         (entry) =>
-          matchesToken(token, entry.fileWords) ||
-          matchesToken(token, entry.descWords)
+          matchesToken(token, entry.fileWords) > 0 ||
+          matchesToken(token, entry.descWords) > 0 ||
+          matchesToken(token, entry.exampleWords) > 0
       ).length;
       return Math.log(1 + indexed.length / Math.max(1, rows));
     });
@@ -261,19 +263,22 @@ export class DataSkillsResource {
       let ownRarity = 0;
       let score = 0;
       tokens.forEach((token, index) => {
-        const rowWeight =
-          3 * Number(matchesToken(token, entry.fileWords)) +
-          2 * Number(matchesToken(token, entry.descWords)) +
-          Number(matchesToken(token, entry.exampleWords));
-        const weight =
-          rowWeight + Number(matchesToken(token, entry.skillWords));
+        const file = matchesToken(token, entry.fileWords);
+        const desc = matchesToken(token, entry.descWords);
+        const inSkill = matchesToken(token, entry.skillWords);
+        // A word naming the skill ("polymarket") appears in most of its
+        // examples, so there an example match counts half.
+        const example =
+          matchesToken(token, entry.exampleWords) * (inSkill > 0 ? 0.5 : 1);
+        const rowWeight = 3 * file + 2 * desc + example;
+        const weight = rowWeight + inSkill;
         if (rowWeight > 0) {
           own += 1;
-          ownRarity += rarity[index]!;
+          ownRarity += rarity[index]! * Math.max(file, desc, example);
         }
         if (weight > 0) {
           matched.push(token.word);
-          score += weight * rarity[index]!;
+          score += weight * rarity[index]! ** 2;
         }
       });
       if (own > 0) {
@@ -295,10 +300,14 @@ export class DataSkillsResource {
 
     // Rank by how many query words the row itself matches (file, path,
     // description, examples), then by how rare those words are, then by the
-    // weighted score.
+    // weighted score; skill and file names break exact ties so a catalog
+    // reorder does not change the result.
     ranked.sort(
       (a, b) =>
-        b.own - a.own || b.rarity - a.rarity || b.match.score - a.match.score
+        b.own - a.own ||
+        b.match.score - a.match.score ||
+        a.match.skill.localeCompare(b.match.skill) ||
+        a.match.file.localeCompare(b.match.file)
     );
     const endpoints = ranked.map((entry) => entry.match);
     const best = endpoints[0] ?? null;
@@ -451,19 +460,35 @@ export function parseEndpointRows(content: string): EndpointRow[] {
       context: '',
     });
   }
-  for (const row of rows) {
+  // A path as a whole path: `/price` matches neither `/prices-history` nor
+  // `/other/price` (a host before it, as in `example.org/price`, is fine).
+  const patterns = rows.map(
+    (row) =>
+      new RegExp(
+        `(?<!\\/[\\w-]+)${row.path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w/-])`
+      )
+  );
+  const callsAnyPath = (line: string) =>
+    !line.trim().startsWith('|') && patterns.some((p) => p.test(line));
+  rows.forEach((row, rowIndex) => {
     const context: string[] = [];
-    // The path as a whole word: `/price` must not match `/prices-history`.
-    const pathPattern = new RegExp(
-      `${row.path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w/-])`
-    );
     lines.forEach((line, index) => {
-      if (!line.trim().startsWith('|') && pathPattern.test(line)) {
-        context.push(...lines.slice(Math.max(0, index - 2), index + 1));
+      if (line.trim().startsWith('|') || !patterns[rowIndex]!.test(line)) {
+        return;
       }
+      // Up to two lines before the call, stopping at another request.
+      let start = index;
+      while (
+        start > index - 2 &&
+        start > 0 &&
+        !callsAnyPath(lines[start - 1]!)
+      ) {
+        start -= 1;
+      }
+      context.push(...lines.slice(start, index + 1));
     });
     row.context = context.join(' ');
-  }
+  });
   return rows;
 }
 
@@ -484,14 +509,14 @@ const STOP_WORDS = new Set([
   'with',
 ]);
 
-const IRREGULAR_STEMS: Record<string, string> = {
-  indices: 'index',
-  indexes: 'index',
-};
+const IRREGULAR_STEMS = new Map<string, string>([
+  ['indices', 'index'],
+  ['indexes', 'index'],
+]);
 
 /** Singular form for plural matching: rates -> rate, taxes -> tax. */
 function stem(word: string): string {
-  const irregular = IRREGULAR_STEMS[word];
+  const irregular = IRREGULAR_STEMS.get(word);
   if (irregular) return irregular;
   if (word.length <= 4 || !word.endsWith('s') || word.endsWith('ss')) {
     return word;
@@ -508,10 +533,24 @@ function textWords(text: string): string[] {
     .filter(Boolean);
 }
 
+const FOREX_RATE_WORDS = new Set(['currency', 'exchange', 'forex', 'fx']);
+
 function queryTokens(query: string): { word: string; stem: string }[] {
   const seen = new Set<string>();
   const tokens: { word: string; stem: string }[] = [];
-  for (const word of textWords(query)) {
+  const words = textWords(query);
+  for (let i = 0; i < words.length; i += 1) {
+    const word = words[i]!;
+    // "exchange rate" / "fx rate" mean currency pairs, not crypto exchanges
+    // or funding rates.
+    if (FOREX_RATE_WORDS.has(word) && stem(words[i + 1] ?? '') === 'rate') {
+      if (!seen.has('forex')) {
+        seen.add('forex');
+        tokens.push({ word: `${word} ${words[i + 1]}`, stem: 'forex' });
+      }
+      i += 1;
+      continue;
+    }
     if (word.length <= 1 || STOP_WORDS.has(word)) continue;
     const base = stem(word);
     if (seen.has(base)) continue;
@@ -522,48 +561,38 @@ function queryTokens(query: string): { word: string; stem: string }[] {
 }
 
 /**
- * Words a query word also stands for in the Arrays catalog, which names
- * endpoints by data source rather than by everyday terms.
+ * Catalog terms for everyday query words. Equivalents (fx -> forex) match
+ * at full strength; broader terms (price -> kline) at half.
  */
-const SYNONYMS: Record<string, string[]> = {
-  bitcoin: ['btc', 'crypto'],
-  currency: ['forex'],
-  ethereum: ['eth', 'crypto'],
-  exchange: ['forex'],
-  fx: ['forex'],
-  interest: ['treasury'],
-  price: ['kline', 'ohlcv'],
-  tweet: ['x'],
-  twitter: ['x'],
-};
+const SYNONYMS = new Map<string, { equivalent: string[]; broader: string[] }>([
+  ['bitcoin', { equivalent: ['btc'], broader: ['crypto'] }],
+  ['currency', { equivalent: ['forex'], broader: [] }],
+  ['ethereum', { equivalent: ['eth'], broader: ['crypto'] }],
+  ['fx', { equivalent: ['forex'], broader: [] }],
+  ['interest', { equivalent: [], broader: ['treasury'] }],
+  // Arrays names price history after its candles.
+  ['price', { equivalent: ['kline', 'ohlcv'], broader: [] }],
+  ['tweet', { equivalent: ['x'], broader: [] }],
+  ['twitter', { equivalent: ['x'], broader: [] }],
+]);
 
+/** 1 for the word or an equivalent, 0.5 for a broader term, else 0. */
 function matchesToken(
   token: { word: string; stem: string },
   words: string[]
-): boolean {
-  if (hasWord(token.stem, words)) return true;
-  return (SYNONYMS[token.stem] ?? []).some((alt) =>
-    alt.length === 1 ? words.includes(alt) : hasWord(alt, words)
-  );
+): number {
+  if (hasWord(token.stem, words)) return 1;
+  const synonyms = SYNONYMS.get(token.stem);
+  if (!synonyms) return 0;
+  const has = (alt: string) =>
+    alt.length === 1 ? words.includes(alt) : hasWord(alt, words);
+  if (synonyms.equivalent.some(has)) return 1;
+  return synonyms.broader.some(has) ? 0.5 : 0;
 }
 
-/**
- * Whole-word match after singularizing; a longer word counts only when it
- * extends a token of 4+ letters by at most 3 letters (inflow -> inflows,
- * dividend -> dividends), so `sec` does not match `sector` nor `press`
- * `present`.
- */
+/** Whole-word match after singularizing (rate = rates, index = indices). */
 function hasWord(token: string, words: string[]): boolean {
-  return words.some((word) => {
-    if (word === token) return true;
-    const base = stem(word);
-    if (base === token) return true;
-    return (
-      token.length >= 4 &&
-      base.startsWith(token) &&
-      base.length - token.length <= 3
-    );
-  });
+  return words.some((word) => word === token || stem(word) === token);
 }
 
 function metadataSummaryForSkill(skill: string): {
