@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AlvaClient } from '../../src/client.js';
-import { DataSkillsResource } from '../../src/resources/dataSkills.js';
+import {
+  DataSkillsResource,
+  parseEndpointRows,
+} from '../../src/resources/dataSkills.js';
 
 function makeClient(): AlvaClient & { _request: ReturnType<typeof vi.fn> } {
   const client = new AlvaClient({ apiKey: 'key' }) as AlvaClient & {
@@ -158,7 +161,7 @@ describe('DataSkillsResource.find', () => {
       file: 'rates',
       method: 'GET',
       path: '/api/v1/macro/treasury-rates',
-      matched: ['treasury', 'yield'],
+      matched: ['treasury', 'yields'],
     });
     expect(result.endpoint?.content).toBe('endpoint doc');
     expect(client._request).toHaveBeenCalledWith(
@@ -183,6 +186,7 @@ describe('DataSkillsResource.find', () => {
 
     expect(result.match?.file).toBe('macro-commodity-historical');
     expect(result.summary?.content).toBe(MACRO_SUMMARY);
+    expect(result.match?.matched).toEqual(['gold']);
   });
 
   it('reads absolute paths and extra table columns', async () => {
@@ -239,11 +243,182 @@ describe('DataSkillsResource.find', () => {
     expect(result.endpoint_error).toBe('HTTP 502');
   });
 
+  it('singularizes -es words without cutting the stem', async () => {
+    const client = makeClient();
+    routeSkills(client, {
+      'arrays-data-api-macro-and-economics': MACRO_SUMMARY,
+      'arrays-data-api-crypto': [
+        '| Method | Path | File | Description |',
+        '|---|---|---|---|',
+        '| GET | `/api/v1/crypto/long-short-ratio` | `long-short-ratio` | Long/short ratio. |',
+      ].join('\n'),
+    });
+
+    const result = await new DataSkillsResource(client).find({
+      query: 'interest rates',
+    });
+
+    expect(result.match?.file).toBe('rates');
+    expect(result.candidates.map((c) => c.file)).not.toContain(
+      'long-short-ratio'
+    );
+  });
+
+  it('ranks by words the row matches, not ones every row shares', async () => {
+    const client = makeClient();
+    routeSkills(client, {
+      'arrays-data-api-equity-events': [
+        '- **Prefix**: `/api/v1/stocks/`',
+        '',
+        '| Method | Path | File | Description |',
+        '|---|---|---|---|',
+        '| GET | `splits` | `splits` | Stock split history. |',
+        '| GET | `earnings-calendar` | `earnings-calendar` | Upcoming and past report dates. |',
+      ].join('\n'),
+      'arrays-data-api-spot': [
+        '| Method | Path | File | Description |',
+        '|---|---|---|---|',
+        '| GET | `/api/v1/stocks/kline` | `stocks-kline` | US equity OHLCV candles. |',
+        '| GET | `/api/v1/crypto/kline` | `crypto-kline` | Crypto OHLCV candles. |',
+      ].join('\n'),
+    });
+
+    const find = (query: string) =>
+      new DataSkillsResource(client).find({ query });
+
+    expect((await find('stock price')).match?.file).toBe('stocks-kline');
+    const earnings = await find('earnings dates');
+    expect(earnings.match?.file).toBe('earnings-calendar');
+    expect(earnings.candidates.map((c) => c.file)).not.toContain('splits');
+  });
+
+  it('fails when no skill summary could be fetched', async () => {
+    const client = makeClient();
+    routeSkills(client, {
+      'arrays-data-api-news': new Error('HTTP 503'),
+      'arrays-data-api-macro': new Error('HTTP 503'),
+    });
+
+    await expect(
+      new DataSkillsResource(client).find({ query: 'news' })
+    ).rejects.toThrow(/could not fetch any of 2 skill summaries.*HTTP 503/);
+  });
+
+  it('matches whole words, not arbitrary prefixes', async () => {
+    const client = makeClient();
+    routeSkills(client, {
+      'arrays-data-api-equity': [
+        '| Method | Path | File | Description |',
+        '|---|---|---|---|',
+        '| GET | `/api/v1/etf/sector-weightings` | `sector-weightings` | Sector weights. |',
+        '| GET | `/api/v1/stocks/sec-filings` | `sec-filings` | SEC filings. |',
+        '| GET | `/api/v1/x/by-url` | `x-by-url` | Posts present at a URL. |',
+      ].join('\n'),
+    });
+    const find = (query: string) =>
+      new DataSkillsResource(client).find({ query });
+
+    const sec = await find('SEC');
+    expect(sec.match?.file).toBe('sec-filings');
+    expect(sec.candidates).toEqual([]);
+    expect((await find('press')).match).toBeNull();
+  });
+
+  it('fetches summaries with bounded concurrency', async () => {
+    const client = makeClient();
+    const summaries: Record<string, string> = {};
+    for (let i = 0; i < 15; i += 1) summaries[`skill-${i}`] = MACRO_SUMMARY;
+    routeSkills(client, summaries);
+    const route = client._request.getMockImplementation()!;
+    let inFlight = 0;
+    let peak = 0;
+    client._request.mockImplementation(async (...args: unknown[]) => {
+      inFlight += 1;
+      peak = Math.max(peak, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      try {
+        return await (route as (...a: unknown[]) => Promise<unknown>)(...args);
+      } finally {
+        inFlight -= 1;
+      }
+    });
+
+    await new DataSkillsResource(client).find({ query: 'treasury' });
+
+    expect(peak).toBeGreaterThan(1);
+    expect(peak).toBeLessThanOrEqual(6);
+  });
+
+  it('orders candidates and honors limit', async () => {
+    const client = makeClient();
+    routeSkills(client, {
+      'arrays-data-api-macro': [
+        '- **Prefix**: `/api/v1/macro`',
+        '',
+        '| Method | Path | File | Description |',
+        '|---|---|---|---|',
+        '| GET | `treasury-rates` | `rates` | Treasury yield curve. |',
+        '| GET | `treasury-auctions` | `auctions` | Treasury auction results. |',
+        '| GET | `bills` | `bills` | Treasury bill quotes. |',
+        '| GET | `gdp` | `gdp` | Gross domestic product. |',
+      ].join('\n'),
+    });
+    const find = (limit: number) =>
+      new DataSkillsResource(client).find({ query: 'treasury yield', limit });
+
+    const result = await find(5);
+    expect(result.match?.path).toBe('/api/v1/macro/treasury-rates');
+    expect(result.candidates.map((c) => c.file)).toEqual(['auctions', 'bills']);
+    expect((await find(1)).candidates.map((c) => c.file)).toEqual(['auctions']);
+    expect((await find(0)).candidates).toEqual([]);
+    await expect(find(21)).rejects.toThrow(/from 0 to 20/);
+  });
+
   it('rejects a query with no searchable words', async () => {
     const client = makeClient();
     await expect(
       new DataSkillsResource(client).find({ query: ' the ' })
     ).rejects.toThrow(/needs a keyword/);
     expect(client._request).not.toHaveBeenCalled();
+  });
+});
+
+describe('parseEndpointRows', () => {
+  it('reads escaped pipes, the Description column and joins the prefix', () => {
+    const rows = parseEndpointRows(
+      [
+        '- **Prefix**: `/api/v1/stocks`',
+        '',
+        '| Method | Path | File | Description | Tier |',
+        '|---|---|---|---|---|',
+        '| GET | `rates` | `rates` | Bid \\| ask spread. | free |',
+      ].join('\n')
+    );
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      path: '/api/v1/stocks/rates',
+      description: 'Bid | ask spread.',
+    });
+  });
+
+  it('links example lines to the exact path only', () => {
+    const rows = parseEndpointRows(
+      [
+        '| Method | Path | File | Description |',
+        '|---|---|---|---|',
+        '| GET | `/price` | `price` | Latest price. |',
+        '| GET | `/prices-history` | `prices-history` | Price history. |',
+        '',
+        '# weekly history',
+        'GET /prices-history?market=1',
+        '# latest quote',
+        'GET /price?token=1',
+      ].join('\n')
+    );
+
+    expect(rows.map((row) => row.file)).toEqual(['price', 'prices-history']);
+    expect(rows[0]!.context).toContain('latest quote');
+    expect(rows[0]!.context).not.toContain('weekly history');
   });
 });

@@ -18,6 +18,11 @@ import {
   formatSkillFind,
 } from './dataSkillsFormat.js';
 import {
+  FIND_MAX_LIMIT,
+  FIND_NEEDS_KEYWORD,
+  hasSearchableWords,
+} from '../resources/dataSkills.js';
+import {
   formatPlaybookSkillGet,
   formatPlaybookSkillsList,
   formatPlaybookSkillsTags,
@@ -1249,7 +1254,7 @@ Subcommands:
 
 Flags:
   --json             Emit raw JSON instead of the readable rendering (for scripting / jq)
-  --limit <n>        find: number of other candidates to list (default 5, max 20)
+  --limit <n>        find: number of other candidates to list (0-20, default 5)
   --summary          find: also print the best match's skill summary
 
 Output: by default, summary/endpoint print the skill's markdown content directly,
@@ -5454,10 +5459,20 @@ export async function executeParsedCommand(
         }
         case 'find': {
           const query = positionals[0]!;
-          const limit =
-            flags['limit'] === undefined
-              ? undefined
-              : requirePositiveIntegerFlag(flags, 'limit', 'data-skills find');
+          if (!hasSearchableWords(query)) {
+            throw new CliUsageError(FIND_NEEDS_KEYWORD, 'data-skills');
+          }
+          const rawLimit = flags['limit'];
+          if (
+            rawLimit !== undefined &&
+            (!/^\d+$/.test(rawLimit) || Number(rawLimit) > FIND_MAX_LIMIT)
+          ) {
+            throw new CliUsageError(
+              `--limit must be an integer from 0 to ${FIND_MAX_LIMIT} for 'data-skills find', got '${rawLimit}'`,
+              'data-skills'
+            );
+          }
+          const limit = rawLimit === undefined ? undefined : Number(rawLimit);
           const summary = boolFlag(flags['summary']) ?? false;
           const result = await client.dataSkills.find({
             query,

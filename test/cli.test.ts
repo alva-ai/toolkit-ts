@@ -4105,14 +4105,39 @@ describe('data-skills dispatch', () => {
     expect(out).toContain('No endpoint matched "x"');
   });
 
-  it('rejects a non-integer data-skills find --limit', async () => {
+  it('accepts data-skills find --limit 0 and 20', async () => {
+    const client = makeClient();
+    for (const limit of ['0', '20']) {
+      await dispatch(client, ['data-skills', 'find', 'gold', '--limit', limit]);
+      expect(client.dataSkills.find).toHaveBeenLastCalledWith({
+        query: 'gold',
+        limit: Number(limit),
+        summary: false,
+      });
+    }
+  });
+
+  it('rejects a data-skills find --limit outside 0-20', async () => {
+    const client = makeClient();
+    for (const limit of ['21', '-1', 'x']) {
+      await expect(
+        dispatch(client, ['data-skills', 'find', 'gold', '--limit', limit])
+      ).rejects.toSatisfy(
+        (err: unknown) =>
+          err instanceof CliUsageError && err.command === 'data-skills'
+      );
+    }
+  });
+
+  it('rejects a data-skills find keyword with no searchable words', async () => {
     const client = makeClient();
     await expect(
-      dispatch(client, ['data-skills', 'find', 'gold', '--limit', '0'])
+      dispatch(client, ['data-skills', 'find', 'the'])
     ).rejects.toSatisfy(
       (err: unknown) =>
         err instanceof CliUsageError && err.command === 'data-skills'
     );
+    expect(client.dataSkills.find).not.toHaveBeenCalled();
   });
 
   it('throws when data-skills find is missing the keyword', async () => {

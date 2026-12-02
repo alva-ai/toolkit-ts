@@ -103,14 +103,7 @@ export class DataSkillsResource {
     const doc = res.data?.[0];
     if (!doc)
       throw new Error(`empty skills summary response for "${params.name}"`);
-    const endpointMetadata = listSkillEndpointMetadata(params.name);
-    return {
-      ...doc,
-      ...metadataSummaryForSkill(params.name),
-      ...(endpointMetadata.length > 0
-        ? { endpoint_metadata: endpointMetadata }
-        : {}),
-    };
+    return enrichSummary(params.name, doc);
   }
 
   async endpoint(params: { name: string; file: string }): Promise<SkillDoc> {
@@ -150,18 +143,23 @@ export class DataSkillsResource {
     const query = params.query.trim();
     const tokens = queryTokens(query);
     if (tokens.length === 0) {
+      throw new Error(FIND_NEEDS_KEYWORD);
+    }
+    const limit = params.limit ?? 5;
+    if (!Number.isInteger(limit) || limit < 0 || limit > FIND_MAX_LIMIT) {
       throw new Error(
-        'data-skills find needs a keyword such as "treasury yield"'
+        `data-skills find limit must be an integer from 0 to ${FIND_MAX_LIMIT}`
       );
     }
-    const limit = Math.max(0, Math.min(params.limit ?? 5, 20));
     const listRes = (await this.client._request('GET', '/api/v1/skills', {
       baseUrl: this.client.arraysBaseUrl,
       noAuth: true,
     })) as Envelope<SkillSummary[]>;
     const skills = listRes.data ?? [];
-    const settled = await Promise.allSettled(
-      skills.map(async (skill) => {
+    const settled = await settleWithConcurrency(
+      skills,
+      FIND_CONCURRENCY,
+      async (skill) => {
         const res = (await this.client._request(
           'GET',
           `/api/v1/skills/${encodeURIComponent(skill.name)}`,
@@ -170,13 +168,29 @@ export class DataSkillsResource {
         const doc = res.data?.[0];
         if (!doc) throw new Error(`empty summary for ${skill.name}`);
         return doc;
-      })
+      }
     );
+    const firstFailure = settled.find(
+      (outcome): outcome is PromiseRejectedResult =>
+        outcome.status === 'rejected'
+    );
+    if (
+      firstFailure &&
+      settled.every((outcome) => outcome.status === 'rejected')
+    ) {
+      const reason =
+        firstFailure.reason instanceof Error
+          ? firstFailure.reason.message
+          : String(firstFailure.reason);
+      throw new Error(
+        `data-skills find could not fetch any of ${skills.length} skill summaries, so nothing was searched (first error: ${reason})`
+      );
+    }
 
-    const endpoints: DataSkillEndpointMatch[] = [];
-    const skillMatches: DataSkillMatch[] = [];
     const unavailable: string[] = [];
     const docs = new Map<string, SkillDoc>();
+    const skillMatches: DataSkillMatch[] = [];
+    const indexed: IndexedRow[] = [];
     settled.forEach((outcome, index) => {
       const skill = skills[index]!;
       if (outcome.status === 'rejected') {
@@ -186,39 +200,36 @@ export class DataSkillsResource {
       const doc = outcome.value;
       docs.set(skill.name, doc);
       const skillWords = textWords(`${skill.name} ${skill.description ?? ''}`);
-      const contentWords = textWords(doc.content ?? '');
-      for (const row of parseEndpointRows(doc.content ?? '')) {
-        const fileWords = textWords(`${row.file} ${row.path}`);
-        const descWords = textWords(row.description);
-        const exampleWords = textWords(row.context);
-        const matched: string[] = [];
-        let score = 0;
-        for (const token of tokens) {
-          const weight =
-            3 * Number(hasWord(token, fileWords)) +
-            2 * Number(hasWord(token, descWords)) +
-            Number(hasWord(token, skillWords)) +
-            Number(hasWord(token, exampleWords));
-          if (weight > 0) {
-            matched.push(token);
-            score += weight;
-          }
-        }
-        if (matched.length > 0) {
-          endpoints.push({
-            skill: skill.name,
-            file: row.file,
-            method: row.method,
-            path: row.path,
-            description: row.description,
-            matched,
-            score,
-          });
-        }
+      const rows = parseEndpointRows(doc.content ?? '');
+      // Path words every row of the skill shares (e.g. "api", "v1", "macro")
+      // say nothing about a single endpoint.
+      const sharedPathWords =
+        rows.length > 1
+          ? rows
+              .map((row) => new Set(textWords(row.path)))
+              .reduce((a, b) => new Set([...a].filter((word) => b.has(word))))
+          : new Set<string>();
+      for (const row of rows) {
+        indexed.push({
+          skill: skill.name,
+          row,
+          fileWords: textWords(
+            `${row.file} ${textWords(row.path)
+              .filter((word) => !sharedPathWords.has(word))
+              .join(' ')}`
+          ),
+          descWords: textWords(row.description),
+          exampleWords: textWords(row.context),
+          skillWords,
+        });
       }
-      const matched = tokens.filter(
-        (token) => hasWord(token, skillWords) || hasWord(token, contentWords)
-      );
+      const contentWords = textWords(doc.content ?? '');
+      const matched = tokens
+        .filter(
+          (token) =>
+            matchesToken(token, skillWords) || matchesToken(token, contentWords)
+        )
+        .map((token) => token.word);
       if (matched.length > 0) {
         skillMatches.push({
           skill: skill.name,
@@ -229,9 +240,67 @@ export class DataSkillsResource {
       }
     });
 
-    endpoints.sort(
-      (a, b) => b.matched.length - a.matched.length || b.score - a.score
+    // A query word found in many endpoint rows ("stock", "price") tells
+    // less than a rare one ("treasury"), so weights scale with its rarity.
+    const rarity = tokens.map((token) => {
+      const rows = indexed.filter(
+        (entry) =>
+          matchesToken(token, entry.fileWords) ||
+          matchesToken(token, entry.descWords)
+      ).length;
+      return Math.log(1 + indexed.length / Math.max(1, rows));
+    });
+    const ranked: {
+      own: number;
+      rarity: number;
+      match: DataSkillEndpointMatch;
+    }[] = [];
+    for (const entry of indexed) {
+      const matched: string[] = [];
+      let own = 0;
+      let ownRarity = 0;
+      let score = 0;
+      tokens.forEach((token, index) => {
+        const rowWeight =
+          3 * Number(matchesToken(token, entry.fileWords)) +
+          2 * Number(matchesToken(token, entry.descWords)) +
+          Number(matchesToken(token, entry.exampleWords));
+        const weight =
+          rowWeight + Number(matchesToken(token, entry.skillWords));
+        if (rowWeight > 0) {
+          own += 1;
+          ownRarity += rarity[index]!;
+        }
+        if (weight > 0) {
+          matched.push(token.word);
+          score += weight * rarity[index]!;
+        }
+      });
+      if (own > 0) {
+        ranked.push({
+          own,
+          rarity: ownRarity,
+          match: {
+            skill: entry.skill,
+            file: entry.row.file,
+            method: entry.row.method,
+            path: entry.row.path,
+            description: entry.row.description,
+            matched,
+            score: Math.round(score * 100) / 100,
+          },
+        });
+      }
+    }
+
+    // Rank by how many query words the row itself matches (file, path,
+    // description, examples), then by how rare those words are, then by the
+    // weighted score.
+    ranked.sort(
+      (a, b) =>
+        b.own - a.own || b.rarity - a.rarity || b.match.score - a.match.score
     );
+    const endpoints = ranked.map((entry) => entry.match);
     const best = endpoints[0] ?? null;
     const result: DataSkillsFindResult = {
       query,
@@ -248,7 +317,10 @@ export class DataSkillsResource {
         result.endpoint_error =
           err instanceof Error ? err.message : String(err);
       }
-      if (params.summary) result.summary = docs.get(best.skill);
+      const doc = docs.get(best.skill);
+      if (params.summary && doc) {
+        result.summary = enrichSummary(best.skill, doc);
+      }
     } else {
       skillMatches.sort((a, b) => b.score - a.score);
       result.skills = skillMatches.slice(0, Math.max(limit, 1));
@@ -256,6 +328,66 @@ export class DataSkillsResource {
     if (unavailable.length > 0) result.unavailable = unavailable;
     return result;
   }
+}
+
+/** Most candidates `find` returns. */
+export const FIND_MAX_LIMIT = 20;
+
+/** Summaries fetched at once, to keep one lookup from bursting the gateway. */
+const FIND_CONCURRENCY = 6;
+
+async function settleWithConcurrency<T, R>(
+  items: T[],
+  concurrency: number,
+  task: (item: T) => Promise<R>
+): Promise<PromiseSettledResult<R>[]> {
+  const results: PromiseSettledResult<R>[] = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next++;
+      try {
+        results[index] = {
+          status: 'fulfilled',
+          value: await task(items[index]!),
+        };
+      } catch (reason) {
+        results[index] = { status: 'rejected', reason };
+      }
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, items.length) }, worker)
+  );
+  return results;
+}
+
+export const FIND_NEEDS_KEYWORD =
+  'data-skills find needs a keyword such as "treasury yield"';
+
+/** True when the query has a word `find` can search for. */
+export function hasSearchableWords(query: string): boolean {
+  return queryTokens(query).length > 0;
+}
+
+function enrichSummary(name: string, doc: SkillDoc): SkillDoc {
+  const endpointMetadata = listSkillEndpointMetadata(name);
+  return {
+    ...doc,
+    ...metadataSummaryForSkill(name),
+    ...(endpointMetadata.length > 0
+      ? { endpoint_metadata: endpointMetadata }
+      : {}),
+  };
+}
+
+interface IndexedRow {
+  skill: string;
+  row: EndpointRow;
+  fileWords: string[];
+  descWords: string[];
+  exampleWords: string[];
+  skillWords: string[];
 }
 
 interface EndpointRow {
@@ -286,9 +418,9 @@ export function parseEndpointRows(content: string): EndpointRow[] {
     }
     const cells = trimmed
       .replace(/^\|/, '')
-      .replace(/\|$/, '')
-      .split('|')
-      .map((cell) => cell.trim());
+      .replace(/(?<!\\)\|$/, '')
+      .split(/(?<!\\)\|/)
+      .map((cell) => cell.trim().replace(/\\\|/g, '|'));
     const lower = cells.map((cell) => cell.toLowerCase());
     if (lower.includes('file') && lower.includes('path')) {
       columns = lower;
@@ -306,19 +438,27 @@ export function parseEndpointRows(content: string): EndpointRow[] {
     const file = cell('file');
     if (!file) continue;
     const rawPath = cell('path');
-    const path = rawPath.startsWith('/') ? rawPath : prefix + rawPath;
+    const path = rawPath.startsWith('/')
+      ? rawPath
+      : `${prefix.replace(/\/+$/, '')}/${rawPath}`;
     rows.push({
       method: cell('method') || 'GET',
       path,
       file,
-      description: cells[cells.length - 1] ?? '',
+      description: columns.includes('description')
+        ? cell('description')
+        : (cells[cells.length - 1] ?? ''),
       context: '',
     });
   }
   for (const row of rows) {
     const context: string[] = [];
+    // The path as a whole word: `/price` must not match `/prices-history`.
+    const pathPattern = new RegExp(
+      `${row.path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w/-])`
+    );
     lines.forEach((line, index) => {
-      if (!line.trim().startsWith('|') && line.includes(row.path)) {
+      if (!line.trim().startsWith('|') && pathPattern.test(line)) {
         context.push(...lines.slice(Math.max(0, index - 2), index + 1));
       }
     });
@@ -344,11 +484,21 @@ const STOP_WORDS = new Set([
   'with',
 ]);
 
+const IRREGULAR_STEMS: Record<string, string> = {
+  indices: 'index',
+  indexes: 'index',
+};
+
+/** Singular form for plural matching: rates -> rate, taxes -> tax. */
 function stem(word: string): string {
-  if (word.length > 4 && word.endsWith('ies')) return `${word.slice(0, -3)}y`;
-  if (word.length > 4 && word.endsWith('es')) return word.slice(0, -2);
-  if (word.length > 4 && word.endsWith('s')) return word.slice(0, -1);
-  return word;
+  const irregular = IRREGULAR_STEMS[word];
+  if (irregular) return irregular;
+  if (word.length <= 4 || !word.endsWith('s') || word.endsWith('ss')) {
+    return word;
+  }
+  if (word.endsWith('ies')) return `${word.slice(0, -3)}y`;
+  if (/(?:[sxz]|ch|sh)es$/.test(word)) return word.slice(0, -2);
+  return word.slice(0, -1);
 }
 
 function textWords(text: string): string[] {
@@ -358,23 +508,60 @@ function textWords(text: string): string[] {
     .filter(Boolean);
 }
 
-function queryTokens(query: string): string[] {
-  return [
-    ...new Set(
-      textWords(query)
-        .filter((word) => word.length > 1 && !STOP_WORDS.has(word))
-        .map(stem)
-    ),
-  ];
+function queryTokens(query: string): { word: string; stem: string }[] {
+  const seen = new Set<string>();
+  const tokens: { word: string; stem: string }[] = [];
+  for (const word of textWords(query)) {
+    if (word.length <= 1 || STOP_WORDS.has(word)) continue;
+    const base = stem(word);
+    if (seen.has(base)) continue;
+    seen.add(base);
+    tokens.push({ word, stem: base });
+  }
+  return tokens;
 }
 
+/**
+ * Words a query word also stands for in the Arrays catalog, which names
+ * endpoints by data source rather than by everyday terms.
+ */
+const SYNONYMS: Record<string, string[]> = {
+  bitcoin: ['btc', 'crypto'],
+  currency: ['forex'],
+  ethereum: ['eth', 'crypto'],
+  exchange: ['forex'],
+  fx: ['forex'],
+  interest: ['treasury'],
+  price: ['kline', 'ohlcv'],
+  tweet: ['x'],
+  twitter: ['x'],
+};
+
+function matchesToken(
+  token: { word: string; stem: string },
+  words: string[]
+): boolean {
+  if (hasWord(token.stem, words)) return true;
+  return (SYNONYMS[token.stem] ?? []).some((alt) =>
+    alt.length === 1 ? words.includes(alt) : hasWord(alt, words)
+  );
+}
+
+/**
+ * Whole-word match after singularizing; a longer word counts only when it
+ * extends a token of 4+ letters by at most 3 letters (inflow -> inflows,
+ * dividend -> dividends), so `sec` does not match `sector` nor `press`
+ * `present`.
+ */
 function hasWord(token: string, words: string[]): boolean {
   return words.some((word) => {
     if (word === token) return true;
     const base = stem(word);
+    if (base === token) return true;
     return (
-      (token.length >= 3 && base.startsWith(token)) ||
-      (base.length >= 4 && token.startsWith(base))
+      token.length >= 4 &&
+      base.startsWith(token) &&
+      base.length - token.length <= 3
     );
   });
 }
