@@ -698,6 +698,77 @@
         "type": "string",
         "x-alva-id-type": "Automation"
       },
+      "AutomationOnboarding": {
+        "properties": {
+          "automationId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutomationID"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cronjobId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CronjobID"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errorCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "errorMessage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "flow": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AutomationOnboardingState"
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "automationId",
+          "cronjobId",
+          "errorCode",
+          "errorMessage",
+          "flow",
+          "state",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "AutomationOnboardingState": {
+        "enum": [
+          "NOT_STARTED",
+          "INSTALLING",
+          "READY",
+          "FAILED"
+        ],
+        "type": "string"
+      },
       "AutomationPin": {
         "additionalProperties": false,
         "properties": {
@@ -4707,6 +4778,10 @@
           "id": {
             "$ref": "#/components/schemas/ThesisID"
           },
+          "number": {
+            "format": "int64",
+            "type": "integer"
+          },
           "summary": {
             "type": "string"
           },
@@ -4718,6 +4793,7 @@
           "archived",
           "authorId",
           "id",
+          "number",
           "summary",
           "title"
         ],
@@ -8360,6 +8436,15 @@
         ],
         "type": "object"
       },
+      "QuoteSpeakerStatus": {
+        "enum": [
+          "NAMED",
+          "UNNAMED",
+          "UNAVAILABLE",
+          "UNKNOWN"
+        ],
+        "type": "string"
+      },
       "RebalanceDecider": {
         "enum": [
           "AUTHOR",
@@ -9907,6 +9992,16 @@
       },
       "Signal": {
         "properties": {
+          "clip": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SignalClip"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "evidence": {
             "type": [
               "string",
@@ -9922,10 +10017,30 @@
           "informationKind": {
             "type": "string"
           },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "number": {
+            "format": "int64",
+            "type": "integer"
+          },
           "publishedAt": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quoteSpeaker": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SignalQuoteSpeaker"
               },
               {
                 "type": "null"
@@ -9949,16 +10064,40 @@
           }
         },
         "required": [
+          "clip",
           "evidence",
           "explanation",
           "id",
           "informationKind",
+          "name",
+          "number",
           "publishedAt",
+          "quoteSpeaker",
           "source",
           "stance",
           "statement",
           "thesisId",
           "versionId"
+        ],
+        "type": "object"
+      },
+      "SignalClip": {
+        "properties": {
+          "endSeconds": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "startSeconds": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "endSeconds",
+          "startSeconds"
         ],
         "type": "object"
       },
@@ -10058,12 +10197,46 @@
         },
         "type": "object"
       },
+      "SignalQuoteSpeaker": {
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/QuoteSpeakerStatus"
+          }
+        },
+        "required": [
+          "name",
+          "status"
+        ],
+        "type": "object"
+      },
       "SignalSource": {
         "properties": {
+          "openUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "publishedAt": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "publisher": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SignalSourcePublisher"
               },
               {
                 "type": "null"
@@ -10084,10 +10257,27 @@
           }
         },
         "required": [
+          "openUrl",
           "publishedAt",
+          "publisher",
           "title",
           "type",
           "url"
+        ],
+        "type": "object"
+      },
+      "SignalSourcePublisher": {
+        "properties": {
+          "domain": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "domain",
+          "name"
         ],
         "type": "object"
       },
@@ -12195,6 +12385,92 @@
         ],
         "type": "object"
       },
+      "ThesisOverview": {
+        "properties": {
+          "challenges": {
+            "items": {
+              "$ref": "#/components/schemas/ThesisOverviewItem"
+            },
+            "type": "array"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/ThesisOverviewDay"
+            },
+            "type": "array"
+          },
+          "supports": {
+            "items": {
+              "$ref": "#/components/schemas/ThesisOverviewItem"
+            },
+            "type": "array"
+          },
+          "updatedDate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "challenges",
+          "days",
+          "supports",
+          "updatedDate"
+        ],
+        "type": "object"
+      },
+      "ThesisOverviewDay": {
+        "properties": {
+          "bullets": {
+            "items": {
+              "$ref": "#/components/schemas/ThesisOverviewItem"
+            },
+            "type": "array"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "headline": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "bullets",
+          "date",
+          "headline"
+        ],
+        "type": "object"
+      },
+      "ThesisOverviewItem": {
+        "properties": {
+          "signals": {
+            "items": {
+              "$ref": "#/components/schemas/Signal"
+            },
+            "type": "array"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "signals",
+          "text"
+        ],
+        "type": "object"
+      },
       "ThesisPatch": {
         "additionalProperties": false,
         "properties": {
@@ -12890,6 +13166,37 @@
         ],
         "type": "object"
       },
+      "TodayCard": {
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/TodayCardID"
+          },
+          "index": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/TodayCardState"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "index",
+          "state",
+          "title"
+        ],
+        "type": "object"
+      },
+      "TodayCardID": {
+        "description": "The ID of a TodayCard.",
+        "maxLength": 4096,
+        "pattern": "^today_card_0[0-9a-hjkmnp-tv-z]+$",
+        "type": "string",
+        "x-alva-id-type": "TodayCard"
+      },
       "TodayCardInput": {
         "additionalProperties": false,
         "properties": {
@@ -12931,6 +13238,117 @@
           "title"
         ],
         "type": "object"
+      },
+      "TodayCardProgress": {
+        "properties": {
+          "latestUpdate": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resultText": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/TodayCardProgressStatus"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "latestUpdate",
+          "resultText",
+          "status",
+          "title"
+        ],
+        "type": "object"
+      },
+      "TodayCardProgressStatus": {
+        "enum": [
+          "WORKING",
+          "NEEDS_INPUT",
+          "DONE",
+          "FAILED",
+          "INTERRUPTED"
+        ],
+        "type": "string"
+      },
+      "TodayCardReply": {
+        "properties": {
+          "index": {
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TodayCardProgress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "index",
+          "progress"
+        ],
+        "type": "object"
+      },
+      "TodayCardState": {
+        "properties": {
+          "reply": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TodayCardReply"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "reply"
+        ],
+        "type": "object"
+      },
+      "TodayDeck": {
+        "properties": {
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/TodayCard"
+            },
+            "type": "array"
+          },
+          "id": {
+            "$ref": "#/components/schemas/TodayDeckID"
+          }
+        },
+        "required": [
+          "cards",
+          "id"
+        ],
+        "type": "object"
+      },
+      "TodayDeckID": {
+        "description": "The ID of a TodayDeck.",
+        "maxLength": 4096,
+        "pattern": "^today_deck_0[0-9a-hjkmnp-tv-z]+$",
+        "type": "string",
+        "x-alva-id-type": "TodayDeck"
       },
       "TodayDeckInput": {
         "additionalProperties": false,
@@ -14755,6 +15173,44 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ThesisList"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/automations/by-name/{owner}/{name}": {
+      "get": {
+        "description": "Requires automation:read.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Automation"
                 }
               }
             },
@@ -17385,6 +17841,36 @@
         }
       }
     },
+    "/me/automation-onboardings/{flow}": {
+      "get": {
+        "description": "Requires automation:read.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "flow",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationOnboarding"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/me/automations": {
       "get": {
         "description": "Requires automation:read.",
@@ -18555,6 +19041,34 @@
       }
     },
     "/me/notification-subscriptions": {
+      "delete": {
+        "description": "Requires automation:write.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "automationId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AutomationID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
       "get": {
         "description": "Requires automation:read.",
         "parameters": [
@@ -19224,6 +19738,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SignalPreferences"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/me/today-deck": {
+      "get": {
+        "description": "Requires channel:read.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayDeck"
                 }
               }
             },
@@ -21597,6 +22131,36 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DecisionModeSetting"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/theses/{thesisId}/overview": {
+      "get": {
+        "description": "Requires content:read.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thesisId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThesisID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThesisOverview"
                 }
               }
             },

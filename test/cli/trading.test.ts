@@ -177,6 +177,36 @@ describe('trading CLI on /api/v2', () => {
     expect(fake.calls).toHaveLength(1);
   });
 
+  it('refuses --execute-latest in keyless mode before sending', async () => {
+    const fake = fakeV2({});
+    restore = fake.restore;
+    const run = new AlvaClient({ baseUrl: 'http://127.0.0.1:4318' });
+    expect(run.brokered).toBe(true);
+    const legacy = vi.spyOn(run.v1.trading, 'subscribe');
+    const argv = [
+      'trading',
+      'subscribe',
+      '--account-id',
+      '42',
+      '--playbook-id',
+      '7',
+      '--source-username',
+      'alice',
+      '--source-feed',
+      'targets',
+      '--playbook-version',
+      'v1.0.0',
+      '--execute-latest',
+    ];
+    const error = await dispatchCli(run, argv).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(CliUsageError);
+    expect((error as Error).message).toBe(
+      "'trading subscribe --execute-latest' is not available inside an Alva run: subscribe without --execute-latest (initial orders NONE, with --signal-source-id), and execute the latest signal in the Alva App."
+    );
+    expect(legacy).not.toHaveBeenCalled();
+    expect(fake.calls).toEqual([]);
+  });
+
   it('places an OrderInstruction with the caller key; embedded plans it unless --live', async () => {
     const route = `POST /broker-accounts/${ACCOUNT}/orders`;
     const fake = fakeV2({ [route]: () => orderExecution() });

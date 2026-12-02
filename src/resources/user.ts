@@ -13,6 +13,18 @@ export class UserResource {
   }
 
   /**
+   * The Session this client works in, in /api/v2 terms: its Session ID and
+   * its channel (null for a group or standalone session). The server
+   * resolves the numeric origin session the client sends as
+   * X-Alva-Origin-Session-Id (`originSessionId`, the CLI's ALVA_SESSION_ID);
+   * a missing, unknown or foreign session is NOT_FOUND.
+   */
+  async originSession(): Promise<Schema<'OriginSession'>> {
+    this.client._requireAuth();
+    return this.client._v2Request('GET', '/me/origin-session');
+  }
+
+  /**
    * @internal The caller's username, read once per client: resources rebuild
    * home-relative and `/alva/home/<username>/…` paths with it.
    */

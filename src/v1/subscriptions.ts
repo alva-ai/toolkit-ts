@@ -7,8 +7,9 @@ import type {
 } from '../types.js';
 
 /**
- * Alerts of one feed named by owner and name, which /api/v2 cannot address
- * (it takes Automation IDs: `subscriptions.subscribeBatch`).
+ * Alerts of one feed named by owner and name, on /api/v1 with the 0.x types.
+ * Deprecated: `client.subscriptions.subscribeFeed` and `unsubscribeFeed` do
+ * this on /api/v2.
  */
 export class V1SubscriptionsResource {
   constructor(private client: AlvaClient) {}

@@ -19,6 +19,7 @@ import {
 
 const REQUEST_ID = '123e4567-e89b-42d3-a456-426614174000';
 import { aDelivery } from '../accountV2.js';
+import { anAutomation } from '../automationV2.js';
 
 function makeClient(): AlvaClient & { _request: ReturnType<typeof vi.fn> } {
   const client = new AlvaClient({ apiKey: 'key' }) as AlvaClient & {
@@ -362,6 +363,44 @@ describe('NotificationsResource', () => {
       status: 'SENT',
       since: '2026-11-20T00:00:00Z',
     });
+  });
+
+  it('listFeed() resolves the Automation by owner and name, then reads its deliveries', async () => {
+    const page = { items: [aDelivery()], nextPageToken: 'n2' };
+    const fake = fakeV2({
+      'GET /automations/by-name/alice/btc-ema': () =>
+        anAutomation({ id: 'automation_0abc' }),
+      'GET /me/notification-deliveries': () => page,
+    });
+    restore = fake.restore;
+    const client = new AlvaClient({ apiKey: 'key' });
+    expect(
+      await client.notifications.listFeed('alice', 'btc-ema', {
+        status: 'SENT',
+        pageSize: 5,
+      })
+    ).toEqual(page);
+    expect(fake.calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+      'GET /automations/by-name/alice/btc-ema',
+      'GET /me/notification-deliveries',
+    ]);
+    expect(Object.fromEntries(fake.calls[1].query)).toEqual({
+      automationId: 'automation_0abc',
+      status: 'SENT',
+      pageSize: '5',
+    });
+  });
+
+  it('listFeed() reports an Automation it cannot read without reading deliveries', async () => {
+    const fake = fakeV2({
+      'GET /automations/by-name/alice/private': () => problem(404, 'NOT_FOUND'),
+    });
+    restore = fake.restore;
+    const client = new AlvaClient({ apiKey: 'key' });
+    await expect(
+      client.notifications.listFeed('alice', 'private')
+    ).rejects.toMatchObject({ code: 'NOT_FOUND', status: 404 });
+    expect(fake.calls).toHaveLength(1);
   });
 
   it('client.v1.notifications.listFeed() reads /api/v1 by owner and name', async () => {

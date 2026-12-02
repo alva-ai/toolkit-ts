@@ -144,6 +144,8 @@ the IDs it receives, or parse fields such as `requestId`?
 
 ## Deviations from the primary record: still on `/api/v1`
 
+As of part 1; part 2 (below) moves these.
+
 Ordering constraint: sandbox-agent-ts step 12 makes the run's route replace
 any key with the run's token. Once it advertises the capability, every
 command still on `/api/v1` fails inside runs. So:
@@ -251,19 +253,112 @@ command still on `/api/v1` fails inside runs. So:
 get` inside a run). It needs the Backend platform token and the sandbox
   route deployed.
 
+## Part 2: the by-name feed commands, `alert group` and `--execute-latest`
+
+The follow-up the sections above name. Contract: alva-gateway
+`pkg/v2/api/openapi/openapi.json` at `52204402`, vendored byte for byte
+(separate commit). It adds #1583's routes; the Signal fixture gains the
+members #1583 and #1587 made required.
+
+| Command                                                        | Before                                            | After                                                                                                                                                                          |
+| -------------------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `alert enable --automation`, `subscriptions subscribe-feed`    | `POST /api/v1/subscriptions/feed/{u}/{n}`         | `GET /api/v2/automations/by-name/{owner}/{name}`, then `POST /api/v2/me/notification-subscriptions`                                                                            |
+| `alert disable --automation`, `subscriptions unsubscribe-feed` | `DELETE /api/v1/subscriptions/feed/{u}/{n}`       | by-name, then `DELETE /api/v2/me/notification-subscriptions?automationId=` (every channel); fallback below                                                                     |
+| `alert history --automation`, `notification-history list-feed` | `GET /api/v1/feed/{u}/{n}/notifications`          | by-name, then `GET /api/v2/me/notification-deliveries?automationId=`                                                                                                           |
+| `alert group list` / `enable` / `disable`                      | `/api/v1/channel/group-subscriptions?session_id=` | `GET /api/v2/me/origin-session`, then `GET /sessions/{id}/group-chat` / `POST /sessions/{id}/group-subscriptions` / `DELETE /sessions/{id}/group-subscriptions/{automationId}` |
+| `trading subscribe --execute-latest`                           | `POST /api/v1/trading/subscribe`                  | keyless: refused before sending; with a key: unchanged                                                                                                                         |
+
+- **P1. Unsubscribe by name for an unreadable automation.** by-name keeps
+  its read check (primary record D11, "2a findings"; alva-gateway
+  `docs/changelogs/2026-12-01-v2-agent-gap-routes.md`). On by-name
+  `NOT_FOUND` (404) or `PERMISSION_DENIED` (403), `unsubscribeFeed` lists
+  the caller's subscriptions and collects the automations whose
+  `automationName` is the name. The row carries no owner, so each is read
+  (`GET /automations/{id}`, one at a time: usually one or two, and a failed
+  read fails the call at once, with no sibling reads left retrying; a
+  `Promise.all` from review was reverted): a readable one is excluded, because by-name
+  answers exactly what that read answers, so a readable automation of that
+  name is another owner's. One left is removed; none is `NOT_FOUND`;
+  several are `INVALID_ARGUMENT` with `details.automationIds`. A deleted
+  automation's rows have no name and are removed by ID (`alert disable
+--automation-ids`). `INSUFFICIENT_PERMISSION` and other failures are
+  thrown without the fallback. The read is a refinement of the gateway
+  record's rule ("exactly one matching automation"): without it, a typo in
+  the owner would remove another owner's same-named feed.
+  - Residual (Codex review): an unreadable automation's owner is unknown.
+    No route or Backend RPC returns it (gateway record above), so when the
+    named automation has no subscription, the caller's one unreadable
+    subscription of that name is taken even if another owner's. Such a
+    subscription delivers nothing: Backend re-authorizes each personal
+    subscriber at delivery (`classifyFeedAlertRecipients`,
+    `internal/notification/notification/resolver_feed_alert.go`). The output
+    names the removed `automationId`.
+- **P2. Output.** The `/api/v2` shapes (Toolkit 1.0, D1 above):
+  `SubscribeResponse` for enable, `NotificationDeliveryList` for history,
+  `GroupChat` and `GroupSubscriptionChange` for the group commands. Disable
+  keeps `{ok: true}` and adds `automationId`, as `briefed` keeps
+  `{"ok": true}` (the route answers `{}`).
+- **P3. IDs in flags.** `--channel-id` takes a Channel ID and group
+  `--automation-ids` an Automation ID, as the batch flags have since 1.0. A
+  number is refused before sending: a v2 ID is never all digits, and clients
+  do not encode IDs (alva-gateway `pkg/v2/nodeid`: "IDs are opaque to
+  clients").
+  - **`--channel-id current`** names the channel of the run's session, for
+    the topic-channel alerts the channel prompt asks for. `GET
+/me/origin-session` resolves the session `X-Alva-Origin-Session-Id`
+    names: Backend `BatchGetSessions` gives a channel's main session
+    (`GetChannelByMainSession`) or a task's session its channel, and the
+    gateway returns it as `channelId` (`pkg/v2/api/channel/sessions.go`).
+    No `ALVA_SESSION_ID` is a usage error before sending; a session of no
+    channel (`channelId: null`, an IM group or a standalone session) is
+    `INVALID_ARGUMENT`; a foreign or malformed one is the gateway's
+    `NOT_FOUND`.
+  - The number refusal points to `--channel-id current` and never to the
+    Agent channel: an agent that passed a number meant another channel.
+- **P4. Group guests.** All four group routes are `group-guests=no`; a
+  guest's execution or key holds no permission, so the first call
+  (`/me/origin-session`) is 403 `INSUFFICIENT_PERMISSION`. `alert group`
+  turns that call's 403, and only that call's, into a message that group guests cannot read or change
+  group alerts (human decision 2026-12-01), keeping the code, status and
+  `requiredPermission`, with the gateway's error as `cause`. Any other error
+  is unchanged, so a credential with `channel:read` but not `channel:write`
+  keeps the gateway's own error on the change. Binding-owner turns hold the
+  agent set, so the message cannot be reached by them. The client no longer
+  checks that the origin session is a number: the gateway answers
+  `NOT_FOUND` for a malformed one (`sessions.go`, `errNoOriginSession`).
+- **P5. `--execute-latest`** (human decision 2026-12-01: dropped for
+  agents). In keyless mode (`client.brokered`) it is a usage error before
+  sending; with a key it stays `client.v1.trading.subscribe`. The embedded
+  catalog already refused the flag.
+- **SDK.** Added `automation.getByName`, `subscriptions.subscribeFeed`,
+  `unsubscribeFeed`, `unsubscribeAutomation`, `notifications.listFeed`,
+  `user.originSession` and `channelGroupSubscriptions.groupChat`,
+  `subscribe`, `unsubscribe`, and the option types. Deprecated:
+  `client.v1.subscriptions`, `client.v1.notifications`,
+  `client.v1.channelGroupSubscriptions`. `client.v1.trading` stays.
+- **What still calls `/api/v1`** (none under a run's token):
+  `--execute-latest` with a key; `secrets get` with a key after the
+  `/api/v2` refusal; reads without any credential (`client.v1.playbooks`,
+  `playbookSkills`, `fs`); the `auth login` code exchange. `data-skills`
+  reads the Arrays service (`arraysBaseUrl`), and `playbookRuntime.ts` is the
+  Playbook page runtime, not the CLI.
+
 ## Remaining work
 
-- **Merge order.** Merge only after Toolkit 1.0.0 stable is published.
-- **Follow-up PR (part 2), before sandbox-agent-ts step 12 part 2.** Move:
-  - the feed by-name commands and the owner/name history, onto
-    alva-gateway#1583's routes;
-  - `alert group`, onto the v2 group routes. Serving group guests needs
-    Backend work and a product decision, and is separate.
-- **`--execute-latest`.** Backend accepts `FOLLOW_LATEST_SIGNAL`; then the
-  command moves.
+- **Agent prompts (sandbox-agent-ts, step 12 part 2).**
+  - `CHANNEL_GROUP.md` names `--automation-ids <automation_id>` (already
+    planned).
+  - **Gate for the sandbox capability PR:** `CHANNEL.md` tells the agent to
+    pass the prefill's numeric channel id as `--channel-id` for
+    current-topic-channel alerts, which `/api/v2` cannot take (already so
+    for `--automation-ids` in 1.0). It must say `--channel-id current`
+    before Toolkit 1.1 is in the image.
+- **Part 1** merged as toolkit-ts#233 after Toolkit 1.0.0; **part 2** is
+  above, before sandbox-agent-ts step 12 part 2.
 - **Backend.** Drop or rewrite the stale `alva steward decide` prompt line.
 - **Release order.** Release Toolkit only after alva-gateway#1577 (the value
-  route) is live where it is used. A gateway without the route answers 404,
+  route) and #1583 (by-name, unsubscribe all) are live where they are
+  used. A gateway without the value route answers 404,
   which does not fall back, so `secrets get` would fail for API keys too.
 - **Then:** the Toolkit 1.1 release, then sdk-monorepo Dispatch (checklist
   step 11), whose artifact test is rewritten for `/api/v2`.

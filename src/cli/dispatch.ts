@@ -1,10 +1,11 @@
+import type { FeedDeliveryQuery } from '../resources/notifications.js';
 import type { ListThesesParams } from '../resources/theses.js';
 import { AlvaClient } from '../client.js';
 import { AlvaError, CliUsageError } from '../error.js';
 import { DECIMAL_PATTERN, type Schema, type V2Query } from '../platformApi.js';
 import { allPages } from './pages.js';
 import { parseTickers, resolveTickers } from './watchlist.js';
-import { optionalRfc3339Flag, rfc3339Flag } from './timeFlags.js';
+import { optionalRfc3339Flag } from './timeFlags.js';
 import { parseCommand, type ParsedCommand } from './commandSchema.js';
 import {
   COMMAND_DEFINITIONS,
@@ -821,25 +822,32 @@ Target flags (choose one):
   --automation-ids <a,b>     Comma-separated automation target ids
 
 Enable routing:
-  --channel-id <id>          Alva channel ID (optional; omit or 0 for your Agent
-                             channel). With --automation-ids it is a channel_0…
-                             ID; --automation still takes the numeric channel id
-                             of the v1 API
+  --channel-id <id>          Alva Channel ID, channel_0… (optional; omit or 0
+                             for your Agent channel). Inside an Alva run,
+                             current is the channel of the run's session. A
+                             channel number is refused
+
+--automation <owner/name> needs an automation you can read. disable
+--automation also stops an automation you can no longer read, found by its
+name among your alerts; a deleted one has no name: disable it with
+--automation-ids (alert list prints the IDs, TARGET_DELETED included).
 
 Group subcommands:
   alva alert group list
-  alva alert group enable --automation-ids <id>
-  alva alert group disable --automation-ids <id>
+  alva alert group enable --automation-ids <automation_id>
+  alva alert group disable --automation-ids <automation_id>
 
 Group commands must run inside the attached external IM-group sandbox. The
 current group is inferred automatically; there is no session-id argument.
+--automation-ids takes one Automation ID (automation_0…). Only the group's
+Alva admin changes its alerts; a group guest's turn is refused.
 
 Output: list --json prints the /api/v2 NotificationSubscriptionList; follows
-a FollowedPlaybookList page; enable/disable --automation-ids print the
-SubscribeResponse and the removed destinations [{id}]; history
---automation-id a NotificationDeliveryList page; preferences the
-NotificationPreferences. --automation <owner/name> and the group commands
-call /api/v1 and print its 0.x output.
+a FollowedPlaybookList page; enable prints the SubscribeResponse; disable
+--automation-ids the removed destinations [{id}], disable --automation
+{ok, automationId}; history a NotificationDeliveryList page; preferences the
+NotificationPreferences; group list --json the GroupChat; group
+enable/disable the GroupSubscriptionChange (applied, reason).
 
 List flags:
   --first <n>      Optional page size
@@ -851,14 +859,13 @@ Follows flags:
   --cursor <token> Optional cursor from previous response
 
 History flags:
-  --automation-id <id>        The automation by ID: prints the /api/v2
-                              NotificationDeliveryList page
-  --automation <owner/name>   The automation by owner and name (/api/v1 history)
+  --automation-id <id>        The automation by ID
+  --automation <owner/name>   The automation by owner and name
   --delivery-provider <name>  Optional provider filter (telegram, web, ...)
   --status <status>  Optional status filter (sent, failed, filtered, ...)
   --since <time>     Optional RFC 3339 lower bound (2026-11-20T09:00:00Z)
   --first <n>        Optional page size
-  --cursor <token>   Optional nextPageToken (or v1 cursor) of the previous page
+  --cursor <token>   Optional nextPageToken of the previous page
 
 Examples:
   alva alert list
@@ -867,7 +874,9 @@ Examples:
   alva alert disable --automation alice/btc-ema
   alva alert enable --automation-ids automation_0abc,automation_0abd
   alva alert disable --automation-ids automation_0abc
-  alva alert group enable --automation-ids 13292
+  alva alert enable --automation alice/btc-ema --channel-id channel_0xyz
+  alva alert enable --automation alice/btc-ema --channel-id current
+  alva alert group enable --automation-ids automation_0abc
   alva alert history --automation-id automation_0abc --since 2026-11-20T00:00:00Z
   alva alert history --automation alice/btc-ema --status sent
   alva alert preferences`,
@@ -1312,7 +1321,9 @@ Examples:
   'notification-history': `Usage: alva notification-history <subcommand> [options]
 
 Read the caller's delivered notification history scoped to a feed.
-This is an audit/history surface, not a subscription toggle.
+This is an audit/history surface, not a subscription toggle. It prints the
+/api/v2 NotificationDeliveryList page (alert history --automation reads the
+same).
 
 Subcommands:
   list-feed          List notification history for a feed
@@ -1321,10 +1332,10 @@ Common flags:
   --username <user>  Owner's username (required)
   --name <name>      URL-safe feed name (required)
   --delivery-provider <name>  Optional provider filter (telegram, web, ...)
-  --status <status>  Optional status filter (sent, failed, filtered)
+  --status <status>  Optional status filter (sent, failed, filtered, ...)
   --since <time>     Optional RFC 3339 lower bound (2026-11-20T09:00:00Z)
   --first <n>        Optional page size (default 50, max 200 server-side)
-  --cursor <token>   Optional cursor from the previous page
+  --cursor <token>   Optional nextPageToken of the previous page
 
 Examples:
   alva notification-history list-feed --username alice --name btc-ema --status sent`,
@@ -1377,7 +1388,9 @@ Operations:
   - follow-playbook / unfollow-playbook change only the social follow
     (they print the /api/v2 PlaybookFollow).
   - subscribe-feed / unsubscribe-feed toggle one feed's alert by owner and
-    name (/api/v1, 0.x output).
+    name (subscribe-feed prints the SubscribeResponse, unsubscribe-feed
+    {ok, automationId}; see alert disable --automation for a feed you can
+    no longer read).
   - subscribe / unsubscribe toggle alerts for automation ids in a batch
     (subscribe prints the SubscribeResponse, unsubscribe the removed
     destinations [{id}]). They never follow or unfollow a playbook.
@@ -1398,8 +1411,9 @@ Name-addressed flags:
 
 Batch flags:
   --feed-ids <a,b>       Comma-separated automation ids (automation_0…)
-  --channel-id <id>      Alva channel ID for subscribe (optional; 0 or none is
-                         your Agent channel)
+  --channel-id <id>      Alva Channel ID for subscribe (optional; 0 or none is
+                         your Agent channel; current is the channel of an Alva
+                         run's session)
 
 List flags:
   --first <n>            Optional page size (a non-null nextPageToken means
@@ -1627,10 +1641,12 @@ Subscribe flags:
   --signal-source-id <id>      The feed's Automation ID (required)
   --playbook-id <id>           Playbook ID (required)
   --playbook-version <ver>     Playbook version (optional)
-  --execute-latest             Also execute the feed's latest signal now. This
-                               stays on /api/v1 and takes its numeric account
-                               and Playbook IDs, with --source-username,
-                               --source-feed and --playbook-version.
+  --execute-latest             Also execute the feed's latest signal now, with
+                               an API key only: it takes /api/v1's numeric
+                               account and Playbook IDs, with --source-username,
+                               --source-feed and --playbook-version. Refused
+                               inside an Alva run: subscribe without it and
+                               execute the latest signal in the Alva App.
 
 Unsubscribe flags:
   --subscription-id <id>       Trade subscription ID (required)
@@ -1977,22 +1993,6 @@ export function requirePositiveIntegerFlag(
   return Number(val);
 }
 
-export function requirePositiveIntegerStringFlag(
-  flags: Record<string, string>,
-  name: string,
-  command: string
-): string {
-  const val = requireFlag(flags, name, command);
-  if (!/^[1-9]\d*$/.test(val)) {
-    const group = command.split(' ')[0];
-    throw new CliUsageError(
-      `--${name} must be a positive integer for '${command}', got '${val}'`,
-      group
-    );
-  }
-  return val;
-}
-
 function requireFeedIDFlag(
   flags: Record<string, string>,
   command: string
@@ -2145,33 +2145,63 @@ function hasV2Credential(client: AlvaClient): boolean {
   return Boolean(client.apiKey) || client.brokered;
 }
 
-function requireCurrentGroupAlertSessionID(
+/**
+ * Checks that the command runs for an attached group. The sandbox holds the
+ * group's numeric origin session (ALVA_SESSION_ID), which the client sends
+ * as X-Alva-Origin-Session-Id; GET /me/origin-session resolves it to the
+ * Session ID (client.user.originSession).
+ */
+function requireCurrentGroupAlertOrigin(
   client: AlvaClient,
   command: string
-): string {
+): void {
   if (client.originSessionKind !== 'channel_group') {
     throw new CliUsageError(
       `'${command}' is only available inside an external IM-group sandbox`,
       'alert'
     );
   }
-  const sessionID = client.originSessionId;
-  if (sessionID === undefined) {
+  if (!client.originSessionId) {
     throw new CliUsageError(
       `current group session is unavailable for '${command}'`,
       'alert'
     );
   }
-  if (!/^[1-9]\d*$/.test(sessionID)) {
-    throw new CliUsageError(
-      `current group session must be a positive integer for '${command}', got '${sessionID}'`,
-      'alert'
-    );
-  }
-  return sessionID;
 }
 
-function requireSingleGroupAlertFeedID(
+/**
+ * A group guest's group alert command, from the error of its first call,
+ * GET /me/origin-session. The gateway refuses group guests on the group
+ * routes (403 INSUFFICIENT_PERMISSION: they hold no permission), and Backend
+ * could not serve them either: group guests do not manage group alerts
+ * (alva-backend docs/changelogs/2026-12-01-agent-key-cutover.md, section 6).
+ * Binding-owner group turns run as the linked Alva user, which holds
+ * channel:read. Any other error is returned as it is.
+ */
+function groupGuestRefusal(error: unknown, command: string): unknown {
+  if (
+    !(error instanceof AlvaError) ||
+    error.status !== 403 ||
+    error.code !== 'INSUFFICIENT_PERMISSION'
+  ) {
+    return error;
+  }
+  const refusal = new AlvaError(
+    error.code,
+    `'${command}' is unavailable in this group turn: it runs as a group guest, not as the group's linked Alva account, and group guests cannot read or change group alerts. Ask the group's Alva admin to manage them.`,
+    error.status,
+    error.details,
+    {
+      reason: error.reason,
+      type: error.type,
+      requiredPermission: error.requiredPermission,
+    }
+  );
+  refusal.cause = error;
+  return refusal;
+}
+
+function requireSingleGroupAlertAutomationID(
   flags: Record<string, string>,
   command: string
 ): string {
@@ -2188,9 +2218,15 @@ function requireSingleGroupAlertFeedID(
     );
   }
   const ids = csvList(flags['automation-ids']) ?? [];
-  if (ids.length !== 1 || !/^[1-9]\d*$/.test(ids[0]!)) {
+  if (ids.length !== 1) {
     throw new CliUsageError(
-      `Group alerts require exactly one positive --automation-ids value for '${command}'`,
+      `Group alerts require exactly one --automation-ids value (an Automation ID) for '${command}'`,
+      'alert'
+    );
+  }
+  if (/^\d+$/.test(ids[0]!)) {
+    throw new CliUsageError(
+      `--automation-ids takes an Automation ID (automation_0…, as 'alva alert list' and 'alva alert group list' print it) since toolkit 1.1; numeric feed IDs are no longer accepted for '${command}', got '${ids[0]}'`,
       'alert'
     );
   }
@@ -2210,28 +2246,21 @@ function deliveryProviderFilter(
   return flags['delivery-provider'];
 }
 
-function projectNotificationHistoryForCLI(response: unknown): unknown {
-  if (
-    response === null ||
-    typeof response !== 'object' ||
-    Array.isArray(response)
-  ) {
-    return response;
-  }
-  const record = response as Record<string, unknown>;
-  if (!Array.isArray(record.items)) return response;
+/**
+ * The filters and page of a delivery history: --delivery-provider, --status
+ * (upper-cased: sent is SENT), the RFC 3339 --since, --first and --cursor
+ * (the nextPageToken).
+ */
+function deliveryHistoryQuery(
+  flags: Record<string, string>,
+  command: string
+): FeedDeliveryQuery {
   return {
-    ...record,
-    items: record.items.map((item) => {
-      if (item === null || typeof item !== 'object' || Array.isArray(item)) {
-        return item;
-      }
-      const { channel: deliveryProvider, ...event } = item as Record<
-        string,
-        unknown
-      >;
-      return { ...event, delivery_provider: deliveryProvider };
-    }),
+    deliveryProvider: deliveryProviderFilter(flags, command),
+    status: upperFlag(flags['status']) as Schema<'NotificationDeliveryStatus'>,
+    since: optionalRfc3339Flag(flags, 'since', command),
+    pageSize: num(flags['first']),
+    pageToken: flags['cursor'],
   };
 }
 
@@ -2254,18 +2283,6 @@ function utf8OrBytes(data: ArrayBuffer): string | ArrayBuffer {
   } catch {
     return data;
   }
-}
-
-/** An RFC 3339 --since/--until for a /api/v1 route that takes Unix seconds. */
-function unixSecondsFlag(
-  flags: Record<string, string>,
-  flag: string,
-  command: string
-): number | undefined {
-  const value = flags[flag];
-  return value === undefined
-    ? undefined
-    : Math.floor(rfc3339Flag(value, flag, command) / 1000);
 }
 
 function num(val: string | undefined): number | undefined {
@@ -2463,14 +2480,57 @@ function requireAutomationIds(
   return ids;
 }
 
-/** --channel-id of an alert: a Channel ID, or 0 (or none) for the Agent channel. */
-function alertChannelFlag(
+/**
+ * --channel-id of an alert: a Channel ID; `current`, the channel of the Alva
+ * run's session; or 0 (or none) for the Agent channel. A channel number,
+ * which /api/v2 does not take, is refused before sending.
+ */
+async function alertChannel(
+  client: AlvaClient,
   flags: Record<string, string>,
   command: string
-): string | undefined {
+): Promise<string | undefined> {
   if (flags['channel-id'] === undefined) return undefined;
   const id = requireIdFlag(flags, 'channel-id', command);
-  return id === '0' ? undefined : id;
+  if (id === '0') return undefined;
+  if (id === 'current') return currentChannelId(client, command);
+  if (/^\d+$/.test(id)) {
+    throw new CliUsageError(
+      `--channel-id takes a Channel ID (channel_0…) for '${command}', not a channel number: inside an Alva run, pass --channel-id current for the run's channel`,
+      command.split(' ')[0]
+    );
+  }
+  return id;
+}
+
+/**
+ * The Channel ID of the Alva run's session, for --channel-id current: GET
+ * /me/origin-session resolves the session the client sends as
+ * X-Alva-Origin-Session-Id (ALVA_SESSION_ID) to its channel: a topic or Agent
+ * channel's main session, or a task's session, names its channel. Without an
+ * origin session, or for a session of no channel (an IM group or a
+ * standalone session), it is refused; a session that is not the caller's is
+ * NOT_FOUND.
+ */
+async function currentChannelId(
+  client: AlvaClient,
+  command: string
+): Promise<string> {
+  if (!client.originSessionId) {
+    throw new CliUsageError(
+      `--channel-id current is the channel of the Alva run's session (ALVA_SESSION_ID), and none is set for '${command}'; pass a Channel ID (channel_0…)`,
+      command.split(' ')[0]
+    );
+  }
+  const session = await client.user.originSession();
+  if (session.channelId === null) {
+    throw new AlvaError(
+      'INVALID_ARGUMENT',
+      `--channel-id current: the run's session (${session.id}) belongs to no Alva channel (an IM group or a standalone session); pass a Channel ID (channel_0…)`,
+      400
+    );
+  }
+  return session.channelId;
 }
 
 function rejectPlaybookAlertTarget(
@@ -5488,30 +5548,16 @@ export async function executeParsedCommand(
           'Missing subcommand for notification-history',
           'notification-history'
         );
-      const params = {
-        username: requireFlag(
-          flags,
-          'username',
-          `notification-history ${subcommand}`
-        ),
-        name: requireFlag(flags, 'name', `notification-history ${subcommand}`),
-        channel: deliveryProviderFilter(
-          flags,
-          `notification-history ${subcommand}`
-        ),
-        status: flags['status'],
-        since_time: unixSecondsFlag(
-          flags,
-          'since',
-          `notification-history ${subcommand}`
-        ),
-        first: num(flags['first']),
-        cursor: flags['cursor'],
-      };
+      const command = `notification-history ${subcommand}`;
       switch (subcommand) {
         case 'list-feed': {
-          const response = await client.v1.notifications.listFeed(params);
-          return projectNotificationHistoryForCLI(response);
+          const username = requireFlag(flags, 'username', command);
+          const name = requireFlag(flags, 'name', command);
+          return client.notifications.listFeed(
+            username,
+            name,
+            deliveryHistoryQuery(flags, command)
+          );
         }
         default:
           throw new CliUsageError(
@@ -5595,15 +5641,18 @@ export async function executeParsedCommand(
             await playbookIdBySlug(client, flags, command)
           );
         case 'subscribe-feed':
-          return client.v1.subscriptions.subscribeFeed({
-            username: requireFlag(flags, 'username', command),
-            name: requireFlag(flags, 'name', command),
-          });
+          return client.subscriptions.subscribeFeed(
+            requireFlag(flags, 'username', command),
+            requireFlag(flags, 'name', command)
+          );
         case 'unsubscribe-feed':
-          return client.v1.subscriptions.unsubscribeFeed({
-            username: requireFlag(flags, 'username', command),
-            name: requireFlag(flags, 'name', command),
-          });
+          return {
+            ok: true,
+            ...(await client.subscriptions.unsubscribeFeed(
+              requireFlag(flags, 'username', command),
+              requireFlag(flags, 'name', command)
+            )),
+          };
         case 'list':
           return client.subscriptions.list({
             pageSize: num(flags['first']),
@@ -5623,7 +5672,7 @@ export async function executeParsedCommand(
           }
           return client.subscriptions.subscribeBatch({
             automationIds: requireAutomationIds(flags, 'feed-ids', command),
-            channelId: alertChannelFlag(flags, command),
+            channelId: await alertChannel(client, flags, command),
           });
         case 'unsubscribe':
           if (flags['playbook-ids'] !== undefined) {
@@ -5671,20 +5720,14 @@ export async function executeParsedCommand(
             }
             return client.alerts.enableBatch({
               automationIds,
-              channelId: alertChannelFlag(flags, 'alert enable'),
+              channelId: await alertChannel(client, flags, 'alert enable'),
             });
           }
           const target = requireAutomationAlertTarget(flags, 'alert enable');
-          const channelId =
-            flags['channel-id'] === undefined
-              ? undefined
-              : requirePositiveIntegerStringFlag(
-                  flags,
-                  'channel-id',
-                  'alert enable'
-                );
-          return client.v1.subscriptions.subscribeFeed(
-            channelId === undefined ? target : { ...target, channelId }
+          return client.subscriptions.subscribeFeed(
+            target.username,
+            target.name,
+            { channelId: await alertChannel(client, flags, 'alert enable') }
           );
         }
         case 'disable': {
@@ -5699,9 +5742,14 @@ export async function executeParsedCommand(
             }
             return client.alerts.disableBatch(automationIds);
           }
-          return client.v1.subscriptions.unsubscribeFeed(
-            requireAutomationAlertTarget(flags, 'alert disable')
-          );
+          const target = requireAutomationAlertTarget(flags, 'alert disable');
+          return {
+            ok: true,
+            ...(await client.subscriptions.unsubscribeFeed(
+              target.username,
+              target.name
+            )),
+          };
         }
         case 'group': {
           const leaf = parsedCommand.path[2];
@@ -5715,39 +5763,37 @@ export async function executeParsedCommand(
               'alert'
             );
           }
-          const sessionID = requireCurrentGroupAlertSessionID(client, command);
-          switch (leaf) {
-            case 'list': {
-              const result = await client.v1.channelGroupSubscriptions.list({
-                session_id: sessionID,
-              });
-              return boolFlag(flags['json'])
-                ? result
-                : formatGroupAlertList(result);
-            }
-            case 'enable':
-              return client.v1.channelGroupSubscriptions.subscribe({
-                session_id: sessionID,
-                target_type: 'feed',
-                target_id: requireSingleGroupAlertFeedID(flags, command),
-              });
-            case 'disable':
-              return client.v1.channelGroupSubscriptions.unsubscribe({
-                session_id: sessionID,
-                target_type: 'feed',
-                target_id: requireSingleGroupAlertFeedID(flags, command),
-              });
-            default:
-              throw new CliUsageError(
-                `Unknown subcommand: alert group ${leaf}`,
-                'alert'
-              );
+          if (leaf !== 'list' && leaf !== 'enable' && leaf !== 'disable') {
+            throw new CliUsageError(
+              `Unknown subcommand: alert group ${leaf}`,
+              'alert'
+            );
           }
+          requireCurrentGroupAlertOrigin(client, command);
+          const automationID =
+            leaf === 'list'
+              ? undefined
+              : requireSingleGroupAlertAutomationID(flags, command);
+          let sessionID: string;
+          try {
+            sessionID = (await client.user.originSession()).id;
+          } catch (error) {
+            throw groupGuestRefusal(error, command);
+          }
+          const groups = client.channelGroupSubscriptions;
+          if (automationID === undefined) {
+            const result = await groups.groupChat(sessionID);
+            return boolFlag(flags['json'])
+              ? result
+              : formatGroupAlertList(result);
+          }
+          return leaf === 'enable'
+            ? groups.subscribe(sessionID, automationID)
+            : groups.unsubscribe(sessionID, automationID);
         }
         case 'history': {
           const command = 'alert history';
           rejectPlaybookAlertTarget(flags, command);
-          const deliveryProvider = deliveryProviderFilter(flags, command);
           if (flags['automation-id'] !== undefined) {
             if (flags['automation'] !== undefined) {
               throw new CliUsageError(
@@ -5755,28 +5801,18 @@ export async function executeParsedCommand(
                 'alert'
               );
             }
+            const automationId = requireIdFlag(flags, 'automation-id', command);
             return client.alerts.history({
-              automationId: requireIdFlag(flags, 'automation-id', command),
-              deliveryProvider,
-              status: upperFlag(
-                flags['status']
-              ) as Schema<'NotificationDeliveryStatus'>,
-              since: optionalRfc3339Flag(flags, 'since', command),
-              pageSize: num(flags['first']),
-              pageToken: flags['cursor'],
+              automationId,
+              ...deliveryHistoryQuery(flags, command),
             });
           }
           const target = requireAutomationAlertTarget(flags, command);
-          const response = await client.v1.notifications.listFeed({
-            username: target.username,
-            name: target.name,
-            channel: deliveryProvider,
-            status: flags['status'],
-            since_time: unixSecondsFlag(flags, 'since', command),
-            first: num(flags['first']),
-            cursor: flags['cursor'],
-          });
-          return projectNotificationHistoryForCLI(response);
+          return client.notifications.listFeed(
+            target.username,
+            target.name,
+            deliveryHistoryQuery(flags, command)
+          );
         }
         case 'preferences':
           return client.alerts.preferences();
@@ -6089,7 +6125,16 @@ export async function executeParsedCommand(
             'trading subscribe'
           );
           if (boolFlag(flags['execute-latest'])) {
-            // /api/v2 does not execute the latest signal yet (client.v1).
+            // /api/v2 refuses initialOrders FOLLOW_LATEST_SIGNAL, and agents
+            // do not execute the latest signal (alva-backend
+            // docs/changelogs/2026-12-01-agent-key-cutover.md, D11): an Alva
+            // run is refused here, and an API key keeps /api/v1 (client.v1).
+            if (client.brokered) {
+              throw new CliUsageError(
+                "'trading subscribe --execute-latest' is not available inside an Alva run: subscribe without --execute-latest (initial orders NONE, with --signal-source-id), and execute the latest signal in the Alva App.",
+                'trading'
+              );
+            }
             return client.v1.trading.subscribe({
               accountId,
               sourceUsername: requireFlag(

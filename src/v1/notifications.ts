@@ -5,8 +5,8 @@ import type {
 } from '../types.js';
 
 /**
- * A feed's notification history by owner and name, which /api/v2 cannot
- * address yet (it takes the Automation ID: `notifications.list`).
+ * A feed's notification history by owner and name, on /api/v1 with the 0.x
+ * types. Deprecated: `client.notifications.listFeed` does this on /api/v2.
  */
 export class V1NotificationsResource {
   constructor(private client: AlvaClient) {}
