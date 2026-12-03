@@ -17,7 +17,11 @@
 
 ## 2. Problem Model and End-to-End Behavior
 
-On 2026-12-03 the table had 119 rows against the registry's 130 endpoints:
+The table has one row per endpoint document (`?endpoint=<file>`), not per
+HTTP route: `equity-events/event-transcripts`, for example, documents both
+`GET /api/v1/stocks/event-transcripts` and `.../{event_id}` and keeps one row
+(the list route), and `endpoint_count` counts documents. On 2026-12-03 the
+table had 119 rows against the registry's 130 endpoint documents:
 
 - B1 — 11 published endpoints had no row, so `endpoint_metadata` and the
   printed counts left them out: `crypto-futures-data/hyperliquid-perp-funding-rate`,
@@ -31,7 +35,9 @@ podcast-transcripts, youtube-videos, youtube-video}` and
   `passthrough-contract`, `discovery-and-endpoints` and
   `normalized-endpoint-mapping`), so the audit never lists it and the skill
   showed 0 endpoints. One row maps `passthrough-contract` to its only
-  endpoint, `GET /api/v1/crypto/analytics/query`.
+  endpoint, `GET /api/v1/crypto/analytics/query`. That document has no
+  `GET /api/v1/...` line, so the audit now checks a row against the skill
+  summary's declared routes when its endpoint document declares none.
 - B4 — `DEFAULT_ARRAYS_BASE_URL`, both help texts and the audit script default
   to `https://data-tools.prd.arrays.org`. `--arrays-endpoint` and
   `ARRAYS_ENDPOINT` still take precedence.
@@ -41,6 +47,15 @@ podcast-transcripts, youtube-videos, youtube-video}` and
 - `ARRAYS_ENDPOINT=https://data-tools.prd.arrays.org node scripts/audit-skill-registry.mjs`:
   130 rows across 20 skills, `in sync`, exit 0.
 - `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test`.
+
+- B5 — The table test checks named mappings instead of a fixed total, so a
+  later audit fix PR that only rewrites the table does not fail CI.
+- B6 — JAgent's proxy bypass list (`JAGENT_HTTP_PROXY_BYPASS_HOSTS` in
+  infra-gitops `alva-ai-{stg,prd}/jagent/kustomization.yaml`) names only
+  `data-tools.prd.space.id`; `ARRAYS_JWT` is already bound to
+  `data-tools.prd.arrays.org`. Requests to the new default still work but go
+  through the regional proxy until the bypass list adds the domain; that
+  change ships in infra-gitops before this Toolkit version reaches Dispatch.
 
 ## 4. Not changed
 

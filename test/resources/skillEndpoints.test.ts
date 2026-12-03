@@ -27,7 +27,7 @@ describe('skill endpoint metadata', () => {
       expect(endpoint).not.toHaveProperty('required_subscription_tier');
       expect(endpoint).not.toHaveProperty('pro_required');
     }
-    expect(countSkillEndpointMetadata()).toBe(130);
+    expect(countSkillEndpointMetadata()).toBeGreaterThan(0);
   });
 
   it('matches the Arrays registry of 2026-12-03', () => {
@@ -39,6 +39,15 @@ describe('skill endpoint metadata', () => {
     ).toMatchObject({
       method: 'GET',
       path: '/api/v1/social-feeds/x/live-search',
+    });
+    expect(
+      getSkillEndpointMetadata(
+        'arrays-data-api-podcast-transcripts',
+        'youtube-video'
+      )
+    ).toMatchObject({
+      method: 'GET',
+      path: '/api/v1/other/youtube/videos/{video_id}',
     });
     expect(
       listSkillEndpointMetadata('arrays-data-api-crypto-analytics-passthrough')

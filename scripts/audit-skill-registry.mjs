@@ -200,6 +200,7 @@ async function main() {
   const stale = [];
   const mismatched = []; // { ...entry, backend: { method, path } }
   const errs = [];
+  const summaryCache = new Map();
   for (const e of entries) {
     const status = await endpointExists(e.skill, e.file);
     if (status === 'NOT_FOUND') {
@@ -229,6 +230,20 @@ async function main() {
     for (const rel of doc.matchAll(/\b(GET|POST)\s+([a-z][a-z0-9_\-/{}.]*)/g)) {
       if (KNOWN_PREFIXES.test(rel[2])) {
         backendPairs.push({ method: rel[1], path: `/api/v1/${rel[2]}` });
+      }
+    }
+    // Some skills declare their route only in the summary (the analytics
+    // passthrough's documents are contracts and catalogs with no
+    // `GET /api/v1/...` line). Fall back to the summary's absolute routes so
+    // those rows are still checked.
+    if (backendPairs.length === 0) {
+      if (!summaryCache.has(e.skill)) {
+        summaryCache.set(e.skill, await summaryContent(e.skill));
+      }
+      for (const m of (summaryCache.get(e.skill) ?? '').matchAll(
+        /\b(GET|POST)\s+(\/api\/v1\/[^\s`?\n]+)/g
+      )) {
+        backendPairs.push({ method: m[1], path: m[2] });
       }
     }
     if (backendPairs.length === 0) continue;
