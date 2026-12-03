@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- plain .mjs script without type declarations
-import { summaryRoutesForFile } from '../../scripts/audit-skill-registry.mjs';
+import {
+  endpointTableRows,
+  summaryRoutesForFile,
+} from '../../scripts/audit-skill-registry.mjs';
 
 const passthrough = (endpoint: string, notes = '') => `# Passthrough
 ${notes}
@@ -65,10 +68,16 @@ describe('summaryRoutesForFile', () => {
 
   it('returns no route when nothing can be pinned', () => {
     expect(summaryRoutesForFile('# Skill\n\nNo routes.', 'x')).toEqual([]);
-    const twoPrefixes = `- **Prefix**: \`/api/v1/a/\`
-- **Prefix**: \`/api/v1/b/\`
+    const table = `
+| Method | Path | File | Description |
+|---|---|---|---|
 | GET | \`thing\` | \`thing\` | d |
 `;
+    const onePrefix = `- **Prefix**: \`/api/v1/a/\`\n${table}`;
+    expect(summaryRoutesForFile(onePrefix, 'thing')).toEqual([
+      { method: 'GET', path: '/api/v1/a/thing' },
+    ]);
+    const twoPrefixes = `- **Prefix**: \`/api/v1/a/\`\n- **Prefix**: \`/api/v1/b/\`\n${table}`;
     expect(summaryRoutesForFile(twoPrefixes, 'thing')).toEqual([]);
   });
 });
@@ -102,5 +111,34 @@ describe('summaryRoutesForFile ignores tables outside the endpoint list', () => 
     expect(summaryRoutesForFile(summary, 'new-file')).toEqual([
       { method: 'POST', path: '/api/v1/crypto/new' },
     ]);
+  });
+});
+
+describe('endpoint tables', () => {
+  const summary = `# Passthrough
+
+## Endpoint
+
+\`GET /api/v1/crypto/analytics/query\`
+
+## Endpoints
+
+\`GET /api/v1/crypto/analytics/other\`
+
+## Migration history
+
+| Method | Was | File |
+|---|---|---|
+| GET | \`/api/v1/crypto/analytics/query\` | \`discovery-and-endpoints\` |
+`;
+
+  it('lists no file from a table with another header', () => {
+    expect(endpointTableRows(summary)).toEqual([]);
+  });
+
+  it('reports every Endpoint section, not only the first', () => {
+    expect(summaryRoutesForFile(summary, 'passthrough-contract')).toHaveLength(
+      2
+    );
   });
 });

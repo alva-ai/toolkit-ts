@@ -83,9 +83,12 @@ async function summaryContent(skill) {
 
 async function endpointDocContent(skill, file) {
   const url = `${BASE}/api/v1/skills/${encodeURIComponent(skill)}?endpoint=${encodeURIComponent(file)}`;
-  const { json } = await getJson(url);
+  const { status, json } = await getJson(url);
   const doc = Array.isArray(json?.data) ? json.data[0] : null;
-  return doc?.content ?? '';
+  // null = the document could not be read (distinct from a readable document
+  // that declares no route, which is '').
+  if (status !== 200 || json?.success === false || !doc) return null;
+  return typeof doc.content === 'string' ? doc.content : '';
 }
 
 async function listAllSkills() {
@@ -96,13 +99,7 @@ async function listAllSkills() {
 }
 
 function extractBackendFiles(content) {
-  const files = new Set();
-  // Markdown table rows shaped: | GET | <path> | <file> | <desc> |
-  const re =
-    /\|\s*(?:GET|POST)\s*\|\s*[`]?[^`|]+[`]?\s*\|\s*[`]?([a-z0-9][a-z0-9\-]*)[`]?\s*\|/gi;
-  let m;
-  while ((m = re.exec(content)) !== null) files.add(m[1].trim());
-  return files;
+  return new Set(endpointTableRows(content).map((r) => r.file));
 }
 
 // Extract the canonical `METHOD /api/v1/...` for a file from its endpoint
@@ -125,21 +122,10 @@ function extractMethodAndPath(endpointContent, fallbackPath) {
   return null;
 }
 
-// Routes a skill summary declares for one endpoint document, used when the
-// document itself declares none. A summary endpoints-table row naming the
-// file wins (resolved against the summary's single `**Prefix**`); otherwise
-// the absolute routes under a `## Endpoint`/`## Endpoints` heading. Returns
-// distinct { method, path } pairs; callers treat anything but exactly one as
-// unverifiable.
-export function summaryRoutesForFile(summary, file) {
-  const routes = [];
-  const add = (method, path) => {
-    if (!routes.some((r) => r.method === method && r.path === path)) {
-      routes.push({ method, path });
-    }
-  };
-  // Rows naming `file`, taken only from endpoint tables (header
-  // `| Method | Path | File |`), never from tables or prose elsewhere.
+// Rows of a summary's endpoint tables (header `| Method | Path | File |`):
+// [{ method, path, file }] with the path as written. Tables with any other
+// header, and prose, are ignored.
+export function endpointTableRows(summary) {
   const rows = [];
   let inTable = false;
   for (const line of summary.split('\n')) {
@@ -156,14 +142,31 @@ export function summaryRoutesForFile(summary, file) {
       .split('|')
       .slice(1, -1)
       .map((c) => c.trim().replace(/^`|`$/g, ''));
-    if (
-      cells.length >= 3 &&
-      /^(GET|POST)$/i.test(cells[0]) &&
-      cells[2] === file
-    ) {
-      rows.push([null, cells[0], cells[1]]);
+    if (cells.length >= 3 && /^(GET|POST)$/i.test(cells[0]) && cells[2]) {
+      rows.push({
+        method: cells[0].toUpperCase(),
+        path: cells[1],
+        file: cells[2],
+      });
     }
   }
+  return rows;
+}
+
+// Routes a skill summary declares for one endpoint document, used when the
+// document itself declares none. Endpoint-table rows naming the file win
+// (resolved against the summary's single `**Prefix**`); otherwise the
+// absolute routes under every `## Endpoint`/`## Endpoints` heading. Returns
+// distinct { method, path } pairs; callers treat anything but exactly one as
+// unverifiable.
+export function summaryRoutesForFile(summary, file) {
+  const routes = [];
+  const add = (method, path) => {
+    if (!routes.some((r) => r.method === method && r.path === path)) {
+      routes.push({ method, path });
+    }
+  };
+  const rows = endpointTableRows(summary).filter((r) => r.file === file);
   if (rows.length > 0) {
     const prefixes = [
       ...new Set(
@@ -172,26 +175,25 @@ export function summaryRoutesForFile(summary, file) {
         )
       ),
     ];
-    for (const m of rows) {
-      const rel = m[2].trim();
-      if (rel.startsWith('/api/v1/')) add(m[1].toUpperCase(), rel);
+    for (const r of rows) {
+      if (r.path.startsWith('/api/v1/')) add(r.method, r.path);
       else if (prefixes.length === 1) {
         add(
-          m[1].toUpperCase(),
-          `${prefixes[0].replace(/\/+$/, '')}/${rel.replace(/^\/+/, '')}`
+          r.method,
+          `${prefixes[0].replace(/\/+$/, '')}/${r.path.replace(/^\/+/, '')}`
         );
       } else return [];
     }
     return routes;
   }
-  const section = summary.match(
-    /^##\s+Endpoints?\s*\n([\s\S]*?)(?=^##\s|(?![\s\S]))/m
-  );
-  if (!section) return [];
-  for (const m of section[1].matchAll(
-    /\b(GET|POST)\s+(\/api\/v1\/[^\s`?\n]+)/g
+  for (const section of summary.matchAll(
+    /^##\s+Endpoints?\s*\n([\s\S]*?)(?=^##\s|(?![\s\S]))/gm
   )) {
-    add(m[1], m[2]);
+    for (const m of section[1].matchAll(
+      /\b(GET|POST)\s+(\/api\/v1\/[^\s`?\n]+)/g
+    )) {
+      add(m[1], m[2]);
+    }
   }
   return routes;
 }
@@ -277,6 +279,10 @@ async function main() {
     // would always misfire.
     if (e.path.includes('{sub}')) continue;
     const doc = await endpointDocContent(e.skill, e.file);
+    if (doc === null) {
+      errs.push({ ...e, status: 'DOC_UNAVAILABLE' });
+      continue;
+    }
     // Collect every method/path declared in the doc — both absolute
     // (`GET /api/v1/...`) and relative (`GET crypto/detail`) forms.
     const backendPairs = [
@@ -350,6 +356,12 @@ async function main() {
   const resolvedMissing = [];
   for (const m of missing) {
     const doc = await endpointDocContent(m.skill, m.file);
+    // A file the summary lists but whose document cannot be read yet is
+    // reported, never appended (it would be removed again as stale).
+    if (doc === null) {
+      errs.push({ ...m, status: 'DOC_UNAVAILABLE' });
+      continue;
+    }
     let mp = extractMethodAndPath(doc, null);
     if (!mp) {
       const routes = summaryRoutesForFile(
