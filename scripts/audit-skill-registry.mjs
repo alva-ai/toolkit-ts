@@ -30,8 +30,14 @@ const BASE = process.env.ARRAYS_ENDPOINT ?? 'https://data-tools.prd.arrays.org';
 const REPORT_PATH =
   process.env.AUDIT_REPORT_PATH ?? '/tmp/skill-registry-audit.md';
 const APPLY = process.argv.includes('--apply');
-// Rows that name a non-Arrays API, e.g. `polymarket:/book`.
-const EXTERNAL_PATH = /^[a-z][a-z0-9-]*:\//;
+// Skills documenting a non-Arrays API (rows like `polymarket:/book`): no
+// Arrays route to check. Named here, not inferred from the row under audit.
+const EXTERNAL_SKILLS = new Set(['arrays-data-api-polymarket']);
+// Rows that alias several concrete routes (`.../basic-info/{sub}`); the
+// document lists the concrete ones, so a strict compare would always misfire.
+const ALIAS_ROWS = new Set([
+  'arrays-data-api-stock-screener/basic-info-screener',
+]);
 
 function parseLocalEntries(text) {
   // Tolerates optional leading comments and consumes nested single-quoted
@@ -93,9 +99,10 @@ async function endpointDocContent(skill, file) {
 
 async function listAllSkills() {
   const url = `${BASE}/api/v1/skills`;
-  const { json } = await getJson(url);
-  const arr = Array.isArray(json?.data) ? json.data : [];
-  return arr.map((s) => s.name).filter(Boolean);
+  const { status, json } = await getJson(url);
+  // null = the list could not be read; never treat that as "no skills".
+  if (status !== 200 || !Array.isArray(json?.data)) return null;
+  return json.data.map((s) => s.name).filter(Boolean);
 }
 
 function extractBackendFiles(content) {
@@ -282,6 +289,7 @@ async function main() {
   const mismatched = []; // { ...entry, backend: { method, path } }
   const errs = [];
   const summaryCache = new Map();
+  const listedSkills = await listAllSkills();
   for (const e of entries) {
     const status = await endpointExists(e.skill, e.file);
     if (status === 'NOT_FOUND') {
@@ -292,7 +300,11 @@ async function main() {
       // table still lists, or a row matching its declared route (the
       // passthrough, which has no table and would never be re-added), is
       // reported instead.
-      if (isStillDeclared(summaryCache.get(e.skill) ?? '', e)) {
+      // A skill the (successfully read) skill list no longer has is gone
+      // with all its rows.
+      const skillGone =
+        listedSkills !== null && !listedSkills.includes(e.skill);
+      if (!skillGone && isStillDeclared(summaryCache.get(e.skill) ?? '', e)) {
         errs.push({ ...e, status: 'NOT_FOUND_UNCONFIRMED' });
       } else {
         stale.push(e);
@@ -307,12 +319,8 @@ async function main() {
     // existing row can drift to a bogus path silently while still
     // "existing" on the backend.
     //
-    // Skip rows whose local path is a templated wrapper like
-    // `/api/v1/stocks/screener/basic-info/{sub}` — those intentionally
-    // alias multiple real endpoints (country/exchange/sector/industry),
-    // and the backend doc lists the concrete ones, so a strict compare
-    // would always misfire.
-    if (e.path.includes('{sub}')) continue;
+    // Skip the alias rows (see ALIAS_ROWS).
+    if (ALIAS_ROWS.has(`${e.skill}/${e.file}`)) continue;
     const doc = await endpointDocContent(e.skill, e.file);
     if (doc === null) {
       errs.push({ ...e, status: 'DOC_UNAVAILABLE' });
@@ -335,7 +343,7 @@ async function main() {
     // the row as unverifiable instead of passing or rewriting it.
     // Rows outside the Arrays gateway (`polymarket:/book`) have no Arrays
     // route to check.
-    if (backendPairs.length === 0 && EXTERNAL_PATH.test(e.path)) continue;
+    if (backendPairs.length === 0 && EXTERNAL_SKILLS.has(e.skill)) continue;
     if (backendPairs.length === 0) {
       if (!summaryCache.has(e.skill)) {
         summaryCache.set(e.skill, await summaryContent(e.skill));
@@ -364,7 +372,14 @@ async function main() {
 
   // Enumerate the backend universe, not just skills that already appear
   // locally — a skill with zero local rows would otherwise be invisible.
-  const backendSkills = await listAllSkills();
+  const backendSkills = listedSkills ?? [];
+  if (listedSkills === null) {
+    errs.push({
+      skill: '(skill list)',
+      file: null,
+      status: 'LIST_UNAVAILABLE',
+    });
+  }
   const skills = [
     ...new Set([...backendSkills, ...entries.map((e) => e.skill)]),
   ];
