@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- plain .mjs script without type declarations
 import {
   endpointTableRows,
+  isStillDeclared,
   summaryRoutesForFile,
 } from '../../scripts/audit-skill-registry.mjs';
 
@@ -140,5 +141,49 @@ describe('endpoint tables', () => {
     expect(summaryRoutesForFile(summary, 'passthrough-contract')).toHaveLength(
       2
     );
+  });
+});
+
+describe('isStillDeclared', () => {
+  const news = `- **Prefix**: \`/api/v1/stocks/\`
+
+| Method | Path | File | Description |
+|---|---|---|---|
+| GET | \`tv-news\` | \`tv-news\` | d |
+`;
+  const row = (file: string, path: string) => ({
+    skill: 's',
+    file,
+    method: 'GET',
+    path,
+  });
+
+  it('keeps a file the endpoint table still lists', () => {
+    expect(
+      isStillDeclared(news, row('tv-news', '/api/v1/stocks/tv-news'))
+    ).toBe(true);
+  });
+
+  it('keeps the passthrough row its Endpoint section declares', () => {
+    const summary = `## Endpoint
+
+\`GET /api/v1/crypto/analytics/query\`
+`;
+    expect(
+      isStillDeclared(
+        summary,
+        row('passthrough-contract', '/api/v1/crypto/analytics/query')
+      )
+    ).toBe(true);
+  });
+
+  it('lets a withdrawn file go', () => {
+    expect(
+      isStillDeclared(news, row('company-kpi', '/api/v1/stocks/company/kpi'))
+    ).toBe(false);
+  });
+
+  it('never deletes when the summary could not be read', () => {
+    expect(isStillDeclared('', row('x', '/api/v1/x'))).toBe(true);
   });
 });

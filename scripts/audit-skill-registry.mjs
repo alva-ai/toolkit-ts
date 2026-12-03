@@ -198,6 +198,17 @@ export function summaryRoutesForFile(summary, file) {
   return routes;
 }
 
+// Whether a skill summary still declares a local row: its endpoint table
+// lists the file, or the summary's route for the file is the row's route.
+export function isStillDeclared(summary, entry) {
+  if (!summary) return true; // summary unreadable: never delete on a guess
+  if (endpointTableRows(summary).some((r) => r.file === entry.file))
+    return true;
+  return summaryRoutesForFile(summary, entry.file).some(
+    (r) => r.method === entry.method && r.path === entry.path
+  );
+}
+
 function buildBlock(entry) {
   return [
     '  {',
@@ -261,7 +272,18 @@ async function main() {
   for (const e of entries) {
     const status = await endpointExists(e.skill, e.file);
     if (status === 'NOT_FOUND') {
-      stale.push(e);
+      if (!summaryCache.has(e.skill)) {
+        summaryCache.set(e.skill, await summaryContent(e.skill));
+      }
+      // Delete only what the summary no longer declares: a file its endpoint
+      // table still lists, or a row matching its declared route (the
+      // passthrough, which has no table and would never be re-added), is
+      // reported instead.
+      if (isStillDeclared(summaryCache.get(e.skill) ?? '', e)) {
+        errs.push({ ...e, status: 'NOT_FOUND_UNCONFIRMED' });
+      } else {
+        stale.push(e);
+      }
       continue;
     }
     if (status !== 'OK') {
