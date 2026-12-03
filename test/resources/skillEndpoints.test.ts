@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   countSkillEndpointMetadata,
+  getSkillEndpointMetadata,
   listSkillEndpointMetadata,
 } from '../../src/resources/skillEndpoints.js';
 
@@ -26,6 +27,34 @@ describe('skill endpoint metadata', () => {
       expect(endpoint).not.toHaveProperty('required_subscription_tier');
       expect(endpoint).not.toHaveProperty('pro_required');
     }
-    expect(countSkillEndpointMetadata()).toBe(119);
+    expect(countSkillEndpointMetadata()).toBe(130);
+  });
+
+  it('matches the Arrays registry of 2026-12-03', () => {
+    expect(
+      getSkillEndpointMetadata('arrays-data-api-news', 'tv-news')
+    ).toMatchObject({ method: 'GET', path: '/api/v1/stocks/tv-news' });
+    expect(
+      getSkillEndpointMetadata('arrays-data-api-social-feeds', 'x-live-search')
+    ).toMatchObject({
+      method: 'GET',
+      path: '/api/v1/social-feeds/x/live-search',
+    });
+    expect(
+      listSkillEndpointMetadata('arrays-data-api-crypto-analytics-passthrough')
+    ).toEqual([
+      {
+        skill: 'arrays-data-api-crypto-analytics-passthrough',
+        file: 'passthrough-contract',
+        method: 'GET',
+        path: '/api/v1/crypto/analytics/query',
+      },
+    ]);
+    expect(
+      getSkillEndpointMetadata(
+        'arrays-data-api-equity-fundamentals',
+        'company-kpi'
+      )
+    ).toBeUndefined();
   });
 });

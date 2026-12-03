@@ -55,9 +55,9 @@ describe('AlvaClient', () => {
       expect(client.apiKey).toBe('test-key');
     });
 
-    it('arraysBaseUrl defaults to https://data-tools.prd.space.id', () => {
+    it('arraysBaseUrl defaults to https://data-tools.prd.arrays.org', () => {
       const client = new AlvaClient({ apiKey: 'k' });
-      expect(client.arraysBaseUrl).toBe('https://data-tools.prd.space.id');
+      expect(client.arraysBaseUrl).toBe('https://data-tools.prd.arrays.org');
     });
 
     it('arraysBaseUrl uses config value when provided', () => {
@@ -482,11 +482,11 @@ describe('AlvaClient', () => {
       const client = new AlvaClient({ apiKey: 'k' });
 
       await client._request('GET', '/v1/skills', {
-        baseUrl: 'https://data-tools.prd.space.id',
+        baseUrl: 'https://data-tools.prd.arrays.org',
       });
 
       const [url] = fetch.mock.calls[0];
-      expect(url).toBe('https://data-tools.prd.space.id/v1/skills');
+      expect(url).toBe('https://data-tools.prd.arrays.org/v1/skills');
     });
 
     it('_request does not send X-Alva-Api-Key when noAuth is true', async () => {
@@ -528,12 +528,12 @@ describe('AlvaClient', () => {
       const client = new AlvaClient({ apiKey: 'my-key' });
 
       await client._request('GET', '/v1/skills', {
-        baseUrl: 'https://data-tools.prd.space.id',
+        baseUrl: 'https://data-tools.prd.arrays.org',
         noAuth: true,
       });
 
       const [url, init] = fetch.mock.calls[0];
-      expect(url).toBe('https://data-tools.prd.space.id/v1/skills');
+      expect(url).toBe('https://data-tools.prd.arrays.org/v1/skills');
       expect(init.headers['X-Alva-Api-Key']).toBeUndefined();
       expect(init.headers['x-Playbook-Viewer']).toBeUndefined();
     });

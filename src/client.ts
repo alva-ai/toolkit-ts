@@ -52,7 +52,7 @@ import { resolveWebOrigin } from './resources/webOrigin.js';
 import { isLoopbackBaseUrl } from './loopback.js';
 
 const DEFAULT_BASE_URL = 'https://api-llm.prd.alva.ai';
-export const DEFAULT_ARRAYS_BASE_URL = 'https://data-tools.prd.space.id';
+export const DEFAULT_ARRAYS_BASE_URL = 'https://data-tools.prd.arrays.org';
 
 interface RequestOptions {
   query?: Record<string, unknown>;

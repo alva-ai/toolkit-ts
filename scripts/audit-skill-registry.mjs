@@ -26,7 +26,7 @@ import { dirname, resolve } from 'node:path';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SRC = resolve(__dirname, '..', 'src', 'resources', 'skillEndpoints.ts');
-const BASE = process.env.ARRAYS_ENDPOINT ?? 'https://data-tools.prd.space.id';
+const BASE = process.env.ARRAYS_ENDPOINT ?? 'https://data-tools.prd.arrays.org';
 const REPORT_PATH =
   process.env.AUDIT_REPORT_PATH ?? '/tmp/skill-registry-audit.md';
 const APPLY = process.argv.includes('--apply');

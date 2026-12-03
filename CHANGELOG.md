@@ -2,6 +2,21 @@
 
 Releases before 1.0.0 are listed under the repository's tags.
 
+## 1.1.2 (2026-12-03)
+
+### Fixed
+
+- `alva data-skills` endpoint metadata matches the live Arrays registry
+  again: it adds the 11 published endpoints it lacked (TradingView news and
+  source links, event transcripts, SEC filings, the macro index symbol list,
+  Hyperliquid funding, X live search and the four podcast/YouTube transcript
+  endpoints), the analytics passthrough's single endpoint, and drops
+  `company-kpi`, which the registry no longer serves
+  (`docs/changelogs/2026-12-03-skill-endpoints-arrays-domain.md`).
+- The default Arrays base URL is `https://data-tools.prd.arrays.org`, the
+  domain the Alva skill documents, instead of `https://data-tools.prd.space.id`
+  (the same service). `--arrays-endpoint` and `ARRAYS_ENDPOINT` still override it.
+
 ## 1.1.1 (2026-12-03)
 
 ### Fixed
