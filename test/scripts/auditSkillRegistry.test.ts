@@ -16,6 +16,8 @@ Call GET /api/v1/crypto/metrics for normalized data instead.
 
 \`${endpoint}\`
 
+Contract: \`references/passthrough-contract.md\`.
+
 | Param | Required |
 |---|---|
 
@@ -89,7 +91,7 @@ describe('summaryRoutesForFile ignores tables outside the endpoint list', () => 
 
 ## Endpoint
 
-\`GET /api/v1/crypto/analytics/query\`
+\`GET /api/v1/crypto/analytics/query\` — \`references/passthrough-contract.md\`
 
 ## Migration history
 
@@ -120,11 +122,11 @@ describe('endpoint tables', () => {
 
 ## Endpoint
 
-\`GET /api/v1/crypto/analytics/query\`
+\`GET /api/v1/crypto/analytics/query\` — \`references/passthrough-contract.md\`
 
 ## Endpoints
 
-\`GET /api/v1/crypto/analytics/other\`
+\`GET /api/v1/crypto/analytics/other\` — \`references/passthrough-contract.md\`
 
 ## Migration history
 
@@ -168,6 +170,8 @@ describe('isStillDeclared', () => {
     const summary = `## Endpoint
 
 \`GET /api/v1/crypto/analytics/query\`
+
+Contract: \`references/passthrough-contract.md\`.
 `;
     expect(
       isStillDeclared(
@@ -185,5 +189,31 @@ describe('isStillDeclared', () => {
 
   it('never deletes when the summary could not be read', () => {
     expect(isStillDeclared('', row('x', '/api/v1/x'))).toBe(true);
+  });
+});
+
+describe('Endpoint section routes belong to the documents they name', () => {
+  const summary = `## Endpoint
+
+\`GET /api/v1/crypto/analytics/query\`
+
+Contract: \`references/passthrough-contract.md\`.
+`;
+
+  it('gives no route to a document the section does not name', () => {
+    expect(
+      summaryRoutesForFile(summary, 'normalized-endpoint-mapping')
+    ).toEqual([]);
+  });
+
+  it('keeps a named document even when its local route is outdated', () => {
+    expect(
+      isStillDeclared(summary, {
+        skill: 's',
+        file: 'passthrough-contract',
+        method: 'GET',
+        path: '/api/v1/crypto/analytics/old',
+      })
+    ).toBe(true);
   });
 });

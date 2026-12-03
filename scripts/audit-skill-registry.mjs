@@ -153,10 +153,25 @@ export function endpointTableRows(summary) {
   return rows;
 }
 
+// Bodies of the `## Endpoint`/`## Endpoints` sections that name `file` as a
+// reference document (`references/<file>.md`). A section's route belongs
+// only to the documents it names, never to every document of the skill.
+export function endpointSectionsFor(summary, file) {
+  const ref = `references/${file}.md`;
+  return [
+    ...summary.matchAll(
+      /^##\s+Endpoints?\s*\n([\s\S]*?)(?=^##\s|(?![\s\S]))/gm
+    ),
+  ]
+    .map((m) => m[1])
+    .filter((body) => body.includes(ref));
+}
+
 // Routes a skill summary declares for one endpoint document, used when the
 // document itself declares none. Endpoint-table rows naming the file win
 // (resolved against the summary's single `**Prefix**`); otherwise the
-// absolute routes under every `## Endpoint`/`## Endpoints` heading. Returns
+// absolute routes under the `## Endpoint`/`## Endpoints` sections that name
+// the file (`references/<file>.md`). Returns
 // distinct { method, path } pairs; callers treat anything but exactly one as
 // unverifiable.
 export function summaryRoutesForFile(summary, file) {
@@ -186,10 +201,8 @@ export function summaryRoutesForFile(summary, file) {
     }
     return routes;
   }
-  for (const section of summary.matchAll(
-    /^##\s+Endpoints?\s*\n([\s\S]*?)(?=^##\s|(?![\s\S]))/gm
-  )) {
-    for (const m of section[1].matchAll(
+  for (const section of endpointSectionsFor(summary, file)) {
+    for (const m of section.matchAll(
       /\b(GET|POST)\s+(\/api\/v1\/[^\s`?\n]+)/g
     )) {
       add(m[1], m[2]);
@@ -198,14 +211,14 @@ export function summaryRoutesForFile(summary, file) {
   return routes;
 }
 
-// Whether a skill summary still declares a local row: its endpoint table
-// lists the file, or the summary's route for the file is the row's route.
+// Whether a skill summary still publishes a local row's document: its
+// endpoint table lists the file, or an Endpoint section names it. Whether the
+// route still matches is left to the method/path check.
 export function isStillDeclared(summary, entry) {
   if (!summary) return true; // summary unreadable: never delete on a guess
-  if (endpointTableRows(summary).some((r) => r.file === entry.file))
-    return true;
-  return summaryRoutesForFile(summary, entry.file).some(
-    (r) => r.method === entry.method && r.path === entry.path
+  return (
+    endpointTableRows(summary).some((r) => r.file === entry.file) ||
+    endpointSectionsFor(summary, entry.file).length > 0
   );
 }
 
