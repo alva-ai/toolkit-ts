@@ -240,7 +240,7 @@ describe('loadConfig', () => {
     expect(result.profile).toBe('nonexistent');
   });
 
-  it('arraysBaseUrl defaults to https://data-tools.prd.space.id', () => {
+  it('arraysBaseUrl defaults to https://data-tools.prd.arrays.org', () => {
     const result = loadConfig({
       argv: [],
       env: {},
@@ -249,7 +249,7 @@ describe('loadConfig', () => {
       },
       homedir: () => '/home/test',
     });
-    expect(result.arraysBaseUrl).toBe('https://data-tools.prd.space.id');
+    expect(result.arraysBaseUrl).toBe('https://data-tools.prd.arrays.org');
   });
 
   it('ARRAYS_ENDPOINT env overrides default arraysBaseUrl', () => {

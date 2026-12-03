@@ -20,16 +20,24 @@
 //   1  — drift detected; report printed to stdout (and file patched if --apply)
 //   2  — internal error (network, parse)
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SRC = resolve(__dirname, '..', 'src', 'resources', 'skillEndpoints.ts');
-const BASE = process.env.ARRAYS_ENDPOINT ?? 'https://data-tools.prd.space.id';
+const BASE = process.env.ARRAYS_ENDPOINT ?? 'https://data-tools.prd.arrays.org';
 const REPORT_PATH =
   process.env.AUDIT_REPORT_PATH ?? '/tmp/skill-registry-audit.md';
 const APPLY = process.argv.includes('--apply');
+// Skills documenting a non-Arrays API (rows like `polymarket:/book`): no
+// Arrays route to check. Named here, not inferred from the row under audit.
+const EXTERNAL_SKILLS = new Set(['arrays-data-api-polymarket']);
+// Rows that alias several concrete routes (`.../basic-info/{sub}`); the
+// document lists the concrete ones, so a strict compare would always misfire.
+const ALIAS_ROWS = new Set([
+  'arrays-data-api-stock-screener/basic-info-screener',
+]);
 
 function parseLocalEntries(text) {
   // Tolerates optional leading comments and consumes nested single-quoted
@@ -81,25 +89,34 @@ async function summaryContent(skill) {
 
 async function endpointDocContent(skill, file) {
   const url = `${BASE}/api/v1/skills/${encodeURIComponent(skill)}?endpoint=${encodeURIComponent(file)}`;
-  const { json } = await getJson(url);
+  const { status, json } = await getJson(url);
   const doc = Array.isArray(json?.data) ? json.data[0] : null;
-  return doc?.content ?? '';
+  // null = the document could not be read (distinct from a readable document
+  // that declares no route, which is '').
+  if (status !== 200 || json?.success === false || !doc) return null;
+  return typeof doc.content === 'string' ? doc.content : '';
 }
 
 async function listAllSkills() {
   const url = `${BASE}/api/v1/skills`;
-  const { json } = await getJson(url);
-  const arr = Array.isArray(json?.data) ? json.data : [];
-  return arr.map((s) => s.name).filter(Boolean);
+  const { status, json } = await getJson(url);
+  // null = the list could not be read; never treat that as "no skills".
+  if (status !== 200 || !Array.isArray(json?.data)) return null;
+  return json.data.map((s) => s.name).filter(Boolean);
 }
 
+// Files a summary publishes: its endpoint-table rows, plus the documents an
+// `## Endpoint` section names (`references/<file>.md`) — the passthrough has
+// no table, so a renamed contract would otherwise never be re-added.
 function extractBackendFiles(content) {
-  const files = new Set();
-  // Markdown table rows shaped: | GET | <path> | <file> | <desc> |
-  const re =
-    /\|\s*(?:GET|POST)\s*\|\s*[`]?[^`|]+[`]?\s*\|\s*[`]?([a-z0-9][a-z0-9\-]*)[`]?\s*\|/gi;
-  let m;
-  while ((m = re.exec(content)) !== null) files.add(m[1].trim());
+  const files = new Set(endpointTableRows(content).map((r) => r.file));
+  for (const m of content.matchAll(
+    /^##\s+Endpoints?\s*\n([\s\S]*?)(?=^##\s|(?![\s\S]))/gm
+  )) {
+    for (const ref of m[1].matchAll(/references\/([a-z0-9][a-z0-9-]*)\.md/g)) {
+      files.add(ref[1]);
+    }
+  }
   return files;
 }
 
@@ -123,22 +140,104 @@ function extractMethodAndPath(endpointContent, fallbackPath) {
   return null;
 }
 
-// Inside a skill's summary content, look up the relative path for a file
-// (the `<path>` column of the endpoints table) and resolve it to a full
-// /api/v1/... URL. Cheap fallback when the per-endpoint doc is empty.
-function fallbackPathFromSummary(summary, file) {
-  const re = new RegExp(
-    `\\|\\s*(?:GET|POST)\\s*\\|\\s*\`?([^\`|]+?)\`?\\s*\\|\\s*\`?${file.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&')}\`?\\s*\\|`,
-    'i'
+// Rows of a summary's endpoint tables (header `| Method | Path | File |`):
+// [{ method, path, file }] with the path as written. Tables with any other
+// header, and prose, are ignored.
+export function endpointTableRows(summary) {
+  const rows = [];
+  let inTable = false;
+  for (const line of summary.split('\n')) {
+    if (/^\|\s*Method\s*\|\s*Path\s*\|\s*File\s*\|/i.test(line)) {
+      inTable = true;
+      continue;
+    }
+    if (!line.startsWith('|')) {
+      inTable = false;
+      continue;
+    }
+    if (!inTable) continue;
+    const cells = line
+      .split('|')
+      .slice(1, -1)
+      .map((c) => c.trim().replace(/^`|`$/g, ''));
+    if (cells.length >= 3 && /^(GET|POST)$/i.test(cells[0]) && cells[2]) {
+      rows.push({
+        method: cells[0].toUpperCase(),
+        path: cells[1],
+        file: cells[2],
+      });
+    }
+  }
+  return rows;
+}
+
+// Bodies of the `## Endpoint`/`## Endpoints` sections that name `file` as a
+// reference document (`references/<file>.md`). A section's route belongs
+// only to the documents it names, never to every document of the skill.
+export function endpointSectionsFor(summary, file) {
+  const ref = `references/${file}.md`;
+  return [
+    ...summary.matchAll(
+      /^##\s+Endpoints?\s*\n([\s\S]*?)(?=^##\s|(?![\s\S]))/gm
+    ),
+  ]
+    .map((m) => m[1])
+    .filter((body) => body.includes(ref));
+}
+
+// Routes a skill summary declares for one endpoint document, used when the
+// document itself declares none. Endpoint-table rows naming the file win
+// (resolved against the summary's single `**Prefix**`); otherwise the
+// absolute routes under the `## Endpoint`/`## Endpoints` sections that name
+// the file (`references/<file>.md`). Returns
+// distinct { method, path } pairs; callers treat anything but exactly one as
+// unverifiable.
+export function summaryRoutesForFile(summary, file) {
+  const routes = [];
+  const add = (method, path) => {
+    if (!routes.some((r) => r.method === method && r.path === path)) {
+      routes.push({ method, path });
+    }
+  };
+  const rows = endpointTableRows(summary).filter((r) => r.file === file);
+  if (rows.length > 0) {
+    const prefixes = [
+      ...new Set(
+        [...summary.matchAll(/\*\*Prefix\*\*:\s*`(\/api\/v1\/[^`]*)`/g)].map(
+          (m) => m[1]
+        )
+      ),
+    ];
+    for (const r of rows) {
+      if (r.path.startsWith('/api/v1/')) add(r.method, r.path);
+      else if (prefixes.length === 1) {
+        add(
+          r.method,
+          `${prefixes[0].replace(/\/+$/, '')}/${r.path.replace(/^\/+/, '')}`
+        );
+      } else return [];
+    }
+    return routes;
+  }
+  for (const section of endpointSectionsFor(summary, file)) {
+    for (const m of section.matchAll(
+      /\b(GET|POST)\s+(\/api\/v1\/[^\s`?\n]+)/g
+    )) {
+      add(m[1], m[2]);
+    }
+  }
+  return routes;
+}
+
+// Whether a skill summary still publishes a local row's document: its
+// endpoint table lists the file, or an Endpoint section names it. Whether the
+// route still matches is left to the method/path check.
+export function isStillDeclared(summary, entry) {
+  if (!summary) return true; // summary unreadable: never delete on a guess
+  return (
+    endpointTableRows(summary).some((r) => r.file === entry.file) ||
+    endpointSectionsFor(summary, entry.file).length > 0
   );
-  const m = summary.match(re);
-  if (!m) return null;
-  const rel = m[1].trim().replace(/^\/+/, '');
-  // Heuristic: most paths nest under /api/v1/<segment>/...; if rel already
-  // begins with crypto/stocks/... we just prepend /api/v1. If it's bare like
-  // "kline" we need a per-skill prefix that we don't have here — return null.
-  if (/^(crypto|stocks|polymarket|x|news)\b/.test(rel)) return `/api/v1/${rel}`;
-  return null;
 }
 
 function buildBlock(entry) {
@@ -200,10 +299,27 @@ async function main() {
   const stale = [];
   const mismatched = []; // { ...entry, backend: { method, path } }
   const errs = [];
+  const summaryCache = new Map();
+  const listedSkills = await listAllSkills();
   for (const e of entries) {
     const status = await endpointExists(e.skill, e.file);
     if (status === 'NOT_FOUND') {
-      stale.push(e);
+      if (!summaryCache.has(e.skill)) {
+        summaryCache.set(e.skill, await summaryContent(e.skill));
+      }
+      // Delete only what the summary no longer declares: a file its endpoint
+      // table still lists, or a row matching its declared route (the
+      // passthrough, which has no table and would never be re-added), is
+      // reported instead.
+      // A skill the (successfully read) skill list no longer has is gone
+      // with all its rows.
+      const skillGone =
+        listedSkills !== null && !listedSkills.includes(e.skill);
+      if (!skillGone && isStillDeclared(summaryCache.get(e.skill) ?? '', e)) {
+        errs.push({ ...e, status: 'NOT_FOUND_UNCONFIRMED' });
+      } else {
+        stale.push(e);
+      }
       continue;
     }
     if (status !== 'OK') {
@@ -214,13 +330,13 @@ async function main() {
     // existing row can drift to a bogus path silently while still
     // "existing" on the backend.
     //
-    // Skip rows whose local path is a templated wrapper like
-    // `/api/v1/stocks/screener/basic-info/{sub}` — those intentionally
-    // alias multiple real endpoints (country/exchange/sector/industry),
-    // and the backend doc lists the concrete ones, so a strict compare
-    // would always misfire.
-    if (e.path.includes('{')) continue;
+    // Skip the alias rows (see ALIAS_ROWS).
+    if (ALIAS_ROWS.has(`${e.skill}/${e.file}`)) continue;
     const doc = await endpointDocContent(e.skill, e.file);
+    if (doc === null) {
+      errs.push({ ...e, status: 'DOC_UNAVAILABLE' });
+      continue;
+    }
     // Collect every method/path declared in the doc — both absolute
     // (`GET /api/v1/...`) and relative (`GET crypto/detail`) forms.
     const backendPairs = [
@@ -230,6 +346,31 @@ async function main() {
       if (KNOWN_PREFIXES.test(rel[2])) {
         backendPairs.push({ method: rel[1], path: `/api/v1/${rel[2]}` });
       }
+    }
+    // Some skills declare their route only in the summary (the analytics
+    // passthrough's documents are contracts and catalogs with no
+    // `GET /api/v1/...` line). Check those rows against the summary's route
+    // for this file; when it cannot be pinned to exactly one route, report
+    // the row as unverifiable instead of passing or rewriting it.
+    // Rows outside the Arrays gateway (`polymarket:/book`) have no Arrays
+    // route to check.
+    if (backendPairs.length === 0 && EXTERNAL_SKILLS.has(e.skill)) continue;
+    if (backendPairs.length === 0) {
+      if (!summaryCache.has(e.skill)) {
+        summaryCache.set(e.skill, await summaryContent(e.skill));
+      }
+      const routes = summaryRoutesForFile(
+        summaryCache.get(e.skill) ?? '',
+        e.file
+      );
+      if (routes.length !== 1) {
+        errs.push({
+          ...e,
+          status: routes.length === 0 ? 'NO_ROUTE' : 'AMBIGUOUS_ROUTE',
+        });
+        continue;
+      }
+      backendPairs.push(routes[0]);
     }
     if (backendPairs.length === 0) continue;
     const match = backendPairs.find(
@@ -242,7 +383,14 @@ async function main() {
 
   // Enumerate the backend universe, not just skills that already appear
   // locally — a skill with zero local rows would otherwise be invisible.
-  const backendSkills = await listAllSkills();
+  const backendSkills = listedSkills ?? [];
+  if (listedSkills === null) {
+    errs.push({
+      skill: '(skill list)',
+      file: null,
+      status: 'LIST_UNAVAILABLE',
+    });
+  }
   const skills = [
     ...new Set([...backendSkills, ...entries.map((e) => e.skill)]),
   ];
@@ -269,14 +417,26 @@ async function main() {
   const resolvedMissing = [];
   for (const m of missing) {
     const doc = await endpointDocContent(m.skill, m.file);
-    const fallback = fallbackPathFromSummary(
-      summaryBySkill.get(m.skill) ?? '',
-      m.file
-    );
-    const mp = extractMethodAndPath(doc, fallback);
-    if (!mp) {
-      errs.push({ ...m, status: 'NO_PATH' });
+    // A file the summary lists but whose document cannot be read yet is
+    // reported, never appended (it would be removed again as stale).
+    if (doc === null) {
+      errs.push({ ...m, status: 'DOC_UNAVAILABLE' });
       continue;
+    }
+    let mp = extractMethodAndPath(doc, null);
+    if (!mp) {
+      const routes = summaryRoutesForFile(
+        summaryBySkill.get(m.skill) ?? '',
+        m.file
+      );
+      if (routes.length !== 1) {
+        errs.push({
+          ...m,
+          status: routes.length === 0 ? 'NO_PATH' : 'AMBIGUOUS_ROUTE',
+        });
+        continue;
+      }
+      mp = routes[0];
     }
     resolvedMissing.push({ ...m, method: mp.method, path: mp.path });
   }
@@ -378,7 +538,12 @@ async function main() {
   if (!ok) process.exit(1);
 }
 
-main().catch((e) => {
-  console.error('FATAL:', e?.stack ?? e);
-  process.exit(2);
-});
+if (
+  process.argv[1] &&
+  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+) {
+  main().catch((e) => {
+    console.error('FATAL:', e?.stack ?? e);
+    process.exit(2);
+  });
+}
