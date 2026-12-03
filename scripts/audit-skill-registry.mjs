@@ -105,8 +105,19 @@ async function listAllSkills() {
   return json.data.map((s) => s.name).filter(Boolean);
 }
 
+// Files a summary publishes: its endpoint-table rows, plus the documents an
+// `## Endpoint` section names (`references/<file>.md`) — the passthrough has
+// no table, so a renamed contract would otherwise never be re-added.
 function extractBackendFiles(content) {
-  return new Set(endpointTableRows(content).map((r) => r.file));
+  const files = new Set(endpointTableRows(content).map((r) => r.file));
+  for (const m of content.matchAll(
+    /^##\s+Endpoints?\s*\n([\s\S]*?)(?=^##\s|(?![\s\S]))/gm
+  )) {
+    for (const ref of m[1].matchAll(/references\/([a-z0-9][a-z0-9-]*)\.md/g)) {
+      files.add(ref[1]);
+    }
+  }
+  return files;
 }
 
 // Extract the canonical `METHOD /api/v1/...` for a file from its endpoint
