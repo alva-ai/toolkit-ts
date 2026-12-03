@@ -2,6 +2,21 @@
 
 Releases before 1.0.0 are listed under the repository's tags.
 
+## 1.1.1 (2026-12-03)
+
+### Fixed
+
+- `alva broker` names the account fix instead of a network error. `--account`,
+  `accounts` and an `account` member of a `--stdin` intent are refused before
+  sending, as a `rejected` envelope (`invalid_args`, exit 1) that names
+  `--account-id <BrokerAccount ID>` and `alva trading accounts`. A 400 from
+  the invocation is `rejected` with every invalid parameter
+  (`reason.invalidParams`); other failures stay `error` (exit 2) and add the
+  HTTP status and problem code. `describe` and rejection messages print
+  `--account-id` and `alva trading accounts` instead of trex's internal
+  `--account` and `alva broker accounts`
+  (`docs/changelogs/2026-12-03-broker-account-hints.md`).
+
 ## 1.1.0 (2026-12-02)
 
 The commands agents use move to `/api/v2`, so they keep working when an Alva
