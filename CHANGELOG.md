@@ -2,6 +2,18 @@
 
 Releases before 1.0.0 are listed under the repository's tags.
 
+## Unreleased
+
+### Fixed
+
+- `alva whoami` works with a key limited to chosen permissions that lacks
+  `account:read`. When reading the account (`GET /api/v2/me`) is refused with
+  403 `INSUFFICIENT_PERMISSION`, it exits 0 with `_meta` (profile, endpoint,
+  `key` and `arrays_jwt`) and no account fields, and `_note` names the missing
+  permission and the `alva auth login --permissions ...` command that adds it.
+  It skips the minimum-version warning, which needs the account. Other errors
+  still fail.
+
 ## 1.1.1 (2026-12-03)
 
 ### Fixed

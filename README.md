@@ -187,7 +187,8 @@ alva auth login --read-only --expires-in 30                 # lifetime in days
 
 When such a key lacks a permission, the error carries `requiredPermission`
 and a `hint` with the `alva auth login --permissions ...` command that adds it.
-`alva whoami` shows the key's permissions and expiry under `_meta.key`, and
+`alva whoami` shows the key's permissions and expiry under `_meta.key` (for a
+key without `account:read`, with a `_note` in place of the account), and
 every command warns in the week before the key expires.
 
 Or, if you already have an API key from [alva.ai/apikey](https://alva.ai/apikey),
