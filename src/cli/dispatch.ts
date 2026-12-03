@@ -39,6 +39,7 @@ import {
 } from './productFormat.js';
 import { formatReport } from '../lint/report.js';
 import { handleLintPlaybook, lintBeforeRelease } from './lintCore.js';
+import { missingPermissionHint } from './keyGrant.js';
 import { validateSerializedArgs } from '../jsonPayload.js';
 import {
   formatTradingPairResolved,
@@ -313,7 +314,12 @@ Output is the /api/v2 Me (id, profileId, username, planTier,
 messagingBindings, preferredMessagingApp, toolkitMinVersion, homePath) and
 _meta.arrays_jwt (the /api/v2 DataSkillsToken: exists, expiresAt,
 renewalNeeded, tier). arrays_jwt is omitted when the backend status call
-fails.
+fails. For a key limited to chosen permissions, _meta.key shows them and
+the expiry, as 'alva auth login' stored them.
+
+A key without account:read cannot read the Me fields. whoami then still
+succeeds (exit 0) with _meta only, plus a _note that names the missing
+permission and the 'alva auth login --permissions ...' command that adds it.
 
 Examples:
   alva whoami
@@ -4076,6 +4082,8 @@ export interface DispatchMeta {
   cliVersion?: string;
   keyPermissions?: string[];
   keyExpiresAt?: string;
+  /** The sign-in page that issued the key, for the login command it hints. */
+  keyAuthUrl?: string;
 }
 
 export async function dispatchCli(
@@ -4139,7 +4147,28 @@ export async function executeParsedCommand(
 
   // whoami: verify credentials and show user info
   if (group === 'whoami') {
-    const user = await client.user.me();
+    // A key without account:read is valid but may not read the account
+    // (GET /me): show what the profile stored and why the account is missing.
+    let user: Schema<'Me'> | undefined;
+    let identityNote: string | undefined;
+    try {
+      user = await client.user.me();
+    } catch (error) {
+      if (
+        !(error instanceof AlvaError) ||
+        error.status !== 403 ||
+        error.code !== 'INSUFFICIENT_PERMISSION'
+      ) {
+        throw error;
+      }
+      const required = error.requiredPermission ?? 'account:read';
+      const hint = missingPermissionHint(required, meta?.keyPermissions, {
+        profile: meta?.profile,
+        authUrl: meta?.keyAuthUrl,
+        baseUrl: meta?.baseUrl,
+      });
+      identityNote = `The key is valid, but your identity is unavailable. ${hint ?? `This key lacks ${required}.`}`;
+    }
     const version = meta?.cliVersion ?? CLI_VERSION;
     let arraysJwtStatus: unknown;
     try {
@@ -4166,7 +4195,8 @@ export async function executeParsedCommand(
       ...user,
       _meta: metaBlock,
     };
-    const minVersion = user.toolkitMinVersion;
+    if (identityNote !== undefined) result._note = identityNote;
+    const minVersion = user?.toolkitMinVersion;
     if (
       minVersion &&
       version &&

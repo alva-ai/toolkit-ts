@@ -254,6 +254,7 @@ async function main(): Promise<void> {
       cliVersion: CLI_VERSION,
       keyPermissions: config.keyPermissions,
       keyExpiresAt: config.keyExpiresAt,
+      keyAuthUrl: config.keyAuthUrl,
     });
     if (result && typeof result === 'object' && '_warning' in result) {
       process.stderr.write((result as { _warning: string })._warning + '\n');

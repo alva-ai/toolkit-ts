@@ -10,7 +10,7 @@ import {
 } from '../src/cli/index.js';
 import { dispatch as dispatchEmbedded } from '../src/cli/embeddedDispatch.js';
 import { AlvaClient } from '../src/client.js';
-import { CliUsageError } from '../src/error.js';
+import { AlvaError, CliUsageError } from '../src/error.js';
 import { allowance } from './billingV2.js';
 import { FUNCTION, functionInvocation, playbookFunction } from './runtimeV2.js';
 import { aPlaybook } from './contentV2.js';
@@ -3252,6 +3252,121 @@ describe('whoami', () => {
     expect(result.id).toBeDefined();
     expect(result.username).toBe('alice');
   });
+
+  const ARRAYS_JWT = {
+    exists: true,
+    expiresAt: '2027-01-15T08:00:00.000Z',
+    renewalNeeded: false,
+    tier: 'PRO',
+  };
+
+  it('shows the account and _meta of a full-access key, with no note', async () => {
+    const client = makeClient();
+    const result = await dispatch(client, ['whoami'], {
+      profile: 'default',
+      baseUrl: 'https://api-llm.prd.alva.ai',
+      cliVersion: '9.9.9',
+    });
+    expect(result).toEqual({
+      ...aMe({ toolkitMinVersion: '0.1.0' }),
+      _meta: {
+        profile: 'default',
+        endpoint: 'https://api-llm.prd.alva.ai',
+        arrays_jwt: ARRAYS_JWT,
+      },
+    });
+  });
+
+  it('shows the account and _meta.key of a limited key that holds account:read', async () => {
+    const client = makeClient();
+    const result = await dispatch(client, ['whoami'], {
+      cliVersion: '9.9.9',
+      keyPermissions: ['account:read', 'market:read'],
+      keyExpiresAt: '2027-03-01T00:00:00Z',
+    });
+    expect(result).toEqual({
+      ...aMe({ toolkitMinVersion: '0.1.0' }),
+      _meta: {
+        profile: 'default',
+        endpoint: client.baseUrl,
+        arrays_jwt: ARRAYS_JWT,
+        key: {
+          permissions: ['account:read', 'market:read'],
+          expiresAt: '2027-03-01T00:00:00Z',
+        },
+      },
+    });
+  });
+
+  it('shows _meta.key and a note when a limited key lacks account:read', async () => {
+    const client = makeClient();
+    client.user.me = vi
+      .fn()
+      .mockRejectedValue(
+        new AlvaError(
+          'INSUFFICIENT_PERMISSION',
+          'Requires account:read.',
+          403,
+          undefined,
+          { requiredPermission: 'account:read' }
+        )
+      );
+    const result = await dispatch(client, ['whoami'], {
+      profile: 'stg',
+      baseUrl: 'https://api-llm.stg.alva.ai',
+      // Older than any toolkitMinVersion: the check needs the account.
+      cliVersion: '0.0.1',
+      keyPermissions: ['market:read'],
+      keyExpiresAt: '2027-03-01T00:00:00Z',
+      keyAuthUrl: 'https://stg.alva.xyz',
+    });
+    // Resolves (exit 0) with no account fields and no version warning.
+    expect(result).toEqual({
+      _meta: {
+        profile: 'stg',
+        endpoint: 'https://api-llm.stg.alva.ai',
+        arrays_jwt: ARRAYS_JWT,
+        key: {
+          permissions: ['market:read'],
+          expiresAt: '2027-03-01T00:00:00Z',
+        },
+      },
+      _note:
+        'The key is valid, but your identity is unavailable. This key lacks account:read. Sign in again to add it: alva auth login --profile stg --auth-url https://stg.alva.xyz --base-url https://api-llm.stg.alva.ai --permissions account:read,market:read',
+    });
+  });
+
+  it('names the missing permission without a login command when the profile stored no permissions', async () => {
+    const client = makeClient();
+    client.user.me = vi
+      .fn()
+      .mockRejectedValue(
+        new AlvaError('INSUFFICIENT_PERMISSION', 'Forbidden', 403)
+      );
+    client.arraysJwt.status = vi.fn().mockRejectedValue(new Error('network'));
+    const result = await dispatch(client, ['whoami']);
+    expect(result).toEqual({
+      _meta: { profile: 'default', endpoint: client.baseUrl },
+      _note:
+        'The key is valid, but your identity is unavailable. This key lacks account:read.',
+    });
+  });
+
+  it.each([
+    ['UNAUTHENTICATED', 401],
+    ['PERMISSION_DENIED', 403],
+    ['INTERNAL', 500],
+  ])(
+    'still fails when the account read fails with %s',
+    async (code, status) => {
+      const client = makeClient();
+      const error = new AlvaError(code, 'refused', status);
+      client.user.me = vi.fn().mockRejectedValue(error);
+      await expect(
+        dispatch(client, ['whoami'], { keyPermissions: ['market:read'] })
+      ).rejects.toBe(error);
+    }
+  );
 });
 
 describe('handleConfigure', () => {
