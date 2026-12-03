@@ -36,8 +36,11 @@ podcast-transcripts, youtube-videos, youtube-video}` and
   `normalized-endpoint-mapping`), so the audit never lists it and the skill
   showed 0 endpoints. One row maps `passthrough-contract` to its only
   endpoint, `GET /api/v1/crypto/analytics/query`. That document has no
-  `GET /api/v1/...` line, so the audit now checks a row against the skill
-  summary's declared routes when its endpoint document declares none.
+  `GET /api/v1/...` line, so when an endpoint document declares no route the
+  audit now checks the row against the skill summary: the endpoints-table row
+  naming the file, else the routes under its `## Endpoint` heading. Anything
+  other than exactly one route is reported (`NO_ROUTE` / `AMBIGUOUS_ROUTE`)
+  and never rewritten.
 - B4 — `DEFAULT_ARRAYS_BASE_URL`, both help texts and the audit script default
   to `https://data-tools.prd.arrays.org`. `--arrays-endpoint` and
   `ARRAYS_ENDPOINT` still take precedence.

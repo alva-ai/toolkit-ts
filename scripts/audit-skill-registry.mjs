@@ -141,6 +141,57 @@ function fallbackPathFromSummary(summary, file) {
   return null;
 }
 
+// Routes a skill summary declares for one endpoint document, used when the
+// document itself declares none. A summary endpoints-table row naming the
+// file wins (resolved against the summary's single `**Prefix**`); otherwise
+// the absolute routes under a `## Endpoint`/`## Endpoints` heading. Returns
+// distinct { method, path } pairs; callers treat anything but exactly one as
+// unverifiable.
+export function summaryRoutesForFile(summary, file) {
+  const esc = file.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
+  const row = new RegExp(
+    `^\\|\\s*(GET|POST)\\s*\\|\\s*\`?([^\`|]+?)\`?\\s*\\|\\s*\`?${esc}\`?\\s*\\|`,
+    'gim'
+  );
+  const routes = [];
+  const add = (method, path) => {
+    if (!routes.some((r) => r.method === method && r.path === path)) {
+      routes.push({ method, path });
+    }
+  };
+  const rows = [...summary.matchAll(row)];
+  if (rows.length > 0) {
+    const prefixes = [
+      ...new Set(
+        [...summary.matchAll(/\*\*Prefix\*\*:\s*`(\/api\/v1\/[^`]*)`/g)].map(
+          (m) => m[1]
+        )
+      ),
+    ];
+    for (const m of rows) {
+      const rel = m[2].trim();
+      if (rel.startsWith('/api/v1/')) add(m[1].toUpperCase(), rel);
+      else if (prefixes.length === 1) {
+        add(
+          m[1].toUpperCase(),
+          `${prefixes[0].replace(/\/+$/, '')}/${rel.replace(/^\/+/, '')}`
+        );
+      } else return [];
+    }
+    return routes;
+  }
+  const section = summary.match(
+    /^##\s+Endpoints?\s*\n([\s\S]*?)(?=^##\s|(?![\s\S]))/m
+  );
+  if (!section) return [];
+  for (const m of section[1].matchAll(
+    /\b(GET|POST)\s+(\/api\/v1\/[^\s`?\n]+)/g
+  )) {
+    add(m[1], m[2]);
+  }
+  return routes;
+}
+
 function buildBlock(entry) {
   return [
     '  {',
@@ -234,17 +285,28 @@ async function main() {
     }
     // Some skills declare their route only in the summary (the analytics
     // passthrough's documents are contracts and catalogs with no
-    // `GET /api/v1/...` line). Fall back to the summary's absolute routes so
-    // those rows are still checked.
+    // `GET /api/v1/...` line). Check those rows against the summary's route
+    // for this file; when it cannot be pinned to exactly one route, report
+    // the row as unverifiable instead of passing or rewriting it.
+    // Rows outside the Arrays gateway (e.g. `polymarket:/book`) have no
+    // Arrays route to check.
+    if (backendPairs.length === 0 && !e.path.startsWith('/api/v1/')) continue;
     if (backendPairs.length === 0) {
       if (!summaryCache.has(e.skill)) {
         summaryCache.set(e.skill, await summaryContent(e.skill));
       }
-      for (const m of (summaryCache.get(e.skill) ?? '').matchAll(
-        /\b(GET|POST)\s+(\/api\/v1\/[^\s`?\n]+)/g
-      )) {
-        backendPairs.push({ method: m[1], path: m[2] });
+      const routes = summaryRoutesForFile(
+        summaryCache.get(e.skill) ?? '',
+        e.file
+      );
+      if (routes.length !== 1) {
+        errs.push({
+          ...e,
+          status: routes.length === 0 ? 'NO_ROUTE' : 'AMBIGUOUS_ROUTE',
+        });
+        continue;
       }
+      backendPairs.push(routes[0]);
     }
     if (backendPairs.length === 0) continue;
     const match = backendPairs.find(
@@ -393,7 +455,12 @@ async function main() {
   if (!ok) process.exit(1);
 }
 
-main().catch((e) => {
-  console.error('FATAL:', e?.stack ?? e);
-  process.exit(2);
-});
+if (
+  process.argv[1] &&
+  resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
+  main().catch((e) => {
+    console.error('FATAL:', e?.stack ?? e);
+    process.exit(2);
+  });
+}

@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+// @ts-expect-error -- plain .mjs script without type declarations
+import { summaryRoutesForFile } from '../../scripts/audit-skill-registry.mjs';
+
+const passthrough = (endpoint: string, notes = '') => `# Passthrough
+${notes}
+## Base URL and auth
+
+Call GET /api/v1/crypto/metrics for normalized data instead.
+
+## Endpoint
+
+\`${endpoint}\`
+
+| Param | Required |
+|---|---|
+
+## Discovery
+
+Before the move this was GET /api/v1/crypto/analytics/legacy.
+`;
+
+describe('summaryRoutesForFile', () => {
+  it('reads the route under the Endpoint heading only', () => {
+    expect(
+      summaryRoutesForFile(
+        passthrough('GET /api/v1/crypto/analytics/query'),
+        'passthrough-contract'
+      )
+    ).toEqual([{ method: 'GET', path: '/api/v1/crypto/analytics/query' }]);
+  });
+
+  it('does not take a route mentioned outside the Endpoint section', () => {
+    const summary = passthrough(
+      'GET /api/v1/crypto/analytics/v2/query',
+      'Old clients called GET /api/v1/crypto/analytics/query.'
+    );
+    expect(summaryRoutesForFile(summary, 'passthrough-contract')).toEqual([
+      { method: 'GET', path: '/api/v1/crypto/analytics/v2/query' },
+    ]);
+  });
+
+  it('returns every route when the Endpoint section names several', () => {
+    const summary = passthrough(
+      'GET /api/v1/crypto/analytics/query` and `POST /api/v1/crypto/analytics/batch'
+    );
+    expect(summaryRoutesForFile(summary, 'passthrough-contract')).toHaveLength(
+      2
+    );
+  });
+
+  it('prefers the endpoints-table row naming the file, under the prefix', () => {
+    const summary = `# News
+- **Prefix**: \`/api/v1/stocks/\`
+
+| Method | Path | File | Description |
+|---|---|---|---|
+| GET | \`market-news\` | \`market-news\` | a |
+| GET | \`news/source-links\` | \`news-source-links\` | b |
+`;
+    expect(summaryRoutesForFile(summary, 'news-source-links')).toEqual([
+      { method: 'GET', path: '/api/v1/stocks/news/source-links' },
+    ]);
+  });
+
+  it('returns no route when nothing can be pinned', () => {
+    expect(summaryRoutesForFile('# Skill\n\nNo routes.', 'x')).toEqual([]);
+    const twoPrefixes = `- **Prefix**: \`/api/v1/a/\`
+- **Prefix**: \`/api/v1/b/\`
+| GET | \`thing\` | \`thing\` | d |
+`;
+    expect(summaryRoutesForFile(twoPrefixes, 'thing')).toEqual([]);
+  });
+});

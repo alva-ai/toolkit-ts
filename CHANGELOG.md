@@ -7,7 +7,7 @@ Releases before 1.0.0 are listed under the repository's tags.
 ### Fixed
 
 - `alva data-skills` endpoint metadata matches the live Arrays registry
-  again: it adds the 11 published endpoints it lacked (TradingView news and
+  again: it adds metadata for the 11 published endpoint documents it lacked (TradingView news and
   source links, event transcripts, SEC filings, the macro index symbol list,
   Hyperliquid funding, X live search and the four podcast/YouTube transcript
   endpoints), the analytics passthrough's single endpoint, and drops
