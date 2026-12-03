@@ -40,7 +40,12 @@ podcast-transcripts, youtube-videos, youtube-video}` and
   audit now checks the row against the skill summary: the endpoints-table row
   naming the file, else the routes under its `## Endpoint` heading. Anything
   other than exactly one route is reported (`NO_ROUTE` / `AMBIGUOUS_ROUTE`)
-  and never rewritten.
+  and never rewritten. Table rows count only inside an endpoints table
+  (`| Method | Path | File |`), keep their method, and the same rule resolves
+  a missing row whose document declares no route.
+- B5a — The audit skips only rows that name another API (`polymarket:/…`) and
+  the `{sub}` alias row; parameterized routes such as
+  `/api/v1/other/youtube/videos/{video_id}` are now checked.
 - B4 — `DEFAULT_ARRAYS_BASE_URL`, both help texts and the audit script default
   to `https://data-tools.prd.arrays.org`. `--arrays-endpoint` and
   `ARRAYS_ENDPOINT` still take precedence.

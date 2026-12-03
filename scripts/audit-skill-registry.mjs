@@ -20,7 +20,7 @@
 //   1  — drift detected; report printed to stdout (and file patched if --apply)
 //   2  — internal error (network, parse)
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
@@ -30,6 +30,8 @@ const BASE = process.env.ARRAYS_ENDPOINT ?? 'https://data-tools.prd.arrays.org';
 const REPORT_PATH =
   process.env.AUDIT_REPORT_PATH ?? '/tmp/skill-registry-audit.md';
 const APPLY = process.argv.includes('--apply');
+// Rows that name a non-Arrays API, e.g. `polymarket:/book`.
+const EXTERNAL_PATH = /^[a-z][a-z0-9-]*:\//;
 
 function parseLocalEntries(text) {
   // Tolerates optional leading comments and consumes nested single-quoted
@@ -123,24 +125,6 @@ function extractMethodAndPath(endpointContent, fallbackPath) {
   return null;
 }
 
-// Inside a skill's summary content, look up the relative path for a file
-// (the `<path>` column of the endpoints table) and resolve it to a full
-// /api/v1/... URL. Cheap fallback when the per-endpoint doc is empty.
-function fallbackPathFromSummary(summary, file) {
-  const re = new RegExp(
-    `\\|\\s*(?:GET|POST)\\s*\\|\\s*\`?([^\`|]+?)\`?\\s*\\|\\s*\`?${file.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&')}\`?\\s*\\|`,
-    'i'
-  );
-  const m = summary.match(re);
-  if (!m) return null;
-  const rel = m[1].trim().replace(/^\/+/, '');
-  // Heuristic: most paths nest under /api/v1/<segment>/...; if rel already
-  // begins with crypto/stocks/... we just prepend /api/v1. If it's bare like
-  // "kline" we need a per-skill prefix that we don't have here — return null.
-  if (/^(crypto|stocks|polymarket|x|news)\b/.test(rel)) return `/api/v1/${rel}`;
-  return null;
-}
-
 // Routes a skill summary declares for one endpoint document, used when the
 // document itself declares none. A summary endpoints-table row naming the
 // file wins (resolved against the summary's single `**Prefix**`); otherwise
@@ -148,18 +132,38 @@ function fallbackPathFromSummary(summary, file) {
 // distinct { method, path } pairs; callers treat anything but exactly one as
 // unverifiable.
 export function summaryRoutesForFile(summary, file) {
-  const esc = file.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
-  const row = new RegExp(
-    `^\\|\\s*(GET|POST)\\s*\\|\\s*\`?([^\`|]+?)\`?\\s*\\|\\s*\`?${esc}\`?\\s*\\|`,
-    'gim'
-  );
   const routes = [];
   const add = (method, path) => {
     if (!routes.some((r) => r.method === method && r.path === path)) {
       routes.push({ method, path });
     }
   };
-  const rows = [...summary.matchAll(row)];
+  // Rows naming `file`, taken only from endpoint tables (header
+  // `| Method | Path | File |`), never from tables or prose elsewhere.
+  const rows = [];
+  let inTable = false;
+  for (const line of summary.split('\n')) {
+    if (/^\|\s*Method\s*\|\s*Path\s*\|\s*File\s*\|/i.test(line)) {
+      inTable = true;
+      continue;
+    }
+    if (!line.startsWith('|')) {
+      inTable = false;
+      continue;
+    }
+    if (!inTable) continue;
+    const cells = line
+      .split('|')
+      .slice(1, -1)
+      .map((c) => c.trim().replace(/^`|`$/g, ''));
+    if (
+      cells.length >= 3 &&
+      /^(GET|POST)$/i.test(cells[0]) &&
+      cells[2] === file
+    ) {
+      rows.push([null, cells[0], cells[1]]);
+    }
+  }
   if (rows.length > 0) {
     const prefixes = [
       ...new Set(
@@ -271,7 +275,7 @@ async function main() {
     // alias multiple real endpoints (country/exchange/sector/industry),
     // and the backend doc lists the concrete ones, so a strict compare
     // would always misfire.
-    if (e.path.includes('{')) continue;
+    if (e.path.includes('{sub}')) continue;
     const doc = await endpointDocContent(e.skill, e.file);
     // Collect every method/path declared in the doc — both absolute
     // (`GET /api/v1/...`) and relative (`GET crypto/detail`) forms.
@@ -288,9 +292,9 @@ async function main() {
     // `GET /api/v1/...` line). Check those rows against the summary's route
     // for this file; when it cannot be pinned to exactly one route, report
     // the row as unverifiable instead of passing or rewriting it.
-    // Rows outside the Arrays gateway (e.g. `polymarket:/book`) have no
-    // Arrays route to check.
-    if (backendPairs.length === 0 && !e.path.startsWith('/api/v1/')) continue;
+    // Rows outside the Arrays gateway (`polymarket:/book`) have no Arrays
+    // route to check.
+    if (backendPairs.length === 0 && EXTERNAL_PATH.test(e.path)) continue;
     if (backendPairs.length === 0) {
       if (!summaryCache.has(e.skill)) {
         summaryCache.set(e.skill, await summaryContent(e.skill));
@@ -346,14 +350,20 @@ async function main() {
   const resolvedMissing = [];
   for (const m of missing) {
     const doc = await endpointDocContent(m.skill, m.file);
-    const fallback = fallbackPathFromSummary(
-      summaryBySkill.get(m.skill) ?? '',
-      m.file
-    );
-    const mp = extractMethodAndPath(doc, fallback);
+    let mp = extractMethodAndPath(doc, null);
     if (!mp) {
-      errs.push({ ...m, status: 'NO_PATH' });
-      continue;
+      const routes = summaryRoutesForFile(
+        summaryBySkill.get(m.skill) ?? '',
+        m.file
+      );
+      if (routes.length !== 1) {
+        errs.push({
+          ...m,
+          status: routes.length === 0 ? 'NO_PATH' : 'AMBIGUOUS_ROUTE',
+        });
+        continue;
+      }
+      mp = routes[0];
     }
     resolvedMissing.push({ ...m, method: mp.method, path: mp.path });
   }
@@ -457,7 +467,7 @@ async function main() {
 
 if (
   process.argv[1] &&
-  resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
 ) {
   main().catch((e) => {
     console.error('FATAL:', e?.stack ?? e);

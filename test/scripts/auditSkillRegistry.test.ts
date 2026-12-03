@@ -72,3 +72,35 @@ describe('summaryRoutesForFile', () => {
     expect(summaryRoutesForFile(twoPrefixes, 'thing')).toEqual([]);
   });
 });
+
+describe('summaryRoutesForFile ignores tables outside the endpoint list', () => {
+  it('does not take a same-named row from another table', () => {
+    const summary = `# Passthrough
+
+## Endpoint
+
+\`GET /api/v1/crypto/analytics/query\`
+
+## Migration history
+
+| Method | Was | File |
+|---|---|---|
+| GET | \`/api/v1/crypto/analytics/legacy\` | \`passthrough-contract\` |
+`;
+    expect(summaryRoutesForFile(summary, 'passthrough-contract')).toEqual([
+      { method: 'GET', path: '/api/v1/crypto/analytics/query' },
+    ]);
+  });
+
+  it('keeps the method a table row declares', () => {
+    const summary = `- **Prefix**: \`/api/v1/\`
+
+| Method | Path | File | Description |
+|---|---|---|---|
+| POST | \`crypto/new\` | \`new-file\` | d |
+`;
+    expect(summaryRoutesForFile(summary, 'new-file')).toEqual([
+      { method: 'POST', path: '/api/v1/crypto/new' },
+    ]);
+  });
+});
