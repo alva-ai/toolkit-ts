@@ -6523,7 +6523,7 @@ describe('CLI dispatch — broker', () => {
 
   it('still mints for a valid live stdin order without a retry control', async () => {
     const client = brokerClient({ envelope: {}, exit: 0 });
-    const stdin = '{\n  "account": "7",\n  "dryRun": false\n}\n';
+    const stdin = '{\n  "venue": "alpaca",\n  "dryRun": false\n}\n';
     await dispatchBrokerStdin(client, stdin);
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

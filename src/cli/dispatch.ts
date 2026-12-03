@@ -3790,12 +3790,177 @@ function brokerAccountId(argv: readonly string[]): {
   return { argv: rest, accountId };
 }
 
+/** How a broker command names its account (D31), for refusals and describe. */
+const BROKER_ACCOUNT_FLAG = '--account-id <BrokerAccount ID>';
+const BROKER_ACCOUNT_SOURCE = "'alva trading accounts'";
+
+/** A refusal that never reached the broker: nothing was placed (exit 1). */
+function brokerRejection(
+  message: string,
+  extra?: Record<string, unknown>
+): { envelope: unknown; exit: number } {
+  return {
+    envelope: {
+      schemaVersion: 2,
+      status: 'rejected',
+      reason: { code: 'invalid_args', message, ...extra },
+    },
+    exit: 1,
+  };
+}
+
+/**
+ * The account forms the gateway refuses (D31), refused here first with the
+ * replacement: argv `--account`, the `accounts` command, and an `account`
+ * member of a --stdin intent. trex's own grammar keeps `--account` (the
+ * gateway appends it from accountId), so only the caller's argv is checked.
+ */
+function brokerAccountMisuse(
+  argv: readonly string[],
+  stdin: string | undefined,
+  label: string
+): string | undefined {
+  if (argv[0] === 'accounts') {
+    return `'${label} accounts' is not available; list BrokerAccount IDs with ${BROKER_ACCOUNT_SOURCE}, then pass ${BROKER_ACCOUNT_FLAG}`;
+  }
+  if (argv.some((a) => a === '--account' || a.startsWith('--account='))) {
+    return `${label} names the account with ${BROKER_ACCOUNT_FLAG} (from ${BROKER_ACCOUNT_SOURCE}), not --account`;
+  }
+  if (stdin !== undefined && brokerStdinNamesAccount(stdin)) {
+    return `${label} names the account with ${BROKER_ACCOUNT_FLAG} (from ${BROKER_ACCOUNT_SOURCE}), not an "account" member of the --stdin intent`;
+  }
+  return undefined;
+}
+
+/** Whether a --stdin intent names an account, case-insensitively as trex reads it. */
+function brokerStdinNamesAccount(stdin: string): boolean {
+  let value: unknown;
+  try {
+    value = JSON.parse(stdin);
+  } catch {
+    return false;
+  }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return false;
+  }
+  return Object.keys(value).some((key) => key.toLowerCase() === 'account');
+}
+
+/**
+ * Rewrites trex's internal account grammar (`--account <id>`, `alva broker
+ * accounts`) into the caller's (`--account-id`, `alva trading accounts`).
+ */
+function brokerAccountText(text: string): string {
+  return text
+    .replace(/alva broker accounts/g, 'alva trading accounts')
+    .replace(/--account(?![-\w])(?:[ =]<id>)?/g, (match) =>
+      match === '--account' ? '--account-id' : BROKER_ACCOUNT_FLAG
+    );
+}
+
+/** describe's view in the caller's grammar: account flags, no `accounts`. */
+function brokerDescription(value: unknown, key?: string): unknown {
+  if (typeof value === 'string') return brokerAccountText(value);
+  if (Array.isArray(value)) {
+    const items =
+      key === 'commands'
+        ? value.filter(
+            (item) =>
+              typeof item !== 'object' ||
+              item === null ||
+              (item as Record<string, unknown>).name !== 'accounts'
+          )
+        : value;
+    return items.map((item) =>
+      key === 'flags' && item === 'account'
+        ? 'account-id'
+        : brokerDescription(item)
+    );
+  }
+  if (typeof value !== 'object' || value === null) return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([field, item]) => [
+      field,
+      brokerDescription(item, field),
+    ])
+  );
+}
+
+/** A rejected envelope's reason message in the caller's grammar. */
+function brokerRejectionText(envelope: unknown): unknown {
+  if (typeof envelope !== 'object' || envelope === null) return envelope;
+  const record = envelope as Record<string, unknown>;
+  const reason = record.reason as Record<string, unknown> | undefined;
+  if (
+    record.status !== 'rejected' ||
+    typeof reason !== 'object' ||
+    reason === null ||
+    typeof reason.message !== 'string'
+  ) {
+    return envelope;
+  }
+  return {
+    ...record,
+    reason: { ...reason, message: brokerAccountText(reason.message) },
+  };
+}
+
+/** The gateway's invocation refusals (D31), as CLI replacements. */
+const BROKER_PARAM_HINTS: Record<string, string> = {
+  'name the account with accountId, not --account': `use ${BROKER_ACCOUNT_FLAG} (from ${BROKER_ACCOUNT_SOURCE}), not --account`,
+  'list the accounts with GET /api/v2/me/broker-accounts': `list BrokerAccount IDs with ${BROKER_ACCOUNT_SOURCE}`,
+  'name the account with accountId, not in the intent': `use ${BROKER_ACCOUNT_FLAG}, not an "account" member of the --stdin intent`,
+};
+
+/**
+ * The envelope for a failed invocation request. A 400 is the gateway's (or
+ * trex's) argument refusal: the command never ran, so it is `rejected`
+ * (exit 1) with every invalid parameter and its replacement. Anything else
+ * may have reached the venue, so it stays an unknown-outcome `error`
+ * (exit 2), with the HTTP status and problem fields kept beside the message.
+ */
+function brokerRequestFailure(e: unknown): {
+  envelope: unknown;
+  exit: number;
+} {
+  const message = e instanceof Error ? e.message : String(e);
+  if (e instanceof AlvaError && e.status === 400) {
+    const params = (e.invalidParams ?? []).map((param) => ({
+      name: param.name === 'accountId' ? '--account-id' : param.name,
+      reason: BROKER_PARAM_HINTS[param.reason] ?? param.reason,
+    }));
+    const detail = params.map((p) => `${p.name}: ${p.reason}`).join('; ');
+    return brokerRejection(detail ? `${message}: ${detail}` : message, {
+      ...(params.length > 0 ? { invalidParams: params } : {}),
+    });
+  }
+  const extra: Record<string, unknown> = {};
+  if (e instanceof AlvaError && e.status > 0) {
+    extra.httpStatus = e.status;
+    extra.problemCode = e.code;
+    if (e.reason !== undefined) extra.problemReason = e.reason;
+    if (e.requiredPermission !== undefined)
+      extra.requiredPermission = e.requiredPermission;
+  }
+  return {
+    envelope: {
+      schemaVersion: 2,
+      status: 'error',
+      reason: { code: 'network', message, ...extra },
+    },
+    exit: 2,
+  };
+}
+
 /**
  * `alva broker` — a thin passthrough to trex's BrokerService.Invoke via the
  * gateway. argv goes through untouched (the command grammar IS the contract:
  * `alva broker describe`) except `--account-id`, which becomes the
- * invocation's accountId; the envelope comes back and is written to stdout
- * verbatim, the process exits with its exit code. No DTO, no per-command
+ * invocation's accountId; `--account`, `accounts` and an intent's `account`
+ * are refused with that replacement before sending (D31). The envelope comes
+ * back and is written to stdout, the process exits with its exit code; only
+ * trex's account grammar is rewritten to the caller's, in `describe` and in a
+ * rejection's message. No DTO, no per-command
  * knowledge — with ONE exception: a live `order place` gets a client-minted
  * `--intent-id` (printed to stderr BEFORE the request) so the idempotency
  * retry handle survives even if this process dies before the response
@@ -3827,6 +3992,13 @@ export async function handleBroker(
     }
     stdin = await deps.readStdin();
   }
+  const brokerLabel =
+    deps?.runtime === 'jagent' ? 'alva trading broker' : 'alva broker';
+  const misuse = brokerAccountMisuse(brokerArgv, stdin, brokerLabel);
+  if (misuse !== undefined) {
+    const { envelope, exit } = brokerRejection(misuse);
+    return writeBroker(envelope, exit, deps);
+  }
   if (
     isOrderPlace &&
     !hasHandle &&
@@ -3842,8 +4014,6 @@ export async function handleBroker(
     const intentId = randomUUID();
     // stderr BEFORE the request: if we die mid-flight, the operator still has
     // the retry handle. stdout stays the pure JSON envelope.
-    const brokerLabel =
-      deps?.runtime === 'jagent' ? 'alva trading broker' : 'alva broker';
     deps?.stderr?.write(`${brokerLabel}: intent-id ${intentId}\n`);
     argv = [...brokerArgv, '--intent-id', intentId];
   }
@@ -3856,20 +4026,25 @@ export async function handleBroker(
       '/broker/invocations',
       { body: { accountId, argv, stdin } }
     );
-    envelope = resp.envelope;
+    envelope =
+      brokerArgv[0] === 'describe'
+        ? brokerDescription(resp.envelope)
+        : brokerRejectionText(resp.envelope);
     exit = resp.exitCode ?? 2;
   } catch (e) {
-    // Transport failure: synthesize a contract-shaped error envelope so the
-    // agent's stdout parse never breaks; exit 2 = unknown outcome.
-    const message = e instanceof Error ? e.message : String(e);
-    envelope = {
-      schemaVersion: 2,
-      status: 'error',
-      reason: { code: 'network', message },
-    };
-    exit = 2;
+    // A failed request: synthesize a contract-shaped envelope so the agent's
+    // stdout parse never breaks (brokerRequestFailure: 400 rejected, exit 1;
+    // anything else an unknown outcome, exit 2).
+    ({ envelope, exit } = brokerRequestFailure(e));
   }
+  return writeBroker(envelope, exit, deps);
+}
 
+async function writeBroker(
+  envelope: unknown,
+  exit: number,
+  deps?: DispatchRuntimeDeps
+): Promise<unknown> {
   if (deps?.runtime === 'jagent') {
     // Programmatic callers get the envelope regardless of outcome; the exit
     // code is encoded in the envelope's status, so returning it (not throwing)
