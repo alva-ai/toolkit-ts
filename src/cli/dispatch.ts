@@ -5747,7 +5747,7 @@ export async function executeParsedCommand(
             arraysOrigin !== 'https://data-tools.prd.arrays.org'
           ) {
             throw new CliUsageError(
-              `data-skills discover always calls PRD Arrays; --arrays-endpoint / ARRAYS_ENDPOINT (${arraysOrigin}) does not apply. Unset it, or use list/summary/endpoint against that endpoint.`,
+              `data-skills discover always calls PRD Arrays; the --arrays-endpoint / ARRAYS_ENDPOINT override does not apply. Unset it, or use list/summary/endpoint against that endpoint.`,
               'data-skills'
             );
           }
