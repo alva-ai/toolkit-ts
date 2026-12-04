@@ -40,6 +40,7 @@ import {
 import { formatReport } from '../lint/report.js';
 import { handleLintPlaybook, lintBeforeRelease } from './lintCore.js';
 import { missingPermissionHint } from './keyGrant.js';
+import { printableBaseUrl } from '../loopback.js';
 import { validateSerializedArgs } from '../jsonPayload.js';
 import {
   formatTradingPairResolved,
@@ -308,7 +309,8 @@ Examples:
 
 Verify that your credentials are valid by calling the Alva API. Shows your
 username, subscription tier, and which profile/endpoint is being used.
-Use this after 'alva configure' to confirm everything works.
+Use this after 'alva configure' to confirm everything works. A sandbox
+run's loopback route (http://127.0.0.1:<port>/<route>) shows as its origin.
 
 Output is the /api/v2 Me (id, profileId, username, planTier,
 messagingBindings, preferredMessagingApp, toolkitMinVersion, homePath) and
@@ -4178,7 +4180,7 @@ export async function executeParsedCommand(
     }
     const metaBlock: Record<string, unknown> = {
       profile: meta?.profile ?? 'default',
-      endpoint: meta?.baseUrl ?? client.baseUrl,
+      endpoint: printableBaseUrl(meta?.baseUrl ?? client.baseUrl),
     };
     if (arraysJwtStatus !== undefined) {
       metaBlock.arrays_jwt = arraysJwtStatus;

@@ -126,6 +126,13 @@ describe('hints', () => {
     ).toContain('Sign in again to add it: alva auth login --permissions');
   });
 
+  it("names a loopback route's origin only, not its path", () => {
+    const route = { baseUrl: 'http://127.0.0.1:4318/0b5e7a3c-route' };
+    expect(missingPermissionHint('files:read', ['market:read'], route)).toBe(
+      'This key lacks files:read. Sign in again to add it: alva auth login --base-url http://127.0.0.1:4318 --permissions files:read,market:read'
+    );
+  });
+
   it('quotes a profile name the shell would split', () => {
     expect(
       missingPermissionHint('files:read', ['market:read'], {
