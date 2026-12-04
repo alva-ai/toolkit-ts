@@ -1737,6 +1737,7 @@ Subcommands:
   unstar    Remove the Thesis from your bookmarks
   set-signal-enabled  Enable or disable managed Signal research
   signal-preferences get|set  Read or change which Signals your Thesis shows
+  sources get|set  Read or change where your Thesis's research looks
   update   Publish a new Update from the one it edits (omitted parts carry over);
            with --archived false it also unarchives the Thesis
   rewrite  Explicitly request a candidate body rewrite; never called by another command
@@ -1845,6 +1846,19 @@ Other flags:
   signal-preferences set --id <id> [--kinds <kind,kind>] [--min-importance all|notable|major]
        Changes only what is given. Applies to every reader, the Thesis's
        deliveries and, from its next daily run, its Overview.
+  sources get [--id <id>]
+       Where your Thesis's research looks: {alva, mine, alvaX: {accounts,
+       followed}, mySources}. alva is Alva's channels (X: Alva's own X
+       accounts, NEWS, FILINGS: earnings calls, MEDIA: podcasts and video);
+       mine is the kinds of your own sources (X: the accounts you follow or
+       added in Alva). Without --id: the setting you last saved (the app
+       prefills new Theses with it; thesis create does not set sources, so
+       a Thesis created here reads every Alva channel and none of yours).
+       Author only.
+  sources set --id <id> [--alva <x,news,filings,media|none>] [--mine <x|none>]
+       Changes only what is given; the result must read at least one source.
+       Turning mine on reads posts indexed from then on, never earlier ones.
+       Adding or removing your own accounts is done in the Alva app.
 
 Maintenance behavior:
   archive archives the current Update, keeping its content; without
@@ -3573,6 +3587,34 @@ function thesisSignalKinds(
   return kinds.map((kind) => enumFlag(kind, SIGNAL_KINDS, flag, command));
 }
 
+const ALVA_SOURCES: readonly Schema<'AlvaSource'>[] = [
+  'X',
+  'NEWS',
+  'FILINGS',
+  'MEDIA',
+];
+
+const MY_SOURCES: readonly Schema<'MySource'>[] = ['X'];
+
+// thesisSourceList reads a comma-separated list of sources; "none" is the
+// empty list, which turns every one of them off.
+function thesisSourceList<T extends string>(
+  raw: string,
+  allowed: readonly T[],
+  flag: string,
+  command: string
+): T[] {
+  if (raw.trim().toLowerCase() === 'none') return [];
+  const items = raw.split(',').map((item) => item.trim());
+  if (items.some((item) => item === '')) {
+    throw new CliUsageError(
+      `--${flag} must not contain empty sources; use none to turn them all off`,
+      'thesis'
+    );
+  }
+  return items.map((item) => enumFlag(item, allowed, flag, command));
+}
+
 function thesisSignalMinImportance(
   raw: string,
   flag: string,
@@ -4934,6 +4976,32 @@ export async function executeParsedCommand(
                     'min-importance',
                     command
                   ),
+          });
+        }
+        case 'sources': {
+          if (parsedCommand.path[2] === 'get') {
+            return flags.id === undefined
+              ? client.theses.lastSources()
+              : client.theses.sources(flags.id);
+          }
+          const command = 'thesis sources set';
+          const id = requireFlag(flags, 'id', command);
+          if (flags.alva === undefined && flags.mine === undefined) {
+            throw new CliUsageError(
+              'thesis sources set needs --alva or --mine',
+              'thesis'
+            );
+          }
+          // A merge patch: what is not given stays.
+          return client.theses.updateSources(id, {
+            alva:
+              flags.alva === undefined
+                ? undefined
+                : thesisSourceList(flags.alva, ALVA_SOURCES, 'alva', command),
+            mine:
+              flags.mine === undefined
+                ? undefined
+                : thesisSourceList(flags.mine, MY_SOURCES, 'mine', command),
           });
         }
         case 'set-signal-enabled':

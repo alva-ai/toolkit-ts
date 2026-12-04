@@ -139,7 +139,7 @@ Examples:
   alva for-you theses --cursor '<nextPageToken>'`,
   thesis: `Usage: alva thesis <subcommand> [options]
 
-Subcommands: list, related, asset-candidates, create, get, version get, signals, watchpoints, trade-mode get|set, proposals list|accept|decline, return, set-visibility, archive, star, unstar, set-signal-enabled, signal-preferences get|set, update, rewrite.
+Subcommands: list, related, asset-candidates, create, get, version get, signals, watchpoints, trade-mode get|set, proposals list|accept|decline, return, set-visibility, archive, star, unstar, set-signal-enabled, signal-preferences get|set, sources get|set, update, rewrite.
 
 Every subcommand prints the /api/v2 JSON: a Thesis {id, number, visibility,
 archived, author, research, currentVersion}, a ThesisVersion {id, number,
@@ -189,6 +189,13 @@ signal-preferences get [--id <id>] reads which Signals your Thesis shows
 (without --id: your last saved setting); signal-preferences set --id <id>
 [--kinds <kind,kind>] [--min-importance all|notable|major] changes only what is
 given, for every reader of that Thesis. Author only.
+sources get [--id <id>] reads where your Thesis's research looks (without --id:
+your last saved setting): alva is Alva's channels (x, news, filings, media),
+mine the kinds of your own sources (x: the accounts you follow or added in
+Alva). sources set --id <id> [--alva <x,news,filings,media|none>]
+[--mine <x|none>] changes only what is given; at least one source must stay
+on; turning mine on reads only posts from then on. Author only. Adding or
+removing your own accounts is done in the Alva app, not the CLI.
 return --id <id> [--detail] reads the Thesis return (fractions; --detail adds
 each Update's positions with their weight and the allocation: the current
 target shares and cash, not drifted with prices).

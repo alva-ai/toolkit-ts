@@ -180,6 +180,38 @@
         ],
         "type": "object"
       },
+      "AlvaSource": {
+        "enum": [
+          "X",
+          "NEWS",
+          "FILINGS",
+          "MEDIA"
+        ],
+        "type": "string"
+      },
+      "AlvaXCounts": {
+        "properties": {
+          "accounts": {
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "followed": {
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "accounts",
+          "followed"
+        ],
+        "type": "object"
+      },
       "ArchiveInput": {
         "additionalProperties": false,
         "properties": {
@@ -5950,6 +5982,12 @@
           "currency"
         ],
         "type": "object"
+      },
+      "MySource": {
+        "enum": [
+          "X"
+        ],
+        "type": "string"
       },
       "NarrativeChange": {
         "properties": {
@@ -12717,6 +12755,54 @@
           "return",
           "tracking"
         ],
+        "type": "object"
+      },
+      "ThesisSources": {
+        "properties": {
+          "alva": {
+            "items": {
+              "$ref": "#/components/schemas/AlvaSource"
+            },
+            "type": "array"
+          },
+          "alvaX": {
+            "$ref": "#/components/schemas/AlvaXCounts"
+          },
+          "mine": {
+            "items": {
+              "$ref": "#/components/schemas/MySource"
+            },
+            "type": "array"
+          },
+          "mySources": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "alva",
+          "alvaX",
+          "mine",
+          "mySources"
+        ],
+        "type": "object"
+      },
+      "ThesisSourcesPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "alva": {
+            "items": {
+              "$ref": "#/components/schemas/AlvaSource"
+            },
+            "type": "array"
+          },
+          "mine": {
+            "items": {
+              "$ref": "#/components/schemas/MySource"
+            },
+            "type": "array"
+          }
+        },
         "type": "object"
       },
       "ThesisToFollow": {
@@ -19749,6 +19835,26 @@
         }
       }
     },
+    "/me/thesis-sources": {
+      "get": {
+        "description": "Requires content:read.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThesisSources"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/me/today-deck": {
       "get": {
         "description": "Requires channel:read.",
@@ -22582,6 +22688,83 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SignalList"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/theses/{thesisId}/sources": {
+      "get": {
+        "description": "Requires content:read.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thesisId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThesisID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThesisSources"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "patch": {
+        "description": "Requires content:write.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thesisId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThesisID"
+            }
+          },
+          {
+            "description": "A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "pattern": "^(\"[!#-\\[\\]-~]{1,255}\"|[!#-\\[\\]-~]{1,255})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/merge-patch+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThesisSourcesPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThesisSources"
                 }
               }
             },

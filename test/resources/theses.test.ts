@@ -476,6 +476,32 @@ describe('ThesesResource writes', () => {
     expect(fake.calls[2].body).toEqual({ minImportance: 'MAJOR' });
   });
 
+  it('reads and patches the sources setting', async () => {
+    const setting = v2('ThesisSources', {
+      alva: ['NEWS'],
+      mine: ['X'],
+      alvaX: { accounts: 312, followed: null },
+      mySources: 7,
+    });
+    fake = fakeV2({
+      [`GET /theses/${THESIS}/sources`]: () => setting,
+      'GET /me/thesis-sources': () => setting,
+      [`PATCH /theses/${THESIS}/sources`]: () => setting,
+    });
+
+    await expect(client().theses.sources(THESIS)).resolves.toEqual(setting);
+    await expect(client().theses.lastSources()).resolves.toEqual(setting);
+    await expect(
+      client().theses.updateSources(THESIS, { mine: ['X'] })
+    ).resolves.toEqual(setting);
+    expect(fake.calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+      `GET /theses/${THESIS}/sources`,
+      'GET /me/thesis-sources',
+      `PATCH /theses/${THESIS}/sources`,
+    ]);
+    expect(fake.calls[2].body).toEqual({ mine: ['X'] });
+  });
+
   it('pauses and resumes Signal research', async () => {
     fake = fakeV2({
       [`POST /theses/${THESIS}/research/pause`]: () => aThesis(),

@@ -5011,6 +5011,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/thesis-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires content:read. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThesisSources"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/today-deck": {
         parameters: {
             query?: never;
@@ -7853,6 +7890,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/theses/{thesisId}/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires content:read. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    thesisId: components["schemas"]["ThesisID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThesisSources"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Requires content:write. */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string. */
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    thesisId: components["schemas"]["ThesisID"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/merge-patch+json": components["schemas"]["ThesisSourcesPatch"];
+                };
+            };
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThesisSources"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        trace?: never;
+    };
     "/theses/{thesisId}/unarchive": {
         parameters: {
             query?: never;
@@ -8525,6 +8631,14 @@ export interface components {
         AllowanceList: {
             items: components["schemas"]["Allowance"][];
             nextPageToken: string | null;
+        };
+        /** @enum {string} */
+        AlvaSource: "X" | "NEWS" | "FILINGS" | "MEDIA";
+        AlvaXCounts: {
+            /** Format: int32 */
+            accounts: number | null;
+            /** Format: int32 */
+            followed: number | null;
         };
         ArchiveInput: {
             expectedVersionId: components["schemas"]["ThesisVersionID"];
@@ -9700,6 +9814,8 @@ export interface components {
             amount: components["schemas"]["Decimal"] | null;
             currency: string;
         };
+        /** @enum {string} */
+        MySource: "X";
         NarrativeChange: {
             asOf: components["schemas"]["Date"] | null;
             generatedAt: components["schemas"]["DateTime"] | null;
@@ -11000,6 +11116,17 @@ export interface components {
         ThesisReturnInfo: {
             return: components["schemas"]["ThesisReturn"] | null;
             tracking: components["schemas"]["ReturnTracking"];
+        };
+        ThesisSources: {
+            alva: components["schemas"]["AlvaSource"][];
+            alvaX: components["schemas"]["AlvaXCounts"];
+            mine: components["schemas"]["MySource"][];
+            /** Format: int32 */
+            mySources: number;
+        };
+        ThesisSourcesPatch: {
+            alva?: components["schemas"]["AlvaSource"][];
+            mine?: components["schemas"]["MySource"][];
         };
         ThesisToFollow: {
             thesisId: components["schemas"]["ThesisID"];

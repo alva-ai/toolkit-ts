@@ -215,6 +215,10 @@ export const EMBEDDED_COMMAND_DEFINITIONS: readonly EmbeddedCommandDefinition[] 
     route('thesis signal-preferences set', 'thesis signal-preferences set', {
       values: ['id', 'kinds', 'min-importance'],
     }),
+    route('thesis sources get', 'thesis sources get', { values: ['id'] }),
+    route('thesis sources set', 'thesis sources set', {
+      values: ['id', 'alva', 'mine'],
+    }),
     route('thesis update', 'thesis update', {
       values: [
         'id',

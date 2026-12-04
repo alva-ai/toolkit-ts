@@ -390,6 +390,42 @@ export class ThesesResource {
     );
   }
 
+  /**
+   * Where one of the caller's Theses looks for Signals: `alva`, Alva's
+   * channels, and `mine`, the kinds of the caller's own sources (X: the
+   * accounts they follow or added in Alva), with the counts the setting
+   * shows. Author of a user-created Thesis only.
+   */
+  async sources(id: string): Promise<Schema<'ThesisSources'>> {
+    return this.client._v2Request('GET', v2Path`/theses/${id}/sources`);
+  }
+
+  /**
+   * The sources setting the caller last saved. Clients may prefill a new
+   * Thesis with it; `create` does not, so a Thesis created here reads every
+   * Alva channel and none of the caller's own sources.
+   */
+  async lastSources(): Promise<Schema<'ThesisSources'>> {
+    return this.client._v2Request('GET', '/me/thesis-sources');
+  }
+
+  /**
+   * Changes where a Thesis looks and records it as the caller's last choice:
+   * a merge patch, so an absent member keeps its value and a list replaces
+   * the stored one. The result must read at least one source. Turning a
+   * kind of `mine` on reads posts indexed from then on, never earlier ones.
+   */
+  async updateSources(
+    id: string,
+    patch: Schema<'ThesisSourcesPatch'>,
+    options: ThesisWriteOptions = {}
+  ): Promise<Schema<'ThesisSources'>> {
+    return this.client._v2Request('PATCH', v2Path`/theses/${id}/sources`, {
+      body: patch,
+      idempotencyKey: options.idempotencyKey,
+    });
+  }
+
   /** Rewrites a Thesis text; nothing is saved. */
   async rewrite(
     input: Schema<'RewriteInput'>,
