@@ -263,6 +263,8 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
   command('thesis signal-preferences set', {
     values: ['id', 'kinds', 'min-importance'],
   }),
+  command('thesis sources get', { values: ['id'] }),
+  command('thesis sources set', { values: ['id', 'alva', 'mine'] }),
   command('thesis update', {
     values: [
       'id',

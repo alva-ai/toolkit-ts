@@ -210,6 +210,72 @@ for (const [name, dispatch] of RUNTIMES) {
       expect(fake.calls).toHaveLength(3);
     });
 
+    it('reads the sources setting and patches only what is given', async () => {
+      const setting = {
+        alva: ['NEWS'],
+        mine: ['X'],
+        alvaX: { accounts: 312, followed: null },
+        mySources: 7,
+      };
+      fake = fakeV2({
+        [`GET /theses/${THESIS}/sources`]: () => setting,
+        'GET /me/thesis-sources': () => setting,
+        [`PATCH /theses/${THESIS}/sources`]: () => setting,
+      });
+
+      await expect(
+        dispatch(client(), ['thesis', 'sources', 'get', '--id', THESIS])
+      ).resolves.toEqual(setting);
+      await dispatch(client(), ['thesis', 'sources', 'get']);
+      await dispatch(client(), [
+        'thesis',
+        'sources',
+        'set',
+        '--id',
+        THESIS,
+        '--mine',
+        'x',
+      ]);
+      await dispatch(client(), [
+        'thesis',
+        'sources',
+        'set',
+        '--id',
+        THESIS,
+        '--alva',
+        'news, filings',
+        '--mine',
+        'none',
+      ]);
+      expect(fake.calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+        `GET /theses/${THESIS}/sources`,
+        'GET /me/thesis-sources',
+        `PATCH /theses/${THESIS}/sources`,
+        `PATCH /theses/${THESIS}/sources`,
+      ]);
+      expect(fake.calls[2].body).toEqual({ mine: ['X'] });
+      expect(fake.calls[3].body).toEqual({
+        alva: ['NEWS', 'FILINGS'],
+        mine: [],
+      });
+
+      await expect(
+        dispatch(client(), ['thesis', 'sources', 'set', '--id', THESIS])
+      ).rejects.toThrow('needs --alva or --mine');
+      await expect(
+        dispatch(client(), [
+          'thesis',
+          'sources',
+          'set',
+          '--id',
+          THESIS,
+          '--mine',
+          'rss',
+        ])
+      ).rejects.toBeInstanceOf(CliUsageError);
+      expect(fake.calls).toHaveLength(4);
+    });
+
     it.each([
       [
         'a stance on an asset not in --entity-ids',

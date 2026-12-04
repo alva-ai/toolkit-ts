@@ -31,6 +31,20 @@
         ],
         "type": "string"
       },
+      "AddSignalSourcesResponse": {
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/SignalSourceAddResult"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
       "AgentQuestion": {
         "properties": {
           "header": {
@@ -177,6 +191,38 @@
         "required": [
           "items",
           "nextPageToken"
+        ],
+        "type": "object"
+      },
+      "AlvaSource": {
+        "enum": [
+          "X",
+          "NEWS",
+          "FILINGS",
+          "MEDIA"
+        ],
+        "type": "string"
+      },
+      "AlvaXCounts": {
+        "properties": {
+          "accounts": {
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "followed": {
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "accounts",
+          "followed"
         ],
         "type": "object"
       },
@@ -2094,6 +2140,125 @@
         ],
         "type": "string"
       },
+      "ConditionEvidence": {
+        "properties": {
+          "degree": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvidenceDegree"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourcePublishedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sourcePublisher": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceSpeaker": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceTitle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unconfirmed": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "degree",
+          "quote",
+          "sourcePublishedAt",
+          "sourcePublisher",
+          "sourceSpeaker",
+          "sourceTitle",
+          "sourceUrl",
+          "unconfirmed"
+        ],
+        "type": "object"
+      },
+      "ConditionFigure": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scale": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/FigureUnit"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "previous",
+          "scale",
+          "text",
+          "unit",
+          "value"
+        ],
+        "type": "object"
+      },
       "ConditionKind": {
         "enum": [
           "NUMERIC",
@@ -3717,6 +3882,14 @@
         ],
         "type": "object"
       },
+      "EvidenceDegree": {
+        "enum": [
+          "MET",
+          "PARTLY_MET",
+          "UNKNOWN"
+        ],
+        "type": "string"
+      },
       "ExecutionOrigin": {
         "enum": [
           "EXTERNAL",
@@ -4370,6 +4543,16 @@
           "AGENT_DETECTED",
           "USER_REPORTED",
           "SYSTEM_DETECTED"
+        ],
+        "type": "string"
+      },
+      "FigureUnit": {
+        "enum": [
+          "AMOUNT",
+          "PERCENT",
+          "MULTIPLE",
+          "COUNT",
+          "UNKNOWN"
         ],
         "type": "string"
       },
@@ -5951,6 +6134,12 @@
         ],
         "type": "object"
       },
+      "MySource": {
+        "enum": [
+          "X"
+        ],
+        "type": "string"
+      },
       "NarrativeChange": {
         "properties": {
           "asOf": {
@@ -6278,6 +6467,16 @@
               }
             ]
           },
+          "sources": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ThesisSourcesInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "tickers": {
             "items": {
               "type": "string"
@@ -6327,6 +6526,21 @@
           "PRIVATE"
         ],
         "type": "string"
+      },
+      "NewVisual": {
+        "additionalProperties": false,
+        "properties": {
+          "points": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "visual": {
+            "description": "Any JSON value: the chart is the TodayVisual v1 contract, which Backend's validator owns and checks; it passes through as JSON."
+          }
+        },
+        "type": "object"
       },
       "NotificationAction": {
         "properties": {
@@ -7893,6 +8107,16 @@
         ],
         "type": "string"
       },
+      "PremiseEffect": {
+        "enum": [
+          "CONFIRMS",
+          "WEAKENS",
+          "MIXED",
+          "UNRELATED",
+          "UNKNOWN"
+        ],
+        "type": "string"
+      },
       "Problem": {
         "properties": {
           "code": {
@@ -7974,6 +8198,7 @@
                   "THESIS_WEIGHTS_INCOMPLETE",
                   "TOPIC_MATERIALS_CLAIMED",
                   "UNSUPPORTED_MEDIA_TYPE",
+                  "VISUAL_REJECTED",
                   "X_SCOPE_REVOKED",
                   "X_TOKEN_REVOKED"
                 ],
@@ -8519,6 +8744,16 @@
           "reasoning": {
             "type": "string"
           },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RebalanceReview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "state": {
             "$ref": "#/components/schemas/RebalanceProposalState"
           },
@@ -8547,6 +8782,7 @@
           "importance",
           "mode",
           "reasoning",
+          "review",
           "state",
           "thesisId",
           "versionId"
@@ -8587,6 +8823,49 @@
           "UNKNOWN"
         ],
         "type": "string"
+      },
+      "RebalanceReview": {
+        "properties": {
+          "next": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewStep"
+            },
+            "type": "array"
+          },
+          "premise": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewPremise"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "view": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "watchpoints": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewWatchpoint"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "next",
+          "premise",
+          "view",
+          "watchpoints"
+        ],
+        "type": "object"
       },
       "RegisterFunctionBody": {
         "additionalProperties": false,
@@ -8991,6 +9270,175 @@
           "UNKNOWN"
         ],
         "type": "string"
+      },
+      "ReviewCondition": {
+        "properties": {
+          "assetId": {
+            "$ref": "#/components/schemas/AssetID"
+          },
+          "comparison": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConditionComparison"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "direction": {
+            "$ref": "#/components/schemas/Stance"
+          },
+          "event": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "metric": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConditionMetric"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "symbol": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weight": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "assetId",
+          "comparison",
+          "direction",
+          "event",
+          "metric",
+          "symbol",
+          "threshold",
+          "weight"
+        ],
+        "type": "object"
+      },
+      "ReviewPremise": {
+        "properties": {
+          "effect": {
+            "$ref": "#/components/schemas/PremiseEffect"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "effect",
+          "text"
+        ],
+        "type": "object"
+      },
+      "ReviewStep": {
+        "properties": {
+          "condition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewCondition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ReviewStepKind"
+          },
+          "text": {
+            "type": "string"
+          },
+          "watchpoint": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "condition",
+          "kind",
+          "text",
+          "watchpoint"
+        ],
+        "type": "object"
+      },
+      "ReviewStepKind": {
+        "enum": [
+          "UPDATE_TEXT",
+          "CHANGE_STANCE",
+          "SET_CONDITION",
+          "REVIEW_WATCHPOINT",
+          "WAIT",
+          "NEXT_PREMISE",
+          "INVALIDATION",
+          "NONE",
+          "UNKNOWN"
+        ],
+        "type": "string"
+      },
+      "ReviewView": {
+        "properties": {
+          "holds": {
+            "$ref": "#/components/schemas/ViewHolds"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "holds",
+          "text"
+        ],
+        "type": "object"
+      },
+      "ReviewWatchpoint": {
+        "properties": {
+          "effect": {
+            "$ref": "#/components/schemas/WatchpointEffect"
+          },
+          "label": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "effect",
+          "label",
+          "text"
+        ],
+        "type": "object"
       },
       "Rewrite": {
         "properties": {
@@ -9555,6 +10003,20 @@
         "pattern": "^sdk_partition_0[0-9a-hjkmnp-tv-z]+$",
         "type": "string",
         "x-alva-id-type": "SdkPartition"
+      },
+      "SearchSignalSourcesResponse": {
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/SignalSourceCandidate"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "candidates"
+        ],
+        "type": "object"
       },
       "SearchWarning": {
         "properties": {
@@ -10266,6 +10728,111 @@
         ],
         "type": "object"
       },
+      "SignalSourceAddOutcome": {
+        "enum": [
+          "WILL_ADD",
+          "ADDED",
+          "ALREADY_MINE",
+          "IN_ALVA",
+          "NOT_ACCEPTED",
+          "PROTECTED",
+          "UNAVAILABLE",
+          "NOT_FOUND",
+          "INVALID",
+          "OVER_LIMIT"
+        ],
+        "type": "string"
+      },
+      "SignalSourceAddResult": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SignalSourceCandidate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "input": {
+            "type": "string"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/SignalSourceAddOutcome"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SignalSourceReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourcePoolEntry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "account",
+          "input",
+          "outcome",
+          "reason",
+          "source"
+        ],
+        "type": "object"
+      },
+      "SignalSourceCandidate": {
+        "properties": {
+          "avatarUrl": {
+            "type": "string"
+          },
+          "bio": {
+            "type": "string"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/XAccountID"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SignalSourceCandidateStatus"
+          }
+        },
+        "required": [
+          "avatarUrl",
+          "bio",
+          "handle",
+          "id",
+          "name",
+          "status"
+        ],
+        "type": "object"
+      },
+      "SignalSourceCandidateStatus": {
+        "enum": [
+          "NEW",
+          "IN_MY_POOL_SELECTED",
+          "IN_MY_POOL_PENDING",
+          "NOT_ACCEPTED",
+          "SELECTED_ELSEWHERE",
+          "IN_ALVA"
+        ],
+        "type": "string"
+      },
       "SignalSourcePublisher": {
         "properties": {
           "domain": {
@@ -10279,6 +10846,107 @@
           "domain",
           "name"
         ],
+        "type": "object"
+      },
+      "SignalSourceReason": {
+        "enum": [
+          "NOT_INVESTING",
+          "LOW_QUALITY",
+          "UNAVAILABLE",
+          "OTHER"
+        ],
+        "type": "string"
+      },
+      "SignalSourceStatus": {
+        "enum": [
+          "SELECTED",
+          "PENDING",
+          "NOT_ACCEPTED"
+        ],
+        "type": "string"
+      },
+      "SignalSourceSummary": {
+        "properties": {
+          "pendingCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "selectedCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "sync": {
+            "$ref": "#/components/schemas/SignalSourceSync"
+          },
+          "syncedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "totalCount": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pendingCount",
+          "selectedCount",
+          "sync",
+          "syncedAt",
+          "totalCount"
+        ],
+        "type": "object"
+      },
+      "SignalSourceSync": {
+        "enum": [
+          "NONE",
+          "QUEUED",
+          "OK",
+          "FAILED",
+          "UNAUTHORIZED"
+        ],
+        "type": "string"
+      },
+      "SignalSourceToAdd": {
+        "additionalProperties": false,
+        "properties": {
+          "handle": {
+            "type": "string"
+          },
+          "xAccountId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/XAccountID"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "SignalSourcesToAdd": {
+        "additionalProperties": false,
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/SignalSourceToAdd"
+            },
+            "type": "array"
+          },
+          "text": {
+            "type": "string"
+          },
+          "validateOnly": {
+            "type": "boolean"
+          }
+        },
         "type": "object"
       },
       "SignalStance": {
@@ -10628,6 +11296,69 @@
         "required": [
           "kind",
           "ref"
+        ],
+        "type": "object"
+      },
+      "SourcePoolEntry": {
+        "properties": {
+          "fromFollow": {
+            "type": "boolean"
+          },
+          "fromManual": {
+            "type": "boolean"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/XAccountID"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SignalSourceReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/SignalSourceStatus"
+          }
+        },
+        "required": [
+          "fromFollow",
+          "fromManual",
+          "handle",
+          "id",
+          "name",
+          "reason",
+          "status"
+        ],
+        "type": "object"
+      },
+      "SourcePoolEntryList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SourcePoolEntry"
+            },
+            "type": "array"
+          },
+          "nextPageToken": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextPageToken"
         ],
         "type": "object"
       },
@@ -11458,6 +12189,17 @@
         "required": [
           "linkPath",
           "targetPath"
+        ],
+        "type": "object"
+      },
+      "SyncSignalSourcesResponse": {
+        "properties": {
+          "sync": {
+            "$ref": "#/components/schemas/SignalSourceSync"
+          }
+        },
+        "required": [
+          "sync"
         ],
         "type": "object"
       },
@@ -12719,6 +13461,72 @@
         ],
         "type": "object"
       },
+      "ThesisSources": {
+        "properties": {
+          "alva": {
+            "items": {
+              "$ref": "#/components/schemas/AlvaSource"
+            },
+            "type": "array"
+          },
+          "alvaX": {
+            "$ref": "#/components/schemas/AlvaXCounts"
+          },
+          "mine": {
+            "items": {
+              "$ref": "#/components/schemas/MySource"
+            },
+            "type": "array"
+          },
+          "mySources": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "alva",
+          "alvaX",
+          "mine",
+          "mySources"
+        ],
+        "type": "object"
+      },
+      "ThesisSourcesInput": {
+        "additionalProperties": false,
+        "properties": {
+          "alva": {
+            "items": {
+              "$ref": "#/components/schemas/AlvaSource"
+            },
+            "type": "array"
+          },
+          "mine": {
+            "items": {
+              "$ref": "#/components/schemas/MySource"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "ThesisSourcesPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "alva": {
+            "items": {
+              "$ref": "#/components/schemas/AlvaSource"
+            },
+            "type": "array"
+          },
+          "mine": {
+            "items": {
+              "$ref": "#/components/schemas/MySource"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "ThesisToFollow": {
         "additionalProperties": false,
         "properties": {
@@ -13936,6 +14744,15 @@
         ],
         "type": "string"
       },
+      "ViewHolds": {
+        "enum": [
+          "YES",
+          "WEAKER",
+          "NO",
+          "UNKNOWN"
+        ],
+        "type": "string"
+      },
       "Visibility": {
         "enum": [
           "PUBLIC",
@@ -13943,6 +14760,17 @@
           "PAID"
         ],
         "type": "string"
+      },
+      "Visual": {
+        "properties": {
+          "tag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tag"
+        ],
+        "type": "object"
       },
       "Wallet": {
         "properties": {
@@ -14058,6 +14886,22 @@
               "null"
             ]
           },
+          "evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConditionEvidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "figures": {
+            "items": {
+              "$ref": "#/components/schemas/ConditionFigure"
+            },
+            "type": "array"
+          },
           "id": {
             "$ref": "#/components/schemas/ThesisWatchpointConditionID"
           },
@@ -14071,6 +14915,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/ConditionMetric"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "observedBarAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
               },
               {
                 "type": "null"
@@ -14123,10 +14977,13 @@
           "comparison",
           "decision",
           "event",
+          "evidence",
+          "figures",
           "id",
           "kind",
           "label",
           "metric",
+          "observedBarAt",
           "observedValue",
           "state",
           "symbol",
@@ -14134,6 +14991,15 @@
           "triggeredAt"
         ],
         "type": "object"
+      },
+      "WatchpointEffect": {
+        "enum": [
+          "CLOSER",
+          "FURTHER",
+          "MOOT",
+          "UNKNOWN"
+        ],
+        "type": "string"
       },
       "WatchpointOrigin": {
         "enum": [
@@ -19642,6 +20508,193 @@
         }
       }
     },
+    "/me/signal-sources": {
+      "get": {
+        "description": "Requires social:read.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "pageSize",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageToken",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcePoolEntryList"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "post": {
+        "description": "Requires social:write.",
+        "parameters": [
+          {
+            "description": "A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "pattern": "^(\"[!#-\\[\\]-~]{1,255}\"|[!#-\\[\\]-~]{1,255})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignalSourcesToAdd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddSignalSourcesResponse"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/me/signal-sources/search": {
+      "get": {
+        "description": "Requires social:read.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchSignalSourcesResponse"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/me/signal-sources/summary": {
+      "get": {
+        "description": "Requires social:read.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignalSourceSummary"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/me/signal-sources/sync": {
+      "post": {
+        "description": "Requires social:write.",
+        "parameters": [
+          {
+            "description": "A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "pattern": "^(\"[!#-\\[\\]-~]{1,255}\"|[!#-\\[\\]-~]{1,255})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncSignalSourcesResponse"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/me/signal-sources/{xAccountId}": {
+      "delete": {
+        "description": "Requires social:write.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "xAccountId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/XAccountID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/me/tasks": {
       "get": {
         "description": "Requires automation:read.",
@@ -19738,6 +20791,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SignalPreferences"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/me/thesis-sources": {
+      "get": {
+        "description": "Requires content:read.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThesisSources"
                 }
               }
             },
@@ -22593,6 +23666,83 @@
         }
       }
     },
+    "/theses/{thesisId}/sources": {
+      "get": {
+        "description": "Requires content:read.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thesisId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThesisID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThesisSources"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "patch": {
+        "description": "Requires content:write.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thesisId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThesisID"
+            }
+          },
+          {
+            "description": "A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "pattern": "^(\"[!#-\\[\\]-~]{1,255}\"|[!#-\\[\\]-~]{1,255})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/merge-patch+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ThesisSourcesPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThesisSources"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/theses/{thesisId}/unarchive": {
       "post": {
         "description": "Requires content:write.",
@@ -22809,18 +23959,6 @@
     "/thesis-research/reads": {
       "post": {
         "description": "Requires research:read.",
-        "parameters": [
-          {
-            "description": "A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": true,
-            "schema": {
-              "pattern": "^(\"[!#-\\[\\]-~]{1,255}\"|[!#-\\[\\]-~]{1,255})$",
-              "type": "string"
-            }
-          }
-        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -22853,7 +23991,7 @@
         "description": "Requires content:write.",
         "parameters": [
           {
-            "description": "A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string.",
+            "description": "A unique key of this request, the same on every retry: a retry runs again without repeating the effect, and the key is refused for any other request for 1 hour. Send a UUIDv4 as an RFC 9651 string.",
             "in": "header",
             "name": "Idempotency-Key",
             "required": true,
@@ -23118,6 +24256,48 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Upload"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/visuals": {
+      "post": {
+        "description": "Requires research:read.",
+        "parameters": [
+          {
+            "description": "A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "pattern": "^(\"[!#-\\[\\]-~]{1,255}\"|[!#-\\[\\]-~]{1,255})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewVisual"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Visual"
                 }
               }
             },
