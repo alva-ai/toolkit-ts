@@ -291,9 +291,15 @@ JSON.stringify(...).`,
   'data-skills': `Usage: alva data-skills <subcommand>
 
 Subcommands:
+  discover <query> [--context <text>]
   list
   summary <skill-name>
-  endpoint <skill-name> <endpoint-file>`,
+  endpoint <skill-name> <endpoint-file>
+
+discover asks Arrays which endpoints answer a one-sentence data need and
+prints their documents and skill rules. NEEDS_CLARIFICATION: restate the query
+with instrument, measure and window, or ask the user. NO_MATCH/UNSUPPORTED:
+confirm with list/summary.`,
 
   skillhub: `Usage: alva skillhub <subcommand>
 

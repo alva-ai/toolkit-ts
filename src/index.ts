@@ -179,6 +179,8 @@ export type {
   ChannelGroupSubscriptionMutationResponse,
 } from './types.js';
 export type {
+  DataSkillsDiscoverResult,
+  DataSkillsDiscovery,
   SkillDoc,
   SkillEndpointMetadata,
   SkillEndpointTier,

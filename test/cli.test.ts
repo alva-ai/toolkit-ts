@@ -344,6 +344,11 @@ function makeClient(
   client.dataSkills.endpoint = vi
     .fn()
     .mockResolvedValue({ name: 'x', description: '', content: '' });
+  client.dataSkills.discover = vi.fn().mockResolvedValue({
+    result: 'MATCH',
+    endpoints: [{ endpoint: 'macro/vix.md', content: 'VIX doc' }],
+    skills: [{ skill: 'macro', content: 'macro rules' }],
+  });
   client.playbookSkills.list = vi
     .fn()
     .mockResolvedValue({ items: [], nextPageToken: null });
@@ -4110,7 +4115,7 @@ describe('help-text drift guard', () => {
     playbooks: ['trending'],
     secrets: ['create', 'list', 'get', 'update', 'delete'],
     sdk: ['doc', 'partitions', 'partition-summary'],
-    'data-skills': ['list', 'summary', 'endpoint'],
+    'data-skills': ['list', 'summary', 'endpoint', 'discover'],
     skillhub: ['list', 'tags', 'get', 'file'],
     comments: ['create', 'pin', 'unpin'],
     feedback: ['submit'],
@@ -4162,6 +4167,91 @@ describe('help-text drift guard', () => {
 });
 
 describe('data-skills dispatch', () => {
+  it('dispatches data-skills discover with the query and context', async () => {
+    const client = makeClient();
+    const out = await dispatch(client, [
+      'data-skills',
+      'discover',
+      'VIX latest level',
+      '--context',
+      'daily close',
+    ]);
+    expect(client.dataSkills.discover).toHaveBeenCalledWith({
+      query: 'VIX latest level',
+      context: 'daily close',
+    });
+    expect(out).toBe(
+      'MATCH: macro/vix.md\n\n## Endpoint macro/vix.md\n\nVIX doc\n\n' +
+        '## Shared rules of macro\n\nmacro rules\n'
+    );
+  });
+
+  it('returns the raw discovery with --json', async () => {
+    const client = makeClient();
+    const out = await dispatch(client, [
+      'data-skills',
+      'discover',
+      'q',
+      '--json',
+    ]);
+    expect(client.dataSkills.discover).toHaveBeenCalledWith({
+      query: 'q',
+      context: undefined,
+    });
+    expect(out).toEqual({
+      result: 'MATCH',
+      endpoints: [{ endpoint: 'macro/vix.md', content: 'VIX doc' }],
+      skills: [{ skill: 'macro', content: 'macro rules' }],
+    });
+  });
+
+  it('prints the next step for a discovery without a match', async () => {
+    const client = makeClient();
+    client.dataSkills.discover = vi
+      .fn()
+      .mockResolvedValue({ result: 'NO_MATCH', endpoints: [], skills: [] });
+    const out = await dispatch(client, ['data-skills', 'discover', 'q']);
+    expect(out).toMatch(/^NO_MATCH\n\n.*alva data-skills list/su);
+  });
+
+  it('refuses discover with an Arrays endpoint override', async () => {
+    const client = new AlvaClient({
+      apiKey: 'test-key',
+      arraysBaseUrl: 'https://data-tools.stg.space.id',
+    });
+    client.dataSkills.discover = vi.fn();
+    await expect(
+      dispatch(client, ['data-skills', 'discover', 'q'])
+    ).rejects.toSatisfy(
+      (err: unknown) =>
+        err instanceof CliUsageError &&
+        err.command === 'data-skills' &&
+        /does not apply/u.test(err.message)
+    );
+    expect(client.dataSkills.discover).not.toHaveBeenCalled();
+    for (const origin of [
+      'https://data-tools.prd.space.id/',
+      'https://data-tools.prd.arrays.org',
+    ]) {
+      const prd = new AlvaClient({ apiKey: 'test-key', arraysBaseUrl: origin });
+      prd.dataSkills.discover = vi
+        .fn()
+        .mockResolvedValue({ result: 'NO_MATCH', endpoints: [], skills: [] });
+      await dispatch(prd, ['data-skills', 'discover', 'q']);
+      expect(prd.dataSkills.discover).toHaveBeenCalled();
+    }
+  });
+
+  it('throws when data-skills discover has no query', async () => {
+    const client = makeClient();
+    await expect(
+      dispatch(client, ['data-skills', 'discover'])
+    ).rejects.toSatisfy(
+      (err: unknown) =>
+        err instanceof CliUsageError && err.command === 'data-skills'
+    );
+  });
+
   it('throws CliUsageError when data-skills has no subcommand', async () => {
     const client = makeClient();
     await expect(dispatch(client, ['data-skills'])).rejects.toSatisfy(

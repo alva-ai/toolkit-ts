@@ -1,6 +1,6 @@
 import type { FeedDeliveryQuery } from '../resources/notifications.js';
 import type { ListThesesParams } from '../resources/theses.js';
-import { AlvaClient } from '../client.js';
+import { AlvaClient, DEFAULT_ARRAYS_BASE_URL } from '../client.js';
 import { AlvaError, CliUsageError } from '../error.js';
 import { DECIMAL_PATTERN, type Schema, type V2Query } from '../platformApi.js';
 import { allPages } from './pages.js';
@@ -15,6 +15,7 @@ import {
   formatSkillsList,
   formatSkillSummary,
   formatSkillEndpoint,
+  formatSkillsDiscovery,
 } from './dataSkillsFormat.js';
 import {
   formatPlaybookSkillGet,
@@ -126,7 +127,7 @@ Commands:
   secrets     Secret management (create, list, get, update, delete)
   sdk         SDK documentation (doc, partitions, partition-summary)
   skillhub    Playbook skills (list, tags, get, file)
-  data-skills Data-skill documentation from the Arrays backend (list, summary, endpoint)
+  data-skills Data-skill documentation from the Arrays backend (discover, list, summary, endpoint)
   comments    Playbook comments (create, pin, unpin)
   notification-history  Feed notification delivery history (list-feed)
   notification-preferences  Notification preferences (list, enable-session-completed, disable-session-completed)
@@ -1243,26 +1244,44 @@ Examples:
 
   'data-skills': `Usage: alva data-skills <subcommand> [args]
 
-Browse the Arrays backend's data-skill documentation. These endpoints are
-public — no Alva credentials required.
+Browse the Arrays backend's data-skill documentation. list, summary and
+endpoint are public — no Alva credentials required. discover needs Alva
+credentials: it runs in your Jagent runtime with your Arrays JWT and uses no
+Alva credits.
 
 Subcommands:
+  discover <query>                Ask Arrays which endpoints answer a data need;
+                                  prints their current documents and their
+                                  skills' shared rules
   list                            List all available data skills
   summary <skill>                 Get the endpoints table for a skill
   endpoint <skill> <file>         Get full documentation for a specific endpoint
 
 Flags:
   --json             Emit raw JSON instead of the readable rendering (for scripting / jq)
+  --context <text>   discover: detail the query leaves out (optional)
+
+discover: write the query as one sentence of what data, for which instrument
+or entity, over which window. Do not paste the user's message. The result is
+MATCH (documents follow), NEEDS_CLARIFICATION (restate the query with the
+instrument, measure and window, or ask the user if their request is
+ambiguous), NO_MATCH or UNSUPPORTED (confirm with list/summary before saying
+Arrays lacks the data).
 
 Output: by default, summary/endpoint print the skill's markdown content directly,
 and list prints a name → description summary. Pass --json to get the raw JSON
 shape (same as before this CLI version) for piping into jq or other tools.
 
 Global override:
-  --arrays-endpoint <url>   Arrays backend URL (or ARRAYS_ENDPOINT env)
+  --arrays-endpoint <url>   Arrays backend URL for list, summary and endpoint
+                            (or ARRAYS_ENDPOINT env)
                             Default: https://data-tools.prd.space.id
+                            discover always calls https://data-tools.prd.arrays.org
+                            and refuses a non-PRD override
 
 Examples:
+  alva data-skills discover "NVDA insider sales over the last 90 days"
+  alva data-skills discover "US CPI year over year, monthly, last 2 years" --json
   alva data-skills list
   alva data-skills list --json
   alva data-skills summary <skill>
@@ -5718,6 +5737,25 @@ export async function executeParsedCommand(
           const file = positionals[1]!;
           const result = await client.dataSkills.endpoint({ name, file });
           return asJson ? result : formatSkillEndpoint(result);
+        }
+        case 'discover': {
+          // discover always calls PRD Arrays; refuse an override rather than
+          // send the query to an environment the caller did not choose.
+          const arraysOrigin = client.arraysBaseUrl.replace(/\/+$/u, '');
+          if (
+            arraysOrigin !== DEFAULT_ARRAYS_BASE_URL &&
+            arraysOrigin !== 'https://data-tools.prd.arrays.org'
+          ) {
+            throw new CliUsageError(
+              `data-skills discover always calls PRD Arrays; the --arrays-endpoint / ARRAYS_ENDPOINT override does not apply. Unset it, or use list/summary/endpoint against that endpoint.`,
+              'data-skills'
+            );
+          }
+          const query = positionals[0]!;
+          const context =
+            typeof flags['context'] === 'string' ? flags['context'] : undefined;
+          const result = await client.dataSkills.discover({ query, context });
+          return asJson ? result : formatSkillsDiscovery(result);
         }
         default:
           throw new CliUsageError(

@@ -310,6 +310,11 @@ export const EMBEDDED_COMMAND_DEFINITIONS: readonly EmbeddedCommandDefinition[] 
       booleans: ['json'],
       positionals: ['skill name'],
     }),
+    route('data-skills discover', 'data-skills discover', {
+      booleans: ['json'],
+      values: ['context'],
+      positionals: ['query'],
+    }),
     route('data-skills endpoint', 'data-skills endpoint', {
       booleans: ['json'],
       positionals: ['skill name', 'endpoint file'],

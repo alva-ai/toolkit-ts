@@ -1,4 +1,8 @@
-import type { SkillSummary, SkillDoc } from '../resources/dataSkills.js';
+import type {
+  DataSkillsDiscovery,
+  SkillSummary,
+  SkillDoc,
+} from '../resources/dataSkills.js';
 
 export function formatSkillsList(payload: { skills: SkillSummary[] }): string {
   const skills = payload.skills ?? [];
@@ -83,5 +87,33 @@ export function formatSkillEndpoint(doc: SkillDoc): string {
   }
   sections.push('---');
   sections.push((doc.content ?? '').trimEnd());
+  return sections.join('\n\n') + '\n';
+}
+
+const DISCOVERY_NEXT_STEP: Record<
+  Exclude<DataSkillsDiscovery['result'], 'MATCH'>,
+  string
+> = {
+  NEEDS_CLARIFICATION:
+    'Arrays needs a clearer query: name the instrument, the measure and the window, or ask the user if their request is ambiguous.',
+  NO_MATCH:
+    'Arrays found no endpoint. Confirm with `alva data-skills list` and the summary of each skill that could hold the data before saying it is missing.',
+  UNSUPPORTED:
+    'Arrays reports the need as unsupported. Confirm with `alva data-skills list` and the summary of each skill that could hold the data before saying it is missing.',
+};
+
+export function formatSkillsDiscovery(payload: DataSkillsDiscovery): string {
+  if (payload.result !== 'MATCH') {
+    return `${payload.result}\n\n${DISCOVERY_NEXT_STEP[payload.result]}\n`;
+  }
+  const sections: string[] = [
+    `MATCH: ${payload.endpoints.map((e) => e.endpoint).join(', ')}`,
+  ];
+  for (const endpoint of payload.endpoints) {
+    sections.push(`## Endpoint ${endpoint.endpoint}`, endpoint.content.trim());
+  }
+  for (const skill of payload.skills) {
+    sections.push(`## Shared rules of ${skill.skill}`, skill.content.trim());
+  }
   return sections.join('\n\n') + '\n';
 }
