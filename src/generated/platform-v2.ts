@@ -4905,190 +4905,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/me/signal-sources": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Requires social:read. */
-        get: {
-            parameters: {
-                query?: {
-                    pageSize?: number;
-                    pageToken?: string;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["SourcePoolEntryList"];
-                    };
-                };
-                default: components["responses"]["Problem"];
-            };
-        };
-        put?: never;
-        /** @description Requires social:write. */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string. */
-                    "Idempotency-Key"?: string;
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["SignalSourceToAdd"];
-                };
-            };
-            responses: {
-                /** @description OK. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["SourcePoolEntry"];
-                    };
-                };
-                default: components["responses"]["Problem"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/me/signal-sources/search": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Requires social:read. */
-        get: {
-            parameters: {
-                query: {
-                    q: string;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["SearchSignalSourcesResponse"];
-                    };
-                };
-                default: components["responses"]["Problem"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/me/signal-sources/summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Requires social:read. */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["SignalSourceSummary"];
-                    };
-                };
-                default: components["responses"]["Problem"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/me/signal-sources/sync": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** @description Requires social:write. */
-        post: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string. */
-                    "Idempotency-Key"?: string;
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["SyncSignalSourcesResponse"];
-                    };
-                };
-                default: components["responses"]["Problem"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/me/tasks": {
         parameters: {
             query?: never;
@@ -7592,75 +7408,6 @@ export interface paths {
         };
         trace?: never;
     };
-    "/theses/{thesisId}/my-sources": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description Requires content:read. */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    thesisId: components["schemas"]["ThesisID"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MySources"];
-                    };
-                };
-                default: components["responses"]["Problem"];
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** @description Requires content:write. */
-        patch: {
-            parameters: {
-                query?: never;
-                header?: {
-                    /** @description A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string. */
-                    "Idempotency-Key"?: string;
-                };
-                path: {
-                    thesisId: components["schemas"]["ThesisID"];
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/merge-patch+json": components["schemas"]["MySourcesPatch"];
-                };
-            };
-            responses: {
-                /** @description OK. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MySources"];
-                    };
-                };
-                default: components["responses"]["Problem"];
-            };
-        };
-        trace?: never;
-    };
     "/theses/{thesisId}/overview": {
         parameters: {
             query?: never;
@@ -9700,6 +9447,8 @@ export interface components {
             archived: boolean;
             authorId: components["schemas"]["ProfileID"] | null;
             id: components["schemas"]["ThesisID"];
+            /** Format: int64 */
+            number: number;
             summary: string;
             title: string;
         };
@@ -9950,12 +9699,6 @@ export interface components {
         Money: {
             amount: components["schemas"]["Decimal"] | null;
             currency: string;
-        };
-        MySources: {
-            enabled: boolean;
-        };
-        MySourcesPatch: {
-            enabled?: boolean;
         };
         NarrativeChange: {
             asOf: components["schemas"]["Date"] | null;
@@ -10648,9 +10391,6 @@ export interface components {
         ScheduleStatus: "ACTIVE" | "PAUSED" | "COMPLETED" | "FAILED";
         /** @description The ID of a SdkPartition. */
         SdkPartitionID: string;
-        SearchSignalSourcesResponse: {
-            candidates: components["schemas"]["SignalSourceCandidate"][];
-        };
         SearchWarning: {
             path: string;
             reason: string;
@@ -10747,6 +10487,8 @@ export interface components {
             id: components["schemas"]["SignalID"];
             informationKind: string;
             name: string | null;
+            /** Format: int64 */
+            number: number;
             publishedAt: components["schemas"]["DateTime"] | null;
             quoteSpeaker: components["schemas"]["SignalQuoteSpeaker"] | null;
             source: components["schemas"]["SignalSource"];
@@ -10795,37 +10537,9 @@ export interface components {
             type: string;
             url: string | null;
         };
-        SignalSourceCandidate: {
-            avatarUrl: string;
-            bio: string;
-            handle: string;
-            id: components["schemas"]["XAccountID"];
-            name: string;
-            status: components["schemas"]["SignalSourceCandidateStatus"];
-        };
-        /** @enum {string} */
-        SignalSourceCandidateStatus: "NEW" | "IN_MY_POOL_SELECTED" | "IN_MY_POOL_PENDING" | "NOT_ACCEPTED" | "SELECTED_ELSEWHERE";
         SignalSourcePublisher: {
             domain: string;
             name: string;
-        };
-        /** @enum {string} */
-        SignalSourceReason: "NOT_INVESTING" | "LOW_QUALITY" | "UNAVAILABLE" | "OTHER";
-        /** @enum {string} */
-        SignalSourceStatus: "SELECTED" | "PENDING" | "NOT_ACCEPTED";
-        SignalSourceSummary: {
-            /** Format: int32 */
-            pendingCount: number;
-            /** Format: int32 */
-            selectedCount: number;
-            sync: components["schemas"]["SignalSourceSync"];
-            syncedAt: components["schemas"]["DateTime"] | null;
-        };
-        /** @enum {string} */
-        SignalSourceSync: "NONE" | "QUEUED" | "OK" | "FAILED" | "UNAUTHORIZED";
-        SignalSourceToAdd: {
-            handle?: string;
-            xAccountId?: components["schemas"]["XAccountID"] | null;
         };
         /** @enum {string} */
         SignalStance: "SUPPORTS" | "REFUTES" | "MIXED" | "UNKNOWN";
@@ -10896,19 +10610,6 @@ export interface components {
             ref: string;
             title?: string | null;
             url?: string;
-        };
-        SourcePoolEntry: {
-            fromFollow: boolean;
-            fromManual: boolean;
-            handle: string;
-            id: components["schemas"]["XAccountID"];
-            name: string;
-            reason: components["schemas"]["SignalSourceReason"] | null;
-            status: components["schemas"]["SignalSourceStatus"];
-        };
-        SourcePoolEntryList: {
-            items: components["schemas"]["SourcePoolEntry"][];
-            nextPageToken: string | null;
         };
         /** @enum {string} */
         SourceType: "NEWS" | "X" | "REDDIT" | "YOUTUBE" | "PODCAST" | "EARNINGS" | "FILING" | "WEB" | "MARKET_DATA" | "UNKNOWN";
@@ -11071,9 +10772,6 @@ export interface components {
         SymlinkRequest: {
             linkPath: string;
             targetPath: string;
-        };
-        SyncSignalSourcesResponse: {
-            sync: components["schemas"]["SignalSourceSync"];
         };
         /** @enum {string} */
         TargetAutomationStatus: "ACTIVE" | "PAUSED" | "UNSPECIFIED";

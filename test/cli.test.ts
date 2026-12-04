@@ -10,7 +10,7 @@ import {
 } from '../src/cli/index.js';
 import { dispatch as dispatchEmbedded } from '../src/cli/embeddedDispatch.js';
 import { AlvaClient } from '../src/client.js';
-import { CliUsageError } from '../src/error.js';
+import { AlvaError, CliUsageError } from '../src/error.js';
 import { allowance } from './billingV2.js';
 import { FUNCTION, functionInvocation, playbookFunction } from './runtimeV2.js';
 import { aPlaybook } from './contentV2.js';
@@ -61,7 +61,12 @@ import {
   aSchedule,
 } from './automationV2.js';
 import { fakeV2 } from './fakeV2.js';
-import { aPlaybookFollow, aSubscription } from './socialV2.js';
+import {
+  aGroupChange,
+  aGroupChat,
+  aPlaybookFollow,
+  aSubscription,
+} from './socialV2.js';
 
 vi.mock('fs', async (importOriginal) => {
   const actual = (await importOriginal()) as Record<string, unknown>;
@@ -129,6 +134,9 @@ function makeClient(
   client.user.me = vi
     .fn()
     .mockResolvedValue(aMe({ toolkitMinVersion: '0.1.0' }));
+  client.user.originSession = vi
+    .fn()
+    .mockResolvedValue({ id: 'session_0grp', channelId: null });
   client.fs.read = vi.fn().mockResolvedValue(fileContent('hello'));
   client.fs.stat = vi.fn().mockResolvedValue({ name: 'f', sizeBytes: 0 });
   client.fs.readdir = vi.fn().mockResolvedValue({ entries: [] });
@@ -276,17 +284,12 @@ function makeClient(
   client.subscriptions.unfollowPlaybook = vi
     .fn()
     .mockResolvedValue(aPlaybookFollow({ following: false }));
-  client.v1.subscriptions.subscribeFeed = vi.fn().mockResolvedValue({
-    subscription: {
-      target: { type: 'FEED', id: '42' },
-      created_at_ms: 1700000000000,
-      updated_at_ms: 1700000000000,
-    },
-    feed_path: '/alva/home/alice/feeds/btc-ema',
-  });
-  client.v1.subscriptions.unsubscribeFeed = vi
+  client.subscriptions.subscribeFeed = vi
     .fn()
-    .mockResolvedValue({ ok: true });
+    .mockResolvedValue({ subscriptions: [aSubscription()] });
+  client.subscriptions.unsubscribeFeed = vi
+    .fn()
+    .mockResolvedValue({ automationId: 'automation_0abc' });
   client.subscriptions.subscribeBatch = vi
     .fn()
     .mockResolvedValue({ subscriptions: [aSubscription()] });
@@ -375,9 +378,9 @@ function makeClient(
   client.comments.create = vi.fn().mockResolvedValue(COMMENT);
   client.comments.pin = vi.fn().mockResolvedValue(COMMENT);
   client.comments.unpin = vi.fn().mockResolvedValue(COMMENT);
-  client.v1.notifications.listFeed = vi
+  client.notifications.listFeed = vi
     .fn()
-    .mockResolvedValue({ items: [], next_cursor: '', feed_path: '~/f' });
+    .mockResolvedValue({ items: [aDelivery()], nextPageToken: null });
   client.notificationPreferences.get = vi
     .fn()
     .mockResolvedValue({ sessionCompleted: null });
@@ -385,18 +388,15 @@ function makeClient(
     .fn()
     .mockResolvedValue({ sessionCompleted: false });
   client.feedback.submit = vi.fn().mockResolvedValue(aFeedback());
-  client.v1.channelGroupSubscriptions.context = vi
+  client.channelGroupSubscriptions.groupChat = vi
     .fn()
-    .mockResolvedValue({ subscriptions: [] });
-  client.v1.channelGroupSubscriptions.list = vi
+    .mockResolvedValue(aGroupChat());
+  client.channelGroupSubscriptions.subscribe = vi
     .fn()
-    .mockResolvedValue({ subscriptions: [] });
-  client.v1.channelGroupSubscriptions.subscribe = vi
+    .mockResolvedValue(aGroupChange());
+  client.channelGroupSubscriptions.unsubscribe = vi
     .fn()
-    .mockResolvedValue({ ok: true, subscriptions: [] });
-  client.v1.channelGroupSubscriptions.unsubscribe = vi
-    .fn()
-    .mockResolvedValue({ ok: true, subscriptions: [] });
+    .mockResolvedValue(aGroupChange());
   client.remix.save = vi.fn().mockResolvedValue(aPlaybook());
   client.functions.register = vi.fn().mockResolvedValue(playbookFunction());
   client.functions.list = vi.fn().mockResolvedValue({
@@ -438,6 +438,30 @@ describe('CLI dispatch', () => {
       { path: '~/f' },
       { range: undefined }
     );
+  });
+
+  it('keyless mode reads files and Playbooks on /api/v2, not the v1 public fallback', async () => {
+    const fake = fakeV2({
+      'GET /fs/read': () =>
+        new Response('hello', {
+          status: 200,
+          headers: { 'content-type': 'text/plain' },
+        }),
+      'GET /playbooks': () => ({ items: [], nextPageToken: null }),
+    });
+    try {
+      const client = new AlvaClient({ baseUrl: 'http://127.0.0.1:4318' });
+      expect(await dispatch(client, ['fs', 'read', '--path', '~/f'])).toBe(
+        'hello'
+      );
+      await dispatch(client, ['playbooks', 'trending', '--json']);
+      expect(fake.calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+        'GET /fs/read',
+        'GET /playbooks',
+      ]);
+    } finally {
+      fake.restore();
+    }
   });
 
   it('fs read turns --offset and --size into one byte range', async () => {
@@ -883,13 +907,35 @@ describe('CLI dispatch', () => {
     ]);
   });
 
-  it('secrets get reads the value through client.v1', async () => {
+  it('secrets get reads the value by name through client.secrets', async () => {
     const client = makeClient();
-    expect(await dispatch(client, ['secrets', 'get', '--name', 'K'])).toEqual({
-      name: 'K',
-      value: 'V',
+    client.secrets.getByName = vi
+      .fn()
+      .mockResolvedValue({ ...aSecret(), value: 'V' });
+    expect(await dispatch(client, ['secrets', 'get', '--name', 'KEY'])).toEqual(
+      { ...aSecret(), value: 'V' }
+    );
+    expect(client.secrets.getByName).toHaveBeenCalledWith('KEY');
+    expect(client.v1.secrets.get).not.toHaveBeenCalled();
+  });
+
+  it('secrets get reads /api/v2 without a credential on a run route', async () => {
+    const fake = fakeV2({
+      'GET /me/secrets': () => ({ items: [aSecret()], nextPageToken: null }),
+      'GET /me/secrets/secret_0k1/value': () => ({ value: 'V' }),
     });
-    expect(client.v1.secrets.get).toHaveBeenCalledWith({ name: 'K' });
+    try {
+      const client = new AlvaClient({ baseUrl: 'http://127.0.0.1:4318' });
+      expect(
+        await dispatch(client, ['secrets', 'get', '--name', 'KEY'])
+      ).toEqual({ ...aSecret(), value: 'V' });
+      expect(fake.calls).toHaveLength(2);
+      for (const call of fake.calls) {
+        expect(Object.keys(call.headers)).not.toContain('X-Alva-Api-Key');
+      }
+    } finally {
+      fake.restore();
+    }
   });
 
   it('secrets delete finds the Secret ID by name', async () => {
@@ -2592,24 +2638,9 @@ components: {}
     });
   });
 
-  it('dispatches notification-history list-feed', async () => {
+  it('dispatches notification-history list-feed to the /api/v2 deliveries of the named automation', async () => {
     const client = makeClient();
-    vi.mocked(client.v1.notifications.listFeed).mockResolvedValueOnce({
-      items: [
-        {
-          id: '1',
-          event_type: 'feed_alert_ready',
-          user_id: '7',
-          channel: 'telegram',
-          status: 'sent',
-          created_at: 1777355703,
-          feed_id: '42',
-        },
-      ],
-      next_cursor: '',
-      feed_path: '~/f',
-    });
-    const result = (await dispatch(client, [
+    const result = await dispatch(client, [
       'notification-history',
       'list-feed',
       '--username',
@@ -2618,20 +2649,27 @@ components: {}
       'btc-ema',
       '--delivery-provider',
       'telegram',
+      '--status',
+      'sent',
       '--since',
       '2023-11-14T22:13:20Z',
-    ])) as { items: Array<Record<string, unknown>> };
-    expect(client.v1.notifications.listFeed).toHaveBeenCalledWith({
-      username: 'alice',
-      name: 'btc-ema',
-      channel: 'telegram',
-      status: undefined,
-      since_time: 1700000000,
-      first: undefined,
-      cursor: undefined,
-    });
-    expect(result.items[0]).toMatchObject({ delivery_provider: 'telegram' });
-    expect(result.items[0]!.channel).toBeUndefined();
+      '--first',
+      '5',
+      '--cursor',
+      'c1',
+    ]);
+    expect(client.notifications.listFeed).toHaveBeenCalledWith(
+      'alice',
+      'btc-ema',
+      {
+        deliveryProvider: 'telegram',
+        status: 'SENT',
+        since: '2023-11-14T22:13:20.000Z',
+        pageSize: 5,
+        pageToken: 'c1',
+      }
+    );
+    expect(result).toEqual({ items: [aDelivery()], nextPageToken: null });
   });
 
   it('rejects the legacy notification-history --channel flag', async () => {
@@ -2650,7 +2688,7 @@ components: {}
     ).rejects.toThrow(
       /--channel is no longer supported.*use --delivery-provider/
     );
-    expect(client.v1.notifications.listFeed).not.toHaveBeenCalled();
+    expect(client.notifications.listFeed).not.toHaveBeenCalled();
   });
 
   it('refuses a Unix-seconds notification-history --since, naming the change', async () => {
@@ -2669,7 +2707,7 @@ components: {}
     ).rejects.toThrow(
       /--since takes an RFC 3339 time .* since toolkit 1\.0; Unix timestamps are no longer accepted/
     );
-    expect(client.v1.notifications.listFeed).not.toHaveBeenCalled();
+    expect(client.notifications.listFeed).not.toHaveBeenCalled();
   });
 
   it('dispatches notification-preferences list', async () => {
@@ -2775,7 +2813,7 @@ components: {}
     await expect(
       dispatch(client, ['channel', 'group-subscriptions', 'list'])
     ).rejects.toThrow("Unknown command: 'channel'");
-    expect(client.v1.channelGroupSubscriptions.list).not.toHaveBeenCalled();
+    expect(client.channelGroupSubscriptions.groupChat).not.toHaveBeenCalled();
   });
 
   it('rejects the removed screenshot command', async () => {
@@ -3177,6 +3215,38 @@ describe('whoami', () => {
     });
   });
 
+  // A sandbox run's ALVA_ENDPOINT: the path is the route's capability.
+  const LOOPBACK_ROUTE = 'http://127.0.0.1:4318/0b5e7a3c-route';
+
+  it('prints a loopback route endpoint as its origin', async () => {
+    const client = makeClient();
+    const result = (await dispatch(client, ['whoami'], {
+      profile: 'default',
+      baseUrl: LOOPBACK_ROUTE,
+    })) as Record<string, unknown>;
+    expect((result._meta as Record<string, unknown>).endpoint).toBe(
+      'http://127.0.0.1:4318'
+    );
+    expect(JSON.stringify(result)).not.toContain('0b5e7a3c');
+  });
+
+  it('keeps the route path out of the login command of a loopback profile', async () => {
+    const client = makeClient();
+    client.user.me = vi
+      .fn()
+      .mockRejectedValue(
+        new AlvaError('INSUFFICIENT_PERMISSION', 'Forbidden', 403)
+      );
+    const result = (await dispatch(client, ['whoami'], {
+      baseUrl: LOOPBACK_ROUTE,
+      keyPermissions: ['market:read'],
+    })) as Record<string, unknown>;
+    expect(result._note).toContain(
+      'alva auth login --base-url http://127.0.0.1:4318 --permissions account:read,market:read'
+    );
+    expect(JSON.stringify(result)).not.toContain('0b5e7a3c');
+  });
+
   it('defaults meta profile to "default"', async () => {
     const client = makeClient();
     const result = (await dispatch(client, ['whoami'])) as Record<
@@ -3214,6 +3284,121 @@ describe('whoami', () => {
     expect(result.id).toBeDefined();
     expect(result.username).toBe('alice');
   });
+
+  const ARRAYS_JWT = {
+    exists: true,
+    expiresAt: '2027-01-15T08:00:00.000Z',
+    renewalNeeded: false,
+    tier: 'PRO',
+  };
+
+  it('shows the account and _meta of a full-access key, with no note', async () => {
+    const client = makeClient();
+    const result = await dispatch(client, ['whoami'], {
+      profile: 'default',
+      baseUrl: 'https://api-llm.prd.alva.ai',
+      cliVersion: '9.9.9',
+    });
+    expect(result).toEqual({
+      ...aMe({ toolkitMinVersion: '0.1.0' }),
+      _meta: {
+        profile: 'default',
+        endpoint: 'https://api-llm.prd.alva.ai',
+        arrays_jwt: ARRAYS_JWT,
+      },
+    });
+  });
+
+  it('shows the account and _meta.key of a limited key that holds account:read', async () => {
+    const client = makeClient();
+    const result = await dispatch(client, ['whoami'], {
+      cliVersion: '9.9.9',
+      keyPermissions: ['account:read', 'market:read'],
+      keyExpiresAt: '2027-03-01T00:00:00Z',
+    });
+    expect(result).toEqual({
+      ...aMe({ toolkitMinVersion: '0.1.0' }),
+      _meta: {
+        profile: 'default',
+        endpoint: client.baseUrl,
+        arrays_jwt: ARRAYS_JWT,
+        key: {
+          permissions: ['account:read', 'market:read'],
+          expiresAt: '2027-03-01T00:00:00Z',
+        },
+      },
+    });
+  });
+
+  it('shows _meta.key and a note when a limited key lacks account:read', async () => {
+    const client = makeClient();
+    client.user.me = vi
+      .fn()
+      .mockRejectedValue(
+        new AlvaError(
+          'INSUFFICIENT_PERMISSION',
+          'Requires account:read.',
+          403,
+          undefined,
+          { requiredPermission: 'account:read' }
+        )
+      );
+    const result = await dispatch(client, ['whoami'], {
+      profile: 'stg',
+      baseUrl: 'https://api-llm.stg.alva.ai',
+      // Older than any toolkitMinVersion: the check needs the account.
+      cliVersion: '0.0.1',
+      keyPermissions: ['market:read'],
+      keyExpiresAt: '2027-03-01T00:00:00Z',
+      keyAuthUrl: 'https://stg.alva.xyz',
+    });
+    // Resolves (exit 0) with no account fields and no version warning.
+    expect(result).toEqual({
+      _meta: {
+        profile: 'stg',
+        endpoint: 'https://api-llm.stg.alva.ai',
+        arrays_jwt: ARRAYS_JWT,
+        key: {
+          permissions: ['market:read'],
+          expiresAt: '2027-03-01T00:00:00Z',
+        },
+      },
+      _note:
+        'The key is valid, but your identity is unavailable. This key lacks account:read. Sign in again to add it: alva auth login --profile stg --auth-url https://stg.alva.xyz --base-url https://api-llm.stg.alva.ai --permissions account:read,market:read',
+    });
+  });
+
+  it('names the missing permission without a login command when the profile stored no permissions', async () => {
+    const client = makeClient();
+    client.user.me = vi
+      .fn()
+      .mockRejectedValue(
+        new AlvaError('INSUFFICIENT_PERMISSION', 'Forbidden', 403)
+      );
+    client.arraysJwt.status = vi.fn().mockRejectedValue(new Error('network'));
+    const result = await dispatch(client, ['whoami']);
+    expect(result).toEqual({
+      _meta: { profile: 'default', endpoint: client.baseUrl },
+      _note:
+        'The key is valid, but your identity is unavailable. This key lacks account:read.',
+    });
+  });
+
+  it.each([
+    ['UNAUTHENTICATED', 401],
+    ['PERMISSION_DENIED', 403],
+    ['INTERNAL', 500],
+  ])(
+    'still fails when the account read fails with %s',
+    async (code, status) => {
+      const client = makeClient();
+      const error = new AlvaError(code, 'refused', status);
+      client.user.me = vi.fn().mockRejectedValue(error);
+      await expect(
+        dispatch(client, ['whoami'], { keyPermissions: ['market:read'] })
+      ).rejects.toBe(error);
+    }
+  );
 });
 
 describe('handleConfigure', () => {
@@ -3674,7 +3859,7 @@ describe('help text', () => {
     expect(result.text).toContain('--automation <owner/name>');
     expect(result.text).toContain('--automation-ids <a,b>');
     expect(result.text).toContain('--delivery-provider <name>');
-    expect(result.text).toContain('Alva channel ID');
+    expect(result.text).toContain('Alva Channel ID, channel_0…');
     expect(result.text).not.toContain('--channel <name>');
     expect(result.text).toContain('preferences');
   });
@@ -4840,31 +5025,40 @@ describe('CLI dispatch — FEED alerts and playbook follows (mono-meta#584 W3)',
 
   it('lists current group alerts through the explicit group subcommand', async () => {
     const client = makeClient('123', 'channel_group');
-    vi.mocked(client.v1.channelGroupSubscriptions.list).mockResolvedValueOnce({
-      subscriptions: [
-        {
-          event_type: 'feed_alert_ready',
-          target: { type: 'feed', id: 42 },
-          subscribed_by_user_id: 7,
-          enabled: true,
-          created_at_ms: 1,
-          updated_at_ms: 1,
-        },
-      ],
-    });
+    vi.mocked(client.channelGroupSubscriptions.groupChat).mockResolvedValueOnce(
+      aGroupChat({
+        subscriptions: [
+          {
+            automationId: 'automation_0a',
+            eventType: 'feed_alert_ready',
+            subscribedByProfileId: 'profile_0p',
+            enabled: true,
+            createdAt: '2026-11-20T00:00:00Z',
+            updatedAt: '2026-11-20T00:00:00Z',
+          },
+        ],
+      })
+    );
     const result = await dispatch(client, ['alert', 'group', 'list']);
-    expect(client.v1.channelGroupSubscriptions.list).toHaveBeenCalledWith({
-      session_id: '123',
-    });
+    // The server resolves the origin session 123 to its Session ID.
+    expect(client.user.originSession).toHaveBeenCalled();
+    expect(client.channelGroupSubscriptions.groupChat).toHaveBeenCalledWith(
+      'session_0grp'
+    );
     expect(client.alerts.list).not.toHaveBeenCalled();
-    expect(result).toEqual(expect.stringContaining('1 group alert(s):'));
+    expect(result).toBe(
+      '1 group alert(s):\n\n• automation automation_0a  [enabled]\n    event: feed_alert_ready\n'
+    );
+    expect(
+      await dispatch(client, ['alert', 'group', 'list', '--json'])
+    ).toEqual(aGroupChat());
   });
 
   it('keeps the regular alert command personal inside a group session', async () => {
     const client = makeClient('123', 'channel_group');
     await dispatch(client, ['alert', 'list']);
     expect(client.alerts.list).toHaveBeenCalled();
-    expect(client.v1.channelGroupSubscriptions.list).not.toHaveBeenCalled();
+    expect(client.channelGroupSubscriptions.groupChat).not.toHaveBeenCalled();
   });
 
   it('dispatches alert follows with pagination flags', async () => {
@@ -4897,17 +5091,18 @@ describe('CLI dispatch — FEED alerts and playbook follows (mono-meta#584 W3)',
       '--automation',
       'alice/btc-ema',
     ]);
-    expect(client.v1.subscriptions.subscribeFeed).toHaveBeenCalledWith({
-      username: 'alice',
-      name: 'btc-ema',
-    });
-    expect(client.v1.subscriptions.unsubscribeFeed).toHaveBeenCalledWith({
-      username: 'alice',
-      name: 'btc-ema',
-    });
+    expect(client.subscriptions.subscribeFeed).toHaveBeenCalledWith(
+      'alice',
+      'btc-ema',
+      { channelId: undefined }
+    );
+    expect(client.subscriptions.unsubscribeFeed).toHaveBeenCalledWith(
+      'alice',
+      'btc-ema'
+    );
   });
 
-  it('dispatches name-addressed alert enable with an explicit channel id', async () => {
+  it('dispatches name-addressed alert enable with a Channel ID, 0 for the Agent channel', async () => {
     const client = makeClient();
 
     await dispatch(client, [
@@ -4916,15 +5111,63 @@ describe('CLI dispatch — FEED alerts and playbook follows (mono-meta#584 W3)',
       '--automation',
       'alice/btc-ema',
       '--channel-id',
-      '7',
+      'channel_0c',
+    ]);
+    await dispatch(client, [
+      'alert',
+      'enable',
+      '--automation',
+      'alice/btc-ema',
+      '--channel-id',
+      '0',
     ]);
 
-    expect(client.v1.subscriptions.subscribeFeed).toHaveBeenCalledWith({
-      username: 'alice',
-      name: 'btc-ema',
-      channelId: '7',
-    });
+    expect(client.subscriptions.subscribeFeed).toHaveBeenNthCalledWith(
+      1,
+      'alice',
+      'btc-ema',
+      { channelId: 'channel_0c' }
+    );
+    expect(client.subscriptions.subscribeFeed).toHaveBeenNthCalledWith(
+      2,
+      'alice',
+      'btc-ema',
+      { channelId: undefined }
+    );
     expect(client.alerts.enableBatch).not.toHaveBeenCalled();
+  });
+
+  it('refuses a channel number for --channel-id before any request', async () => {
+    const client = makeClient();
+    for (const target of [
+      ['--automation', 'alice/btc-ema'],
+      ['--automation-ids', 'automation_0a'],
+    ]) {
+      const error = await dispatch(client, [
+        'alert',
+        'enable',
+        ...target,
+        '--channel-id',
+        '44',
+      ]).catch((e: unknown) => e);
+      // Never steer an agent to the Agent channel: it meant another channel.
+      expect((error as Error).message).toMatch(
+        /^--channel-id takes a Channel ID \(channel_0…\) for 'alert enable', not a channel number: inside an Alva run, pass --channel-id current for the run's channel$/
+      );
+    }
+    await expect(
+      dispatch(client, [
+        'subscriptions',
+        'subscribe',
+        '--feed-ids',
+        'automation_0a',
+        '--channel-id',
+        '44',
+      ])
+    ).rejects.toThrow(/takes a Channel ID/);
+    expect(client.subscriptions.subscribeFeed).not.toHaveBeenCalled();
+    expect(client.alerts.enableBatch).not.toHaveBeenCalled();
+    expect(client.subscriptions.subscribeBatch).not.toHaveBeenCalled();
   });
 
   it('rejects flags that alert subcommands do not consume', async () => {
@@ -4950,7 +5193,7 @@ describe('CLI dispatch — FEED alerts and playbook follows (mono-meta#584 W3)',
     ).rejects.toThrow(/--channel-id is not supported for 'alert group list'/);
 
     expect(client.alerts.list).not.toHaveBeenCalled();
-    expect(client.v1.subscriptions.unsubscribeFeed).not.toHaveBeenCalled();
+    expect(client.subscriptions.unsubscribeFeed).not.toHaveBeenCalled();
     expect(client.alerts.disableBatch).not.toHaveBeenCalled();
   });
 
@@ -5002,27 +5245,23 @@ describe('CLI dispatch — FEED alerts and playbook follows (mono-meta#584 W3)',
       'group',
       'enable',
       '--automation-ids',
-      '42',
+      'automation_0a',
     ]);
     await dispatch(client, [
       'alert',
       'group',
       'disable',
       '--automation-ids',
-      '42',
+      'automation_0a',
     ]);
-    expect(client.v1.channelGroupSubscriptions.subscribe).toHaveBeenCalledWith({
-      session_id: '123',
-      target_type: 'feed',
-      target_id: '42',
-    });
-    expect(
-      client.v1.channelGroupSubscriptions.unsubscribe
-    ).toHaveBeenCalledWith({
-      session_id: '123',
-      target_type: 'feed',
-      target_id: '42',
-    });
+    expect(client.channelGroupSubscriptions.subscribe).toHaveBeenCalledWith(
+      'session_0grp',
+      'automation_0a'
+    );
+    expect(client.channelGroupSubscriptions.unsubscribe).toHaveBeenCalledWith(
+      'session_0grp',
+      'automation_0a'
+    );
     expect(client.alerts.enableBatch).not.toHaveBeenCalled();
     expect(client.alerts.disableBatch).not.toHaveBeenCalled();
   });
@@ -5035,9 +5274,9 @@ describe('CLI dispatch — FEED alerts and playbook follows (mono-meta#584 W3)',
         'group',
         'enable',
         '--automation-ids',
-        '42,43',
+        'automation_0a,automation_0b',
       ])
-    ).rejects.toThrow(/exactly one positive/);
+    ).rejects.toThrow(/exactly one --automation-ids value/);
     await expect(
       dispatch(client, [
         'alert',
@@ -5056,7 +5295,7 @@ describe('CLI dispatch — FEED alerts and playbook follows (mono-meta#584 W3)',
     await expect(dispatch(client, ['alert', 'group', 'list'])).rejects.toThrow(
       /only available inside an external IM-group sandbox/
     );
-    expect(client.v1.channelGroupSubscriptions.list).not.toHaveBeenCalled();
+    expect(client.channelGroupSubscriptions.groupChat).not.toHaveBeenCalled();
   });
 
   it('requires the attached group session id without accepting it as input', async () => {
@@ -5064,7 +5303,18 @@ describe('CLI dispatch — FEED alerts and playbook follows (mono-meta#584 W3)',
     await expect(dispatch(client, ['alert', 'group', 'list'])).rejects.toThrow(
       /current group session is unavailable/
     );
-    expect(client.v1.channelGroupSubscriptions.list).not.toHaveBeenCalled();
+    expect(client.channelGroupSubscriptions.groupChat).not.toHaveBeenCalled();
+  });
+
+  it('refuses a numeric feed ID for group alerts before any request', async () => {
+    const client = makeClient('123', 'channel_group');
+    await expect(
+      dispatch(client, ['alert', 'group', 'enable', '--automation-ids', '42'])
+    ).rejects.toThrow(
+      /takes an Automation ID .* numeric feed IDs are no longer accepted/
+    );
+    expect(client.user.originSession).not.toHaveBeenCalled();
+    expect(client.channelGroupSubscriptions.subscribe).not.toHaveBeenCalled();
   });
 
   it('does not accept an explicit session id for alert group commands', async () => {
@@ -5072,7 +5322,7 @@ describe('CLI dispatch — FEED alerts and playbook follows (mono-meta#584 W3)',
     await expect(
       dispatch(client, ['alert', 'group', 'list', '--session-id', '456'])
     ).rejects.toThrow(/does not accept --session-id/);
-    expect(client.v1.channelGroupSubscriptions.list).not.toHaveBeenCalled();
+    expect(client.channelGroupSubscriptions.groupChat).not.toHaveBeenCalled();
   });
 
   it('rejects playbook ids for alert batch mutations', async () => {
@@ -5083,24 +5333,9 @@ describe('CLI dispatch — FEED alerts and playbook follows (mono-meta#584 W3)',
     expect(client.alerts.disableBatch).not.toHaveBeenCalled();
   });
 
-  it('dispatches alert history by owner and name to /api/v1', async () => {
+  it('dispatches alert history by owner and name to /api/v2', async () => {
     const client = makeClient();
-    vi.mocked(client.v1.notifications.listFeed).mockResolvedValueOnce({
-      items: [
-        {
-          id: '1',
-          event_type: 'feed_alert_ready',
-          user_id: '7',
-          channel: 'web',
-          status: 'sent',
-          created_at: 1777355703,
-          feed_id: '42',
-        },
-      ],
-      next_cursor: '',
-      feed_path: '~/f',
-    });
-    const result = (await dispatch(client, [
+    const result = await dispatch(client, [
       'alert',
       'history',
       '--automation',
@@ -5115,18 +5350,19 @@ describe('CLI dispatch — FEED alerts and playbook follows (mono-meta#584 W3)',
       '5',
       '--cursor',
       'c1',
-    ])) as { items: Array<Record<string, unknown>> };
-    expect(client.v1.notifications.listFeed).toHaveBeenCalledWith({
-      username: 'alice',
-      name: 'btc-ema',
-      channel: 'web',
-      status: 'sent',
-      since_time: 1777355703,
-      first: 5,
-      cursor: 'c1',
-    });
-    expect(result.items[0]).toMatchObject({ delivery_provider: 'web' });
-    expect(result.items[0]!.channel).toBeUndefined();
+    ]);
+    expect(client.notifications.listFeed).toHaveBeenCalledWith(
+      'alice',
+      'btc-ema',
+      {
+        deliveryProvider: 'web',
+        status: 'SENT',
+        since: '2026-04-28T05:55:03.000Z',
+        pageSize: 5,
+        pageToken: 'c1',
+      }
+    );
+    expect(result).toEqual({ items: [aDelivery()], nextPageToken: null });
     expect(client.alerts.history).not.toHaveBeenCalled();
   });
 
@@ -5157,7 +5393,7 @@ describe('CLI dispatch — FEED alerts and playbook follows (mono-meta#584 W3)',
       pageToken: 'c1',
     });
     expect(result).toEqual({ items: [aDelivery()], nextPageToken: null });
-    expect(client.v1.notifications.listFeed).not.toHaveBeenCalled();
+    expect(client.notifications.listFeed).not.toHaveBeenCalled();
     await expect(
       dispatch(client, [
         'alert',
@@ -5184,7 +5420,7 @@ describe('CLI dispatch — FEED alerts and playbook follows (mono-meta#584 W3)',
     ).rejects.toThrow(
       /--channel is no longer supported.*use --delivery-provider/
     );
-    expect(client.v1.notifications.listFeed).not.toHaveBeenCalled();
+    expect(client.notifications.listFeed).not.toHaveBeenCalled();
   });
 
   it('dispatches alert preferences', async () => {
@@ -6434,7 +6670,7 @@ describe('CLI dispatch — broker', () => {
 
   it('still mints for a valid live stdin order without a retry control', async () => {
     const client = brokerClient({ envelope: {}, exit: 0 });
-    const stdin = '{\n  "account": "7",\n  "dryRun": false\n}\n';
+    const stdin = '{\n  "venue": "alpaca",\n  "dryRun": false\n}\n';
     await dispatchBrokerStdin(client, stdin);
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -390,27 +390,6 @@ export class ThesesResource {
     );
   }
 
-  /**
-   * Whether a Thesis's research also reads the selected accounts of its
-   * author's source pool (`x sources`). Author only.
-   */
-  async mySources(id: string): Promise<Schema<'MySources'>> {
-    return this.client._v2Request('GET', v2Path`/theses/${id}/my-sources`);
-  }
-
-  /**
-   * Turns "my sources" on or off. On reads posts indexed from then on, never
-   * earlier ones; turning it on again keeps the original moment. Author only.
-   */
-  async updateMySources(
-    id: string,
-    patch: Schema<'MySourcesPatch'>
-  ): Promise<Schema<'MySources'>> {
-    return this.client._v2Request('PATCH', v2Path`/theses/${id}/my-sources`, {
-      body: patch,
-    });
-  }
-
   /** Rewrites a Thesis text; nothing is saved. */
   async rewrite(
     input: Schema<'RewriteInput'>,
@@ -480,7 +459,7 @@ function notFound(): AlvaError {
 
 /**
  * A Thesis's web page, `<origin>/thesis/<number>`: the page takes the Thesis
- * number, not its ID. `webOrigin` is `webOriginFromApiBase(client.baseUrl)`.
+ * number, not its ID. `webOrigin` is `client.webOrigin`.
  */
 export function thesisUrl(thesis: Schema<'Thesis'>, webOrigin: string): string {
   return `${webOrigin}/thesis/${thesis.number}`;

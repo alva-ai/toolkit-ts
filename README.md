@@ -87,8 +87,8 @@ shapes as they are. CLIs and SDKs still on 0.x keep working against
   write: absent members carry over, `visibility` and `archived` included),
   `archive`/`unarchive(id, { expectedVersionId })`, `getVersion(versionId)`
   and `getVersionByNumber(number, versionNumber)`; `create()` returns the
-  `Thesis`, and `thesisUrl(thesis, webOriginFromApiBase(client.baseUrl))`
-  is its web page (was `url`). A Related read that is
+  `Thesis`, and `thesisUrl(thesis, client.webOrigin)` is its web page (was
+  `url`). A Related read that is
   being prepared throws reason `RELATED_THESES_GENERATING`; leaving paid
   visibility needs `confirmEndPaidRenewals`
   (`PAID_RENEWALS_END_CONFIRMATION_REQUIRED`). CLI `--entity-stances` takes
@@ -113,16 +113,20 @@ shapes as they are. CLIs and SDKs still on 0.x keep working against
   `deploy.getDispatch()`, and Channel schedules are
   `schedules.put(channelId, body)`, Session Inbox ones
   `schedules.putSession(body)`, both with a
-  `rule: { kind: 'AT' | 'EVERY' | 'CRON', ... }`. `steward` is
-  `client.v1.steward`.
+  `rule: { kind: 'AT' | 'EVERY' | 'CRON', ... }`. The push steward is
+  `client.steward` (`/api/v2/steward`, StewardDelivery and Digest IDs);
+  `client.v1.steward` is deprecated.
 - **Follows and alerts.** The watchlist takes Asset IDs
   (`follows.followAssets(ids)`; the CLI resolves tickers);
   `subscriptions.subscribeBatch({ automationIds })` and alert history
   `notifications.list({ automationId })` take Automation IDs. By owner and
-  name, use `client.v1.subscriptions` and `client.v1.notifications`.
+  name, 1.1 adds `subscriptions.subscribeFeed(owner, name)`,
+  `unsubscribeFeed(owner, name)` and `notifications.listFeed(owner, name)`
+  (`client.v1.subscriptions` and `client.v1.notifications` in 1.0).
 - **Account.** `user.me()` returns `Me`; secrets, service accounts,
-  feedback and notification preferences return their `/api/v2` schemas (a
-  secret's value: `client.v1.secrets.get`).
+  feedback and notification preferences return their `/api/v2` schemas. A
+  secret's value is `secrets.getByName(name)`: `/api/v2` under an Alva run's
+  execution token, `/api/v1` with an API key (`client.v1.secrets.get`).
 - **Errors.** `AlvaError` has `code`, `reason` (such as
   `IDEMPOTENCY_KEY_REUSED` or `INSUFFICIENT_CREDITS`), `type`, `status`,
   `message`, `requiredPermission`, `invalidParams` and `retryAfter`, read
@@ -183,7 +187,8 @@ alva auth login --read-only --expires-in 30                 # lifetime in days
 
 When such a key lacks a permission, the error carries `requiredPermission`
 and a `hint` with the `alva auth login --permissions ...` command that adds it.
-`alva whoami` shows the key's permissions and expiry under `_meta.key`, and
+`alva whoami` shows the key's permissions and expiry under `_meta.key` (for a
+key without `account:read`, with a `_note` in place of the account), and
 every command warns in the week before the key expires.
 
 Or, if you already have an API key from [alva.ai/apikey](https://alva.ai/apikey),
@@ -313,6 +318,22 @@ The CLI resolves config in this order:
 1. `--api-key` / `--base-url` flags
 2. `ALVA_API_KEY` / `ALVA_ENDPOINT` environment variables
 3. `~/.config/alva/config.json` (or `$XDG_CONFIG_HOME/alva/config.json`)
+
+Without a key, a base URL whose host is `127.0.0.1` or `localhost` is a
+sandbox run's loopback route (`ALVA_ENDPOINT=http://127.0.0.1:<port>/<route>`),
+which attaches the run's execution token itself: the CLI and SDK send no
+credential header and do not ask for a key (`client.brokered`). Any other base
+URL without a key fails with `UNAUTHENTICATED` before sending. `/api/v1` and
+GraphQL (`client.v1.*`) refuse a run's token with `CREDENTIAL_NOT_ACCEPTED`;
+every command agents use calls `/api/v2`, and `alva trading subscribe
+--execute-latest`, which only `/api/v1` serves, is refused in a run before
+sending.
+
+Printed and built links (Playbook and Thesis pages) use `ALVA_WEB_ORIGIN`
+(SDK: `webOrigin`) when it is an https origin on an Alva web host, such as
+`https://stg.alva.ai`. Otherwise the CLI on a loopback base URL takes the
+origin of `ALVA_ENV` (`prd` or `stg`), and any other base URL the origin it
+implies (`https://alva.ai` for an unrecognized host).
 
 ### Embedded CLI Dispatch
 
@@ -458,12 +479,12 @@ const response = await udf.call('analyze', { ticker: 'AAPL' });
 
 | Resource                           | Methods                                                                                                                                                                                                                                                                                                 |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `client.user`                      | `me()`                                                                                                                                                                                                                                                                                                  |
+| `client.user`                      | `me()`, `originSession()`                                                                                                                                                                                                                                                                               |
 | `client.fs`                        | `read()`, `write()`, `stat()`, `readdir()`, `mkdir()`, `remove()`, `rename()`, `copy()`, `symlink()`, `readlink()`, `chmod()`, `grant()`, `revoke()`                                                                                                                                                    |
 | `client.run`                       | `execute()`                                                                                                                                                                                                                                                                                             |
 | `client.deploy`                    | `create()`, `list()`, `get()`, `update()`, `delete()`, `pause()`, `resume()`, `trigger()`, `listRuns()`, `runStats()`, `getDispatch()`, `getRunLogs()`                                                                                                                                                  |
 | `client.schedules`                 | `list()`, `put()`, `pause()`, `resume()`, `delete()`, `listSession()`, `putSession()`, `pauseSession()`, `resumeSession()`, `deleteSession()`, `agentChannelId()`                                                                                                                                       |
-| `client.automation`                | `list()`, `inspect()`, `update()`, `stop()`, `resume()`, `delete()`, `publish()`, `delivery.get()`, `delivery.update()`                                                                                                                                                                                 |
+| `client.automation`                | `list()`, `inspect()`, `getByName()`, `update()`, `stop()`, `resume()`, `delete()`, `publish()`, `delivery.get()`, `delivery.update()`                                                                                                                                                                  |
 | `client.feed`                      | `list()`, `stop()`, `resume()`, `delete()`, `setVisibility()`                                                                                                                                                                                                                                           |
 | `client.release`                   | `feed()`, `playbookDraft()`, `playbook()`                                                                                                                                                                                                                                                               |
 | `client.playbooks`                 | `trending()`, `getByIds()`, `listByOwner()`, `listOwn()`, `get()`, `getBySlug()`, `update()`                                                                                                                                                                                                            |
@@ -475,24 +496,25 @@ const response = await udf.call('analyze', { ticker: 'AAPL' });
 | `client.companyNews`               | `create()`                                                                                                                                                                                                                                                                                              |
 | `client.x`                         | `status()`, `following()`, `posts()`                                                                                                                                                                                                                                                                    |
 | `client.follows`                   | `watchlist()`, `followCounts()`, `followAssets()`, `unfollowAsset()`, `unfollowAssets()`, `searchProfiles()`, `profiles()`, `followProfile()`, `unfollowProfile()`                                                                                                                                      |
-| `client.subscriptions`             | `followPlaybook()`, `unfollowPlaybook()`, `follows()`, `list()`, `subscribeBatch()`, `unsubscribe()`, `unsubscribeBatch()`                                                                                                                                                                              |
+| `client.subscriptions`             | `followPlaybook()`, `unfollowPlaybook()`, `follows()`, `list()`, `subscribeBatch()`, `subscribeFeed()`, `unsubscribe()`, `unsubscribeBatch()`, `unsubscribeAutomation()`, `unsubscribeFeed()`                                                                                                           |
 | `client.alerts`                    | `list()`, `follows()`, `enableBatch()`, `disableBatch()`, `history()`, `preferences()`, `updatePreferences()`                                                                                                                                                                                           |
-| `client.notifications`             | `list()`                                                                                                                                                                                                                                                                                                |
+| `client.notifications`             | `list()`, `listFeed()`                                                                                                                                                                                                                                                                                  |
 | `client.notificationPreferences`   | `get()`, `update()`                                                                                                                                                                                                                                                                                     |
-| `client.channelGroupSubscriptions` | `getGroupChatHistory()`                                                                                                                                                                                                                                                                                 |
+| `client.channelGroupSubscriptions` | `groupChat()`, `subscribe()`, `unsubscribe()`, `getGroupChatHistory()`                                                                                                                                                                                                                                  |
 | `client.portfolio`                 | `accounts()`, `snapshot()`, `activities()`                                                                                                                                                                                                                                                              |
 | `client.trading`                   | `orders()`, `placeOrders()`, `subscriptions()`, `subscribe()`, `unsubscribe()`, `equity()`, `riskRules()`, `updateRiskRules()`                                                                                                                                                                          |
 | `client.credits`                   | `wallet()`, `entries()`                                                                                                                                                                                                                                                                                 |
 | `client.functions`                 | `register()`, `list()`, `delete()`, `invoke()`, `getAllowance()`, `listAllowances()`, `createAllowance()`, `revokeAllowance()`                                                                                                                                                                          |
 | `client.arraysJwt`                 | `ensure()`, `status()`                                                                                                                                                                                                                                                                                  |
 | `client.dataSkills`                | `list()`, `summary()`, `endpoint()`                                                                                                                                                                                                                                                                     |
-| `client.secrets`                   | `create()`, `list()`, `update()`, `delete()`                                                                                                                                                                                                                                                            |
+| `client.secrets`                   | `create()`, `list()`, `value()`, `getByName()`, `update()`, `delete()`                                                                                                                                                                                                                                  |
 | `client.serviceAccount`            | `create()`, `list()`, `delete()`, `grant()`, `revoke()`                                                                                                                                                                                                                                                 |
 | `client.feedback`                  | `submit()`                                                                                                                                                                                                                                                                                              |
 | `client.sdk`                       | `doc()`, `partitions()`, `partitionSummary()`                                                                                                                                                                                                                                                           |
 | `client.comments`                  | `create()`, `pin()`, `unpin()`                                                                                                                                                                                                                                                                          |
 | `client.remix`                     | `save()`                                                                                                                                                                                                                                                                                                |
-| `client.v1`                        | `steward`, `secrets.get()`, `notifications.listFeed()`, `subscriptions.subscribeFeed()`, `subscriptions.unsubscribeFeed()`, `channelGroupSubscriptions`, `fs`, `trading.subscribe()`, `playbooks`, `playbookSkills` (0.x shapes; CHANGELOG, "Moved to `client.v1`")                                     |
+| `client.steward`                   | `decide()`, `forward()`, `sendMessage()`, `recordBriefing()`, `heldDeliveries()`, `digest()`, `digestPendingDeliveries()`, `publishDigest()`                                                                                                                                                            |
+| `client.v1`                        | `secrets.get()`, `fs`, `trading.subscribe()`, `playbooks`, `playbookSkills`; deprecated: `steward`, `notifications.listFeed()`, `subscriptions`, `channelGroupSubscriptions` (0.x shapes; CHANGELOG, "Moved to `client.v1`")                                                                            |
 
 ### Error Handling
 
@@ -605,6 +627,8 @@ alva skillhub <list|tags|get|file> [<user>/<name>] [<file>] [--tag <t>] [--usern
 alva data-skills <list|summary|endpoint> [<skill>] [<file>] [--json]
 alva comments <create|pin|unpin>
 alva notification-preferences <list|enable-session-completed|disable-session-completed>
+alva alert <list|follows|enable|disable|history|preferences> [--automation <owner/name> | --automation-ids <a,b>] [--channel-id <channel_0…|current>]
+alva alert group <list|enable|disable> [--automation-ids <automation_id>]  # inside an IM-group sandbox
 alva remix --child-username <u> --child-name <n> --parents <json>
 alva markets narrative --ticker <symbol>
 alva markets earnings --ticker <symbol> [--event <latest-completed|next-confirmed> | --fiscal-year <year> --fiscal-quarter <Q1|Q2|Q3|Q4>]
@@ -617,7 +641,7 @@ alva markets watchlist list [--limit <1-100>] [--cursor <nextPageToken>]
 alva people search --query <text> [--kind <user|person>] [--limit <1-50>]
 alva people follows <follow|unfollow> --id <profile-id>
 alva people follows list [--kind <user|person>] [--limit <1-50>] [--cursor <nextPageToken>]
-alva people follows theses [--cursor <next_cursor>]
+alva people follows theses [--cursor <nextPageToken>] [--sync-token <nextSyncToken>]
 ```
 
 ## Contributing
@@ -669,18 +693,16 @@ alva markets watchlist list --limit 50
 alva people search --query "cathie wood" --kind person
 alva people follows follow --id profile_0abc
 alva people follows list
-alva people follows theses --cursor <next_cursor>
+alva people follows theses --sync-token <nextSyncToken>
 ```
 
-`people follows theses` lists the Thesis Updates of the users the user
+`people follows theses` lists the Thesis Updates of the profiles the user
 follows, in the order they reached Alva (an imported thesis can reach Alva
-long after its post time). Without `--cursor` it reads the last 24 hours.
-Every answer carries a non-empty `next_cursor`, also after an empty page: page
-while `has_more` is true and keep the last `next_cursor` to read only what is
-new next time. It reads `GET /api/v1/me/following/theses` and prints its
-`/api/v1` Thesis shape: an `/api/v2` page token lasts 24 hours, so it cannot
-be that lasting cursor. The SDK equivalent is
-`client.follows.theses({ cursor, first })`.
+long after its post time). Without `--cursor` or `--sync-token` it reads the
+last 24 hours. It prints the `/api/v2` `FollowedThesisUpdateSyncList`: page
+with `--cursor <nextPageToken>` while it is set; the last page gives
+`nextSyncToken` instead, which a later read sends as `--sync-token` to get
+only what arrived since. The SDK equivalent is `client.follows.theses()`.
 
 The SDK equivalents live on `client.follows` and take Asset and Profile
 IDs: `followAssets()`, `unfollowAssets()`, `watchlist()`, `followCounts()`,

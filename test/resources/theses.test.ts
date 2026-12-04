@@ -65,17 +65,18 @@ describe('ThesesResource reads', () => {
       [
         v2('Signal', {
           id: 'signal_0a',
+          number: 7,
           thesisId: THESIS,
           versionId: VERSION,
+          name: null,
           statement: 'Demand holds',
           stance: 'SUPPORTS',
           explanation: 'Orders grew',
           informationKind: 'NEWS',
           evidence: null,
-          publishedAt: '2026-11-02T10:00:00Z',
-          name: null,
-          clip: null,
           quoteSpeaker: null,
+          clip: null,
+          publishedAt: '2026-11-02T10:00:00Z',
           source: {
             title: 'Orders',
             type: 'NEWS',

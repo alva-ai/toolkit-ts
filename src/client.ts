@@ -47,6 +47,9 @@ import { SchedulesResource } from './resources/schedules.js';
 import { TradingPairsResource } from './resources/tradingPairs.js';
 import { ThesesResource } from './resources/theses.js';
 import { CompanyNewsResource } from './resources/companyNews.js';
+import { StewardResource } from './resources/steward.js';
+import { resolveWebOrigin } from './resources/webOrigin.js';
+import { isLoopbackBaseUrl } from './loopback.js';
 
 const DEFAULT_BASE_URL = 'https://api-llm.prd.alva.ai';
 export const DEFAULT_ARRAYS_BASE_URL = 'https://data-tools.prd.space.id';
@@ -149,6 +152,17 @@ export class AlvaClient {
   readonly viewer_token?: string;
   readonly pbsvToken?: string;
   readonly apiKey?: string;
+  /**
+   * Keyless mode (alva-backend docs/changelogs/2026-12-01-agent-key-cutover.md,
+   * D4 revised): no credential is configured and baseUrl's host is 127.0.0.1
+   * or localhost, a sandbox run's loopback route that attaches the run's
+   * execution token itself. The client then sends no credential header and
+   * takes its calls as authenticated. Without a credential, any other base
+   * URL keeps the UNAUTHENTICATED error.
+   */
+  readonly brokered: boolean;
+  /** The web origin of links (AlvaClientConfig.webOrigin, else derived from baseUrl). */
+  readonly webOrigin: string;
   readonly gaClientId?: string;
   readonly gaSessionId?: string;
   readonly utmParams?: string;
@@ -201,6 +215,7 @@ export class AlvaClient {
   private _tradingPairs?: TradingPairsResource;
   private _theses?: ThesesResource;
   private _companyNews?: CompanyNewsResource;
+  private _steward?: StewardResource;
   private _v1?: V1Resources;
 
   constructor(config: AlvaClientConfig) {
@@ -209,6 +224,12 @@ export class AlvaClient {
     this.viewer_token = config.viewer_token;
     this.pbsvToken = config.pbsvToken;
     this.apiKey = config.apiKey;
+    this.brokered =
+      !config.apiKey &&
+      !config.pbsvToken &&
+      !config.viewer_token &&
+      isLoopbackBaseUrl(this.baseUrl);
+    this.webOrigin = resolveWebOrigin(this.baseUrl, config.webOrigin);
     this.gaClientId = config.gaClientId;
     this.gaSessionId = config.gaSessionId;
     this.utmParams = config.utmParams;
@@ -319,13 +340,23 @@ export class AlvaClient {
     return (this._companyNews ??= new CompanyNewsResource(this));
   }
 
+  /** A push steward's deliveries, messages and Daily Brief runs. */
+  get steward(): StewardResource {
+    return (this._steward ??= new StewardResource(this));
+  }
+
   /** The 0.x methods without an /api/v2 route, with their 0.x types. */
   get v1(): V1Resources {
     return (this._v1 ??= new V1Resources(this));
   }
 
   _requireAuth(): void {
-    if (!this.pbsvToken && !this.viewer_token && !this.apiKey) {
+    if (
+      !this.pbsvToken &&
+      !this.viewer_token &&
+      !this.apiKey &&
+      !this.brokered
+    ) {
       throw new AlvaError(
         'UNAUTHENTICATED',
         'Authentication is required. Pass pbsvToken, viewer_token, or apiKey in the constructor.',

@@ -177,6 +177,36 @@ describe('trading CLI on /api/v2', () => {
     expect(fake.calls).toHaveLength(1);
   });
 
+  it('refuses --execute-latest in keyless mode before sending', async () => {
+    const fake = fakeV2({});
+    restore = fake.restore;
+    const run = new AlvaClient({ baseUrl: 'http://127.0.0.1:4318' });
+    expect(run.brokered).toBe(true);
+    const legacy = vi.spyOn(run.v1.trading, 'subscribe');
+    const argv = [
+      'trading',
+      'subscribe',
+      '--account-id',
+      '42',
+      '--playbook-id',
+      '7',
+      '--source-username',
+      'alice',
+      '--source-feed',
+      'targets',
+      '--playbook-version',
+      'v1.0.0',
+      '--execute-latest',
+    ];
+    const error = await dispatchCli(run, argv).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(CliUsageError);
+    expect((error as Error).message).toBe(
+      "'trading subscribe --execute-latest' is not available inside an Alva run: subscribe without --execute-latest (initial orders NONE, with --signal-source-id), and execute the latest signal in the Alva App."
+    );
+    expect(legacy).not.toHaveBeenCalled();
+    expect(fake.calls).toEqual([]);
+  });
+
   it('places an OrderInstruction with the caller key; embedded plans it unless --live', async () => {
     const route = `POST /broker-accounts/${ACCOUNT}/orders`;
     const fake = fakeV2({ [route]: () => orderExecution() });
@@ -431,7 +461,7 @@ describe('broker invocations on /api/v2', () => {
     expect(fake.calls).toHaveLength(0);
   });
 
-  it('turns a refused invocation into the network envelope with exit 2', async () => {
+  it('turns a refused invocation into the network envelope with exit 2, keeping the problem', async () => {
     restore = fakeV2({
       'POST /broker/invocations': () =>
         problem(403, 'INSUFFICIENT_PERMISSION', {
@@ -452,9 +482,206 @@ describe('broker invocations on /api/v2', () => {
         reason: {
           code: 'network',
           message: 'this credential lacks trading:write',
+          httpStatus: 403,
+          problemCode: 'INSUFFICIENT_PERMISSION',
+          requiredPermission: 'trading:write',
         },
       },
       2
     );
+  });
+
+  it('keeps a transport failure the bare network envelope with exit 2', async () => {
+    restore = fakeV2({
+      'POST /broker/invocations': () => {
+        throw new TypeError('fetch failed');
+      },
+    }).restore;
+    const writeBrokerResult = vi.fn().mockResolvedValue(undefined);
+
+    await handleBroker(client(), ['balance', '--account-id', ACCOUNT], {
+      writeBrokerResult,
+    });
+
+    const [envelope, exit] = writeBrokerResult.mock.calls[0];
+    expect(envelope).toMatchObject({
+      schemaVersion: 2,
+      status: 'error',
+      reason: { code: 'network' },
+    });
+    expect(envelope.reason.httpStatus).toBeUndefined();
+    expect(exit).toBe(2);
+  });
+
+  it('turns a 400 into a rejection naming every invalid parameter and its replacement', async () => {
+    restore = fakeV2({
+      'POST /broker/invocations': () =>
+        problem(400, 'INVALID_ARGUMENT', {
+          detail: 'invalid request body',
+          invalidParams: [
+            {
+              name: 'argv',
+              reason: 'name the account with accountId, not --account',
+            },
+            { name: 'accountId', reason: 'is not a trex account' },
+          ],
+        }),
+    }).restore;
+    const writeBrokerResult = vi.fn().mockResolvedValue(undefined);
+
+    await handleBroker(client(), ['balance', '--venue', 'alpaca'], {
+      writeBrokerResult,
+    });
+
+    expect(writeBrokerResult).toHaveBeenCalledWith(
+      {
+        schemaVersion: 2,
+        status: 'rejected',
+        reason: {
+          code: 'invalid_args',
+          message:
+            "invalid request body: argv: use --account-id <BrokerAccount ID> (from 'alva trading accounts'), not --account; --account-id: is not a trex account",
+          invalidParams: [
+            {
+              name: 'argv',
+              reason:
+                "use --account-id <BrokerAccount ID> (from 'alva trading accounts'), not --account",
+            },
+            { name: '--account-id', reason: 'is not a trex account' },
+          ],
+        },
+      },
+      1
+    );
+  });
+
+  it.each([
+    [['positions', '--account', '7', '--venue', 'alpaca'], 'not --account'],
+    [['positions', '--account=7', '--venue', 'alpaca'], 'not --account'],
+    [['accounts'], "'alva broker accounts' is not available"],
+  ])(
+    'refuses the account form %j before sending, naming --account-id',
+    async (argv, message) => {
+      const fake = fakeV2({});
+      restore = fake.restore;
+      const writeBrokerResult = vi.fn().mockResolvedValue(undefined);
+
+      await handleBroker(client(), argv, { writeBrokerResult });
+
+      expect(fake.calls).toHaveLength(0);
+      const [envelope, exit] = writeBrokerResult.mock.calls[0];
+      expect(envelope).toMatchObject({
+        schemaVersion: 2,
+        status: 'rejected',
+        reason: { code: 'invalid_args' },
+      });
+      expect(envelope.reason.message).toContain(message);
+      expect(envelope.reason.message).toContain(
+        '--account-id <BrokerAccount ID>'
+      );
+      expect(envelope.reason.message).toContain("'alva trading accounts'");
+      expect(exit).toBe(1);
+    }
+  );
+
+  it('refuses an account named in the --stdin intent, embedded with the embedded label', async () => {
+    const fake = fakeV2({});
+    restore = fake.restore;
+
+    const result = await dispatchEmbedded(
+      client(),
+      ['trading', 'broker', 'order', 'place', '--stdin', '--dry-run'],
+      undefined,
+      {
+        readStdin: async () =>
+          JSON.stringify({ Account: '7', venue: 'alpaca', symbol: 'AAPL' }),
+      }
+    );
+
+    expect(fake.calls).toHaveLength(0);
+    expect(result).toMatchObject({
+      status: 'rejected',
+      reason: {
+        code: 'invalid_args',
+        message: expect.stringMatching(
+          /^alva trading broker names the account with --account-id <BrokerAccount ID>.*--stdin intent$/
+        ),
+      },
+    });
+  });
+
+  it('describes the account in the caller grammar, without the accounts command', async () => {
+    restore = fakeV2({
+      'POST /broker/invocations': () => ({
+        envelope: {
+          commands: [
+            { name: 'accounts', flags: [] },
+            { name: 'balance', flags: ['account', 'venue'] },
+          ],
+          command: {
+            usage: 'alva broker balance --account <id> --venue <venue>',
+            notes: [
+              'A credential-backed venue may require --account; discover its id with alva broker accounts.',
+            ],
+          },
+          nextCommands: ['alva broker accounts'],
+        },
+        exitCode: 0,
+      }),
+    }).restore;
+    const writeBrokerResult = vi.fn().mockResolvedValue(undefined);
+
+    await handleBroker(client(), ['describe', '--command', 'balance'], {
+      writeBrokerResult,
+    });
+
+    expect(writeBrokerResult).toHaveBeenCalledWith(
+      {
+        commands: [{ name: 'balance', flags: ['account-id', 'venue'] }],
+        command: {
+          usage:
+            'alva broker balance --account-id <BrokerAccount ID> --venue <venue>',
+          notes: [
+            'A credential-backed venue may require --account-id; discover its id with alva trading accounts.',
+          ],
+        },
+        nextCommands: ['alva trading accounts'],
+      },
+      0
+    );
+  });
+
+  it('rewrites a rejection message to --account-id and leaves other envelopes alone', async () => {
+    const envelopes = [
+      {
+        schemaVersion: 2,
+        status: 'rejected',
+        reason: {
+          code: 'invalid_args',
+          message: 'alpaca quote requires --account',
+        },
+      },
+      { account: { id: '--account <id>' }, status: 'ok' },
+    ];
+    let call = 0;
+    restore = fakeV2({
+      'POST /broker/invocations': () => ({
+        envelope: envelopes[call++],
+        exitCode: call === 1 ? 1 : 0,
+      }),
+    }).restore;
+    const writeBrokerResult = vi.fn().mockResolvedValue(undefined);
+
+    await handleBroker(client(), ['quote', '--venue', 'alpaca'], {
+      writeBrokerResult,
+    });
+    await handleBroker(client(), ['balance', '--account-id', ACCOUNT], {
+      writeBrokerResult,
+    });
+
+    expect(writeBrokerResult.mock.calls[0][0].reason.message).toBe(
+      'alpaca quote requires --account-id'
+    );
+    expect(writeBrokerResult.mock.calls[1][0]).toEqual(envelopes[1]);
   });
 });

@@ -4778,6 +4778,10 @@
           "id": {
             "$ref": "#/components/schemas/ThesisID"
           },
+          "number": {
+            "format": "int64",
+            "type": "integer"
+          },
           "summary": {
             "type": "string"
           },
@@ -4789,6 +4793,7 @@
           "archived",
           "authorId",
           "id",
+          "number",
           "summary",
           "title"
         ],
@@ -5944,26 +5949,6 @@
           "amount",
           "currency"
         ],
-        "type": "object"
-      },
-      "MySources": {
-        "properties": {
-          "enabled": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "enabled"
-        ],
-        "type": "object"
-      },
-      "MySourcesPatch": {
-        "additionalProperties": false,
-        "properties": {
-          "enabled": {
-            "type": "boolean"
-          }
-        },
         "type": "object"
       },
       "NarrativeChange": {
@@ -9571,20 +9556,6 @@
         "type": "string",
         "x-alva-id-type": "SdkPartition"
       },
-      "SearchSignalSourcesResponse": {
-        "properties": {
-          "candidates": {
-            "items": {
-              "$ref": "#/components/schemas/SignalSourceCandidate"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "candidates"
-        ],
-        "type": "object"
-      },
       "SearchWarning": {
         "properties": {
           "path": {
@@ -10052,6 +10023,10 @@
               "null"
             ]
           },
+          "number": {
+            "format": "int64",
+            "type": "integer"
+          },
           "publishedAt": {
             "anyOf": [
               {
@@ -10095,6 +10070,7 @@
           "id",
           "informationKind",
           "name",
+          "number",
           "publishedAt",
           "quoteSpeaker",
           "source",
@@ -10290,47 +10266,6 @@
         ],
         "type": "object"
       },
-      "SignalSourceCandidate": {
-        "properties": {
-          "avatarUrl": {
-            "type": "string"
-          },
-          "bio": {
-            "type": "string"
-          },
-          "handle": {
-            "type": "string"
-          },
-          "id": {
-            "$ref": "#/components/schemas/XAccountID"
-          },
-          "name": {
-            "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/SignalSourceCandidateStatus"
-          }
-        },
-        "required": [
-          "avatarUrl",
-          "bio",
-          "handle",
-          "id",
-          "name",
-          "status"
-        ],
-        "type": "object"
-      },
-      "SignalSourceCandidateStatus": {
-        "enum": [
-          "NEW",
-          "IN_MY_POOL_SELECTED",
-          "IN_MY_POOL_PENDING",
-          "NOT_ACCEPTED",
-          "SELECTED_ELSEWHERE"
-        ],
-        "type": "string"
-      },
       "SignalSourcePublisher": {
         "properties": {
           "domain": {
@@ -10344,84 +10279,6 @@
           "domain",
           "name"
         ],
-        "type": "object"
-      },
-      "SignalSourceReason": {
-        "enum": [
-          "NOT_INVESTING",
-          "LOW_QUALITY",
-          "UNAVAILABLE",
-          "OTHER"
-        ],
-        "type": "string"
-      },
-      "SignalSourceStatus": {
-        "enum": [
-          "SELECTED",
-          "PENDING",
-          "NOT_ACCEPTED"
-        ],
-        "type": "string"
-      },
-      "SignalSourceSummary": {
-        "properties": {
-          "pendingCount": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "selectedCount": {
-            "format": "int32",
-            "type": "integer"
-          },
-          "sync": {
-            "$ref": "#/components/schemas/SignalSourceSync"
-          },
-          "syncedAt": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/DateTime"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "pendingCount",
-          "selectedCount",
-          "sync",
-          "syncedAt"
-        ],
-        "type": "object"
-      },
-      "SignalSourceSync": {
-        "enum": [
-          "NONE",
-          "QUEUED",
-          "OK",
-          "FAILED",
-          "UNAUTHORIZED"
-        ],
-        "type": "string"
-      },
-      "SignalSourceToAdd": {
-        "additionalProperties": false,
-        "properties": {
-          "handle": {
-            "type": "string"
-          },
-          "xAccountId": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/XAccountID"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
         "type": "object"
       },
       "SignalStance": {
@@ -10771,69 +10628,6 @@
         "required": [
           "kind",
           "ref"
-        ],
-        "type": "object"
-      },
-      "SourcePoolEntry": {
-        "properties": {
-          "fromFollow": {
-            "type": "boolean"
-          },
-          "fromManual": {
-            "type": "boolean"
-          },
-          "handle": {
-            "type": "string"
-          },
-          "id": {
-            "$ref": "#/components/schemas/XAccountID"
-          },
-          "name": {
-            "type": "string"
-          },
-          "reason": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/SignalSourceReason"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "status": {
-            "$ref": "#/components/schemas/SignalSourceStatus"
-          }
-        },
-        "required": [
-          "fromFollow",
-          "fromManual",
-          "handle",
-          "id",
-          "name",
-          "reason",
-          "status"
-        ],
-        "type": "object"
-      },
-      "SourcePoolEntryList": {
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/SourcePoolEntry"
-            },
-            "type": "array"
-          },
-          "nextPageToken": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "items",
-          "nextPageToken"
         ],
         "type": "object"
       },
@@ -11664,17 +11458,6 @@
         "required": [
           "linkPath",
           "targetPath"
-        ],
-        "type": "object"
-      },
-      "SyncSignalSourcesResponse": {
-        "properties": {
-          "sync": {
-            "$ref": "#/components/schemas/SignalSourceSync"
-          }
-        },
-        "required": [
-          "sync"
         ],
         "type": "object"
       },
@@ -19859,163 +19642,6 @@
         }
       }
     },
-    "/me/signal-sources": {
-      "get": {
-        "description": "Requires social:read.",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "pageSize",
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "pageToken",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SourcePoolEntryList"
-                }
-              }
-            },
-            "description": "OK."
-          },
-          "default": {
-            "$ref": "#/components/responses/Problem"
-          }
-        }
-      },
-      "post": {
-        "description": "Requires social:write.",
-        "parameters": [
-          {
-            "description": "A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "schema": {
-              "pattern": "^(\"[!#-\\[\\]-~]{1,255}\"|[!#-\\[\\]-~]{1,255})$",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SignalSourceToAdd"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SourcePoolEntry"
-                }
-              }
-            },
-            "description": "OK."
-          },
-          "default": {
-            "$ref": "#/components/responses/Problem"
-          }
-        }
-      }
-    },
-    "/me/signal-sources/search": {
-      "get": {
-        "description": "Requires social:read.",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "q",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SearchSignalSourcesResponse"
-                }
-              }
-            },
-            "description": "OK."
-          },
-          "default": {
-            "$ref": "#/components/responses/Problem"
-          }
-        }
-      }
-    },
-    "/me/signal-sources/summary": {
-      "get": {
-        "description": "Requires social:read.",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SignalSourceSummary"
-                }
-              }
-            },
-            "description": "OK."
-          },
-          "default": {
-            "$ref": "#/components/responses/Problem"
-          }
-        }
-      }
-    },
-    "/me/signal-sources/sync": {
-      "post": {
-        "description": "Requires social:write.",
-        "parameters": [
-          {
-            "description": "A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "schema": {
-              "pattern": "^(\"[!#-\\[\\]-~]{1,255}\"|[!#-\\[\\]-~]{1,255})$",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SyncSignalSourcesResponse"
-                }
-              }
-            },
-            "description": "OK."
-          },
-          "default": {
-            "$ref": "#/components/responses/Problem"
-          }
-        }
-      }
-    },
     "/me/tasks": {
       "get": {
         "description": "Requires automation:read.",
@@ -22505,83 +22131,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DecisionModeSetting"
-                }
-              }
-            },
-            "description": "OK."
-          },
-          "default": {
-            "$ref": "#/components/responses/Problem"
-          }
-        }
-      }
-    },
-    "/theses/{thesisId}/my-sources": {
-      "get": {
-        "description": "Requires content:read.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "thesisId",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/ThesisID"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MySources"
-                }
-              }
-            },
-            "description": "OK."
-          },
-          "default": {
-            "$ref": "#/components/responses/Problem"
-          }
-        }
-      },
-      "patch": {
-        "description": "Requires content:write.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "thesisId",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/ThesisID"
-            }
-          },
-          {
-            "description": "A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "schema": {
-              "pattern": "^(\"[!#-\\[\\]-~]{1,255}\"|[!#-\\[\\]-~]{1,255})$",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/merge-patch+json": {
-              "schema": {
-                "$ref": "#/components/schemas/MySourcesPatch"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MySources"
                 }
               }
             },

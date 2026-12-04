@@ -210,32 +210,6 @@ for (const [name, dispatch] of RUNTIMES) {
       expect(fake.calls).toHaveLength(3);
     });
 
-    it('reads and sets "my sources"', async () => {
-      fake = fakeV2({
-        [`GET /theses/${THESIS}/my-sources`]: () => ({ enabled: false }),
-        [`PATCH /theses/${THESIS}/my-sources`]: () => ({ enabled: true }),
-      });
-      await expect(
-        dispatch(client(), ['thesis', 'my-sources', 'get', '--id', THESIS])
-      ).resolves.toEqual({ enabled: false });
-      await expect(
-        dispatch(client(), [
-          'thesis',
-          'my-sources',
-          'set',
-          '--id',
-          THESIS,
-          '--enabled',
-          'true',
-        ])
-      ).resolves.toEqual({ enabled: true });
-      expect(fake.calls[1].body).toEqual({ enabled: true });
-      await expect(
-        dispatch(client(), ['thesis', 'my-sources', 'set', '--id', THESIS])
-      ).rejects.toThrow();
-      expect(fake.calls).toHaveLength(2);
-    });
-
     it.each([
       [
         'a stance on an asset not in --entity-ids',

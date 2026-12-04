@@ -25,9 +25,10 @@ export interface SubscribeExecutingLatestParams {
 }
 
 /**
- * Copy trading that executes the feed's latest signal on subscribe, which
- * /api/v2 does not do yet (initialOrders FOLLOW_LATEST_SIGNAL is refused).
- * It takes /api/v1's numeric IDs.
+ * Copy trading that executes the feed's latest signal on subscribe, with an
+ * API key: /api/v2 refuses initialOrders FOLLOW_LATEST_SIGNAL, and agents do
+ * not execute the latest signal (an Alva run's execution token is refused
+ * here). It takes /api/v1's numeric IDs.
  */
 export class V1TradingResource {
   constructor(private client: AlvaClient) {}

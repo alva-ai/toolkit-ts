@@ -361,6 +361,58 @@ describe('loadConfig', () => {
     expect(result.originSessionId).toBe('123');
     expect(result.originSessionKind).toBe('channel_group');
   });
+
+  describe('web origin of links', () => {
+    const route = 'http://127.0.0.1:4318/route';
+    const load = (env: Record<string, string>) =>
+      loadConfig({
+        argv: [],
+        env,
+        readFile: () => {
+          throw new Error('ENOENT');
+        },
+        homedir: () => '/home/test',
+      }).webOrigin;
+
+    it('is ALVA_WEB_ORIGIN when it is an allowed https origin', () => {
+      expect(
+        load({ ALVA_ENDPOINT: route, ALVA_WEB_ORIGIN: 'https://stg.alva.ai' })
+      ).toBe('https://stg.alva.ai');
+    });
+
+    it('is ALVA_ENV’s on a loopback route, as sandbox-agent-ts maps it', () => {
+      expect(load({ ALVA_ENDPOINT: route, ALVA_ENV: 'stg' })).toBe(
+        'https://stg.alva.xyz'
+      );
+      expect(load({ ALVA_ENDPOINT: route, ALVA_ENV: 'prd' })).toBe(
+        'https://alva.ai'
+      );
+      expect(
+        load({
+          ALVA_ENDPOINT: route,
+          ALVA_ENV: 'stg',
+          ALVA_WEB_ORIGIN: 'https://evil.example',
+        })
+      ).toBe('https://stg.alva.xyz');
+    });
+
+    it.each(['dev', 'constructor', 'toString', '__proto__', 'hasOwnProperty'])(
+      'is unset for ALVA_ENV %j',
+      (alvaEnv) => {
+        expect(
+          load({ ALVA_ENDPOINT: route, ALVA_ENV: alvaEnv })
+        ).toBeUndefined();
+      }
+    );
+
+    it('leaves a non-loopback base URL to name its environment', () => {
+      expect(
+        load({ ALVA_ENDPOINT: 'https://api-llm.prd.alva.ai', ALVA_ENV: 'stg' })
+      ).toBeUndefined();
+      expect(load({ ALVA_ENV: 'stg' })).toBeUndefined();
+      expect(load({})).toBeUndefined();
+    });
+  });
 });
 
 describe('writeConfig', () => {

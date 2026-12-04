@@ -21,7 +21,10 @@ export type {
   FsReadResult,
   FsWriteOptions,
 } from './resources/fs.js';
-export type { SecretWriteOptions } from './resources/secrets.js';
+export type {
+  SecretWithValue,
+  SecretWriteOptions,
+} from './resources/secrets.js';
 export type { ServiceAccountWriteOptions } from './resources/serviceAccount.js';
 export { V1FsResource } from './v1/fs.js';
 export { V1NotificationsResource } from './v1/notifications.js';
@@ -127,6 +130,13 @@ export {
   type StewardSendDigestRunParams,
   type StewardTarget,
 } from './v1/steward.js';
+// The options of client.steward (/api/v2/steward); name its class as
+// AlvaClient['steward']. The exported StewardResource is still the
+// deprecated GraphQL class of client.v1.steward.
+export type {
+  StewardInboxQuery,
+  StewardWriteOptions,
+} from './resources/steward.js';
 export type {
   AlvaId,
   AlvaClientConfig,
@@ -193,7 +203,11 @@ export {
 } from './resources/follows.js';
 export {
   SubscriptionsResource,
+  type FeedSubscribeOptions,
+  type FeedUnsubscribed,
   type SubscriptionWriteOptions,
 } from './resources/subscriptions.js';
+export type { FeedDeliveryQuery } from './resources/notifications.js';
+export type { GroupSubscriptionWriteOptions } from './resources/channelGroupSubscriptions.js';
 export { V1ChannelGroupSubscriptionsResource } from './v1/channelGroupSubscriptions.js';
 export { V1SubscriptionsResource } from './v1/subscriptions.js';
