@@ -20,26 +20,33 @@
 - D2 — It runs a fixed script through `POST /api/v2/runs` that reads
   `ARRAYS_JWT` and posts `{query, context?}` to
   `https://data-tools.prd.arrays.org/api/v1/alva/endpoint-docs` (the origin
-  the skill uses). The JWT never leaves the runtime; no Alva credits.
-- D3 — A run that fails with `Arrays HTTP 401` calls
-  `POST /api/v2/me/data-skills-token/refresh` once and reruns. Any other
+  the skill uses; `--arrays-endpoint` does not apply). No Alva credits.
+- D3 — The script checks the response as the skill does and returns only
+  `{result, endpoints:[{endpoint,content}], skills:[{skill,content}]}`:
+  `MATCH` (also when `result_type` is omitted and documents are present)
+  needs at least one document, each with `skill`, `endpoint` =
+  `<skill>/<file>`, non-empty `content`, and its skill's rules; every
+  `skill_documents` entry needs `skill` and `content`; the other results carry
+  no documents. Only the rules of skills the documents belong to are kept.
+  Anything else is `Unexpected endpoint-docs response`.
+- D4 — Nothing else leaves the runtime: an HTTP error becomes
+  `Arrays HTTP <status>` plus the error code when it is an upper-case token
+  (no upstream message), and a result containing the JWT is refused. The SDK
+  decodes `returnValue` once and checks the returned shape again. A run whose
+  error carries `Arrays HTTP 401` calls
+  `POST /api/v2/me/data-skills-token/refresh` once and reruns; any other
   failure, or a second 401, is an error naming the run's error.
-- D4 — The response is checked as in the skill: `MATCH` (also when
-  `result_type` is omitted and documents are present) needs at least one
-  document, each with `skill`, `endpoint` = `<skill>/<file>`, non-empty
-  `content`, and the rules of its skill; the other results carry no
-  documents. Anything else is `Unexpected endpoint-docs response`. Only the
-  rules of skills the documents belong to are returned.
 - D5 — Readable output: `MATCH: <endpoints>`, then each endpoint document and
   each skill's shared rules. A non-match prints the result and the next step
-  (confirm with `list`/`summary`). `--json` prints
+  (`NEEDS_CLARIFICATION`: restate the query or ask the user; `NO_MATCH` /
+  `UNSUPPORTED`: confirm with `list`/`summary`). `--json` prints
   `{result, endpoints:[{endpoint,content}], skills:[{skill,content}]}`.
 - D6 — Same path in the terminal and embedded catalogs; help, agent help and
   the top-level command list name it.
 
 ## 3. Verification
 
-- `npm test` 1437/1437, typecheck, eslint, prettier.
+- `npm test` 1441/1441, typecheck, eslint, prettier.
 - PRD (built CLI, test account): "NVDA insider sales over the last 90 days"
   → MATCH `equity-ownership-and-flow/insider-transactions` in 2.7 s;
   "VIX latest level" → MATCH `macro-and-economics/macro-index-real-time` in

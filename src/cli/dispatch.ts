@@ -1263,17 +1263,20 @@ Flags:
 
 discover: write the query as one sentence of what data, for which instrument
 or entity, over which window. Do not paste the user's message. The result is
-MATCH (documents follow), NEEDS_CLARIFICATION, NO_MATCH or UNSUPPORTED; on a
-result other than MATCH, confirm with list/summary before saying Arrays lacks
-the data.
+MATCH (documents follow), NEEDS_CLARIFICATION (restate the query with the
+instrument, measure and window, or ask the user if their request is
+ambiguous), NO_MATCH or UNSUPPORTED (confirm with list/summary before saying
+Arrays lacks the data).
 
 Output: by default, summary/endpoint print the skill's markdown content directly,
 and list prints a name → description summary. Pass --json to get the raw JSON
 shape (same as before this CLI version) for piping into jq or other tools.
 
 Global override:
-  --arrays-endpoint <url>   Arrays backend URL (or ARRAYS_ENDPOINT env)
+  --arrays-endpoint <url>   Arrays backend URL for list, summary and endpoint
+                            (or ARRAYS_ENDPOINT env)
                             Default: https://data-tools.prd.space.id
+                            discover always calls https://data-tools.prd.arrays.org
 
 Examples:
   alva data-skills discover "NVDA insider sales over the last 90 days"

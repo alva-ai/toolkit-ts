@@ -93,6 +93,11 @@ const DOC = { skill: 'macro', endpoint: 'macro/vix.md', content: 'doc' };
 const RULES = [{ skill: 'macro', content: 'rules' }];
 // A real MATCH omits metadata.result_type.
 const MATCH_BODY = { data: [DOC], metadata: { skill_documents: RULES } };
+const MATCH = {
+  result: 'MATCH',
+  endpoints: [{ endpoint: 'macro/vix.md', content: 'doc' }],
+  skills: RULES,
+};
 
 function run(returnValue: unknown) {
   return {
@@ -118,7 +123,7 @@ function discoverClient(...runs: unknown[]) {
 
 describe('DataSkillsResource.discover', () => {
   it('runs the discovery script with the trimmed query and context', async () => {
-    const { client, execute } = discoverClient(run(MATCH_BODY));
+    const { client, execute } = discoverClient(run(MATCH));
     const result = await new DataSkillsResource(client).discover({
       query: ' VIX latest level ',
       context: ' daily ',
@@ -127,16 +132,12 @@ describe('DataSkillsResource.discover', () => {
       code: DISCOVER_SCRIPT,
       args: { query: 'VIX latest level', context: 'daily' },
     });
-    expect(result).toEqual({
-      result: 'MATCH',
-      endpoints: [{ endpoint: 'macro/vix.md', content: 'doc' }],
-      skills: RULES,
-    });
+    expect(result).toEqual(MATCH);
   });
 
   it('omits an empty context and rejects an empty query', async () => {
     const { client, execute } = discoverClient(
-      run({ data: [], metadata: { result_type: 'NO_MATCH' } })
+      run({ result: 'NO_MATCH', endpoints: [], skills: [] })
     );
     const resource = new DataSkillsResource(client);
     await resource.discover({ query: 'q', context: '  ' });
@@ -147,10 +148,24 @@ describe('DataSkillsResource.discover', () => {
     expect(execute).toHaveBeenCalledTimes(1);
   });
 
+  it('decodes the return value once', async () => {
+    // A JSON string that looks like a result is not a result.
+    const { client } = discoverClient({
+      status: 'SUCCEEDED',
+      returnValue: JSON.stringify(
+        JSON.stringify({ result: 'NO_MATCH', endpoints: [], skills: [] })
+      ),
+      error: null,
+    });
+    await expect(
+      new DataSkillsResource(client).discover({ query: 'q' })
+    ).rejects.toThrow(/Unexpected endpoint-docs response/u);
+  });
+
   it('renews the Arrays JWT once after a 401 and retries', async () => {
     const { client, execute, ensure } = discoverClient(
-      failed('Error: Arrays HTTP 401 "expired"'),
-      run(MATCH_BODY)
+      failed('Error: Arrays HTTP 401 TOKEN_EXPIRED'),
+      run(MATCH)
     );
     const result = await new DataSkillsResource(client).discover({
       query: 'q',
@@ -170,65 +185,40 @@ describe('DataSkillsResource.discover', () => {
     ).rejects.toThrow(/discover failed: Arrays HTTP 401/u);
     expect(twice.execute).toHaveBeenCalledTimes(2);
 
-    const forbidden = discoverClient(failed('Arrays HTTP 403 "FORBIDDEN"'));
-    await expect(
-      new DataSkillsResource(forbidden.client).discover({ query: 'q' })
-    ).rejects.toThrow(/Arrays HTTP 403/u);
-    expect(forbidden.ensure).not.toHaveBeenCalled();
+    for (const error of ['Arrays HTTP 403 FORBIDDEN', 'Arrays HTTP 4010']) {
+      const other = discoverClient(failed(error));
+      await expect(
+        new DataSkillsResource(other.client).discover({ query: 'q' })
+      ).rejects.toThrow(/discover failed/u);
+      expect(other.ensure).not.toHaveBeenCalled();
+    }
   });
 });
 
 describe('parseDiscovery', () => {
-  it('accepts the non-match results without documents', () => {
-    for (const result_type of [
-      'NO_MATCH',
-      'NEEDS_CLARIFICATION',
-      'UNSUPPORTED',
-    ]) {
-      expect(parseDiscovery({ data: [], metadata: { result_type } })).toEqual({
-        result: result_type,
+  it('accepts a match and the non-match results without documents', () => {
+    expect(parseDiscovery(MATCH)).toEqual(MATCH);
+    for (const result of ['NO_MATCH', 'NEEDS_CLARIFICATION', 'UNSUPPORTED']) {
+      expect(parseDiscovery({ result, endpoints: [], skills: [] })).toEqual({
+        result,
         endpoints: [],
         skills: [],
       });
     }
   });
 
-  it('keeps only the rules of skills the endpoints belong to', () => {
-    expect(
-      parseDiscovery({
-        data: [DOC],
-        metadata: {
-          skill_documents: [...RULES, { skill: 'other', content: 'x' }],
-        },
-      }).skills
-    ).toEqual(RULES);
-  });
-
-  it('rejects an incomplete or unknown result', () => {
-    for (const body of [
+  it('rejects any other shape', () => {
+    for (const value of [
       null,
-      { data: null },
-      { data: [], metadata: { result_type: 'MATCH', skill_documents: RULES } },
-      { data: [DOC], metadata: { skill_documents: [] } },
-      {
-        data: [{ ...DOC, endpoint: 'other/vix.md' }],
-        metadata: { skill_documents: RULES },
-      },
-      {
-        data: [{ ...DOC, endpoint: 'macro/' }],
-        metadata: { skill_documents: RULES },
-      },
-      {
-        data: [{ ...DOC, content: ' ' }],
-        metadata: { skill_documents: RULES },
-      },
-      { data: [], metadata: { result_type: 'SOMETHING_ELSE' } },
-      {
-        data: [DOC],
-        metadata: { result_type: 'NO_MATCH', skill_documents: RULES },
-      },
+      'NO_MATCH',
+      { ...MATCH, endpoints: [] },
+      { ...MATCH, skills: [] },
+      { ...MATCH, endpoints: [null] },
+      { ...MATCH, skills: [{ skill: 'macro' }] },
+      { result: 'NO_MATCH', endpoints: MATCH.endpoints, skills: [] },
+      { result: 'OTHER', endpoints: [], skills: [] },
     ]) {
-      expect(() => parseDiscovery(body), JSON.stringify(body)).toThrow(
+      expect(() => parseDiscovery(value), JSON.stringify(value)).toThrow(
         /Unexpected endpoint-docs response/u
       );
     }
@@ -271,12 +261,21 @@ describe('DISCOVER_SCRIPT', () => {
     return { value, calls };
   }
 
-  it('posts the query to endpoint-docs with the Arrays JWT', async () => {
+  const ok = (body: unknown) => ({ ok: true, status: 200, body });
+
+  it('posts the query to endpoint-docs and returns only the documents', async () => {
     const { value, calls } = await execute(
       { query: 'q', context: 'c' },
-      { ok: true, status: 200, body: MATCH_BODY }
+      ok({
+        ...MATCH_BODY,
+        debug: 'extra',
+        metadata: {
+          skill_documents: [...RULES, { skill: 'other', content: 'x' }],
+          trace: 'extra',
+        },
+      })
     );
-    expect(value).toEqual(MATCH_BODY);
+    expect(value).toEqual(MATCH);
     expect(calls).toHaveLength(1);
     expect(calls[0].url).toBe(
       'https://data-tools.prd.arrays.org/api/v1/alva/endpoint-docs'
@@ -292,18 +291,92 @@ describe('DISCOVER_SCRIPT', () => {
     });
   });
 
-  it('reports a missing JWT and an HTTP error with its status', async () => {
-    await expect(
-      execute({ query: 'q' }, { ok: true, status: 200, body: {} }, null)
-    ).rejects.toThrow(/ARRAYS_JWT unavailable/u);
+  it('returns the non-match results', async () => {
+    for (const result_type of [
+      'NO_MATCH',
+      'NEEDS_CLARIFICATION',
+      'UNSUPPORTED',
+    ]) {
+      const { value } = await execute(
+        { query: 'q' },
+        ok({ data: [], metadata: { result_type } })
+      );
+      expect(value).toEqual({ result: result_type, endpoints: [], skills: [] });
+    }
+  });
+
+  it('rejects an incomplete or unknown result', async () => {
+    for (const body of [
+      null,
+      { data: null },
+      { data: [], metadata: { result_type: 'MATCH', skill_documents: RULES } },
+      { data: [DOC], metadata: { skill_documents: [] } },
+      {
+        data: [{ ...DOC, endpoint: 'other/vix.md' }],
+        metadata: { skill_documents: RULES },
+      },
+      {
+        data: [{ ...DOC, endpoint: 'macro/' }],
+        metadata: { skill_documents: RULES },
+      },
+      {
+        data: [{ ...DOC, content: ' ' }],
+        metadata: { skill_documents: RULES },
+      },
+      { data: [DOC], metadata: { skill_documents: [...RULES, null] } },
+      {
+        data: [],
+        metadata: { result_type: 'NO_MATCH', skill_documents: [null] },
+      },
+      { data: [], metadata: { result_type: 'SOMETHING_ELSE' } },
+      {
+        data: [DOC],
+        metadata: { result_type: 'NO_MATCH', skill_documents: RULES },
+      },
+    ]) {
+      await expect(
+        execute({ query: 'q' }, ok(body)),
+        JSON.stringify(body)
+      ).rejects.toThrow(/^Unexpected endpoint-docs response$/u);
+    }
+  });
+
+  it('keeps only the status and an error code of an HTTP error', async () => {
+    await expect(execute({ query: 'q' }, ok({}), null)).rejects.toThrow(
+      /ARRAYS_JWT unavailable/u
+    );
     await expect(
       execute(
         { query: 'q' },
-        { ok: false, status: 401, body: { error: { code: 'EXPIRED' } } }
+        {
+          ok: false,
+          status: 401,
+          body: {
+            error: { code: 'TOKEN_EXPIRED', message: 'Bearer test-jwt' },
+          },
+        }
       )
-    ).rejects.toThrow(/^Arrays HTTP 401 .*EXPIRED/u);
+    ).rejects.toThrow(/^Arrays HTTP 401 TOKEN_EXPIRED$/u);
+    await expect(
+      execute(
+        { query: 'q' },
+        { ok: false, status: 403, body: { error: 'Bearer test-jwt' } }
+      )
+    ).rejects.toThrow(/^Arrays HTTP 403$/u);
     await expect(
       execute({ query: 'q' }, { ok: false, status: 502 })
     ).rejects.toThrow(/^Arrays HTTP 502$/u);
+  });
+
+  it('refuses a result that contains the JWT', async () => {
+    await expect(
+      execute(
+        { query: 'q' },
+        ok({
+          data: [{ ...DOC, content: 'echo test-jwt' }],
+          metadata: { skill_documents: RULES },
+        })
+      )
+    ).rejects.toThrow(/contains the credential/u);
   });
 });

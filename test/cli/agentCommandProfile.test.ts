@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { parseCommand } from '../../src/cli/commandSchema.js';
 import { parseEmbeddedCommand } from '../../src/cli/embeddedCommandSchema.js';
 import { embeddedCommandArgv } from '../../src/cli/agentCommandDefinitions.js';
 import { agentHelpFor } from '../../src/cli/agentHelp.js';
 import * as embeddedDispatch from '../../src/cli/embeddedDispatch.js';
+import { AlvaClient } from '../../src/client.js';
 
 describe('Slim Alva Agent command profile', () => {
   it('keeps embedded catalog modules out of the system CLI dependency path', () => {
@@ -384,5 +385,24 @@ describe('Slim Alva Agent command profile', () => {
       'venue-native',
       '--future-flag',
     ]);
+  });
+
+  it('routes data-skills discover with its query and context', async () => {
+    const client = new AlvaClient({ apiKey: 'key' });
+    const discovery = { result: 'NO_MATCH', endpoints: [], skills: [] };
+    client.dataSkills.discover = vi.fn().mockResolvedValue(discovery);
+    const out = await embeddedDispatch.dispatch(client, [
+      'data-skills',
+      'discover',
+      'q',
+      '--context',
+      'c',
+      '--json',
+    ]);
+    expect(client.dataSkills.discover).toHaveBeenCalledWith({
+      query: 'q',
+      context: 'c',
+    });
+    expect(out).toEqual(discovery);
   });
 });
