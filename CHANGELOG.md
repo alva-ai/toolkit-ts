@@ -4,6 +4,17 @@ Releases before 1.0.0 are listed under the repository's tags.
 
 ## Unreleased
 
+### Added
+
+- `alva data-skills discover <query> [--context <text>] [--json]` asks Arrays
+  which endpoints answer a data need (`POST /api/v1/alva/endpoint-docs`) and
+  prints the selected endpoints' current documents with their skills' shared
+  rules, or `NO_MATCH`, `NEEDS_CLARIFICATION` or `UNSUPPORTED` with the next
+  step. It runs in the caller's Jagent runtime with their Arrays JWT (no Alva
+  credits); a 401 renews the JWT with `alva arrays token ensure` and retries
+  once. A `MATCH` without complete documents or skill rules is an error.
+  SDK: `client.dataSkills.discover({ query, context })`.
+
 ### Fixed
 
 - `alva whoami` works with a key limited to chosen permissions that lacks

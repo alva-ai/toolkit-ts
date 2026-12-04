@@ -450,6 +450,11 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
     booleans: ['json'],
     positionals: ['skill name'],
   }),
+  command('data-skills discover', {
+    booleans: ['json'],
+    values: ['context'],
+    positionals: ['query'],
+  }),
   command('data-skills endpoint', {
     booleans: ['json'],
     positionals: ['skill name', 'endpoint file'],

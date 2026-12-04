@@ -36,6 +36,52 @@ export interface SkillDoc {
   endpoint_tier_counts?: Partial<Record<SkillEndpointTier, number>>;
 }
 
+/** What Arrays found for a discovery query. */
+export type DataSkillsDiscoverResult =
+  | 'MATCH'
+  | 'NO_MATCH'
+  | 'NEEDS_CLARIFICATION'
+  | 'UNSUPPORTED';
+
+export interface DataSkillsDiscovery {
+  result: DataSkillsDiscoverResult;
+  /** Current documents of the selected endpoints; `endpoint` is `<skill>/<file>`. */
+  endpoints: { endpoint: string; content: string }[];
+  /** Shared rules of each skill the endpoints belong to. */
+  skills: { skill: string; content: string }[];
+}
+
+/** Arrays endpoint selection. It needs the user's Arrays JWT, which only the
+ * Jagent runtime can read, so the call runs there through `run`. */
+const ENDPOINT_DOCS_URL =
+  'https://data-tools.prd.arrays.org/api/v1/alva/endpoint-docs';
+
+/** @internal Exported for tests. */
+export const DISCOVER_SCRIPT = `(async () => {
+  const http = require("net/http");
+  const { query, context } = require("env").args;
+  const jwt = require("secret-manager").loadPlaintext("ARRAYS_JWT");
+  if (!jwt) throw new Error("ARRAYS_JWT unavailable");
+  const r = await http.fetch(${JSON.stringify(ENDPOINT_DOCS_URL)}, {
+    method: "POST",
+    headers: { Authorization: "Bearer " + jwt, "Content-Type": "application/json" },
+    body: JSON.stringify(context ? { query, context } : { query })
+  });
+  let body;
+  try { body = r.json(); } catch (e) { body = undefined; }
+  if (!r.ok) {
+    const detail = body && (body.error || body.message);
+    throw new Error("Arrays HTTP " + r.status + (detail ? " " + JSON.stringify(detail).slice(0, 300) : ""));
+  }
+  return body;
+})();`;
+
+const NON_MATCH_RESULTS = new Set<string>([
+  'NO_MATCH',
+  'NEEDS_CLARIFICATION',
+  'UNSUPPORTED',
+]);
+
 export class DataSkillsResource {
   constructor(private client: AlvaClient) {}
 
@@ -98,6 +144,101 @@ export class DataSkillsResource {
       ...(metadata ? { metadata } : {}),
     };
   }
+
+  /**
+   * Asks Arrays which endpoints answer a data need and returns their current
+   * documents with their skills' shared rules. Runs in the Jagent runtime
+   * (no Alva credits); a 401 renews the Arrays JWT and retries once.
+   */
+  async discover(params: {
+    query: string;
+    context?: string;
+  }): Promise<DataSkillsDiscovery> {
+    const query = params.query.trim();
+    if (!query) throw new Error('discover needs a non-empty query');
+    const context = params.context?.trim();
+    const args = context ? { query, context } : { query };
+    let run = await this.client.run.execute({ code: DISCOVER_SCRIPT, args });
+    if (run.status === 'FAILED' && /Arrays HTTP 401\b/.test(run.error ?? '')) {
+      await this.client.arraysJwt.ensure();
+      run = await this.client.run.execute({ code: DISCOVER_SCRIPT, args });
+    }
+    if (run.status !== 'SUCCEEDED') {
+      throw new Error(
+        `data-skills discover failed: ${run.error ?? `run ${run.status}`}`
+      );
+    }
+    return parseDiscovery(decodeReturnValue(run.returnValue));
+  }
+}
+
+function decodeReturnValue(value: string): unknown {
+  let decoded: unknown = value;
+  // The runtime may hand back the JSON text of a JSON string.
+  for (let i = 0; i < 2 && typeof decoded === 'string'; i++) {
+    try {
+      decoded = JSON.parse(decoded);
+    } catch {
+      break;
+    }
+  }
+  return decoded;
+}
+
+function isText(value: unknown): value is string {
+  return typeof value === 'string' && value.trim() !== '';
+}
+
+/** @internal Exported for tests. Mirrors the Alva skill's checks: a MATCH
+ * must carry complete documents and each document's skill rules. */
+export function parseDiscovery(body: unknown): DataSkillsDiscovery {
+  const fail = (): never => {
+    throw new Error('Unexpected endpoint-docs response');
+  };
+  if (!body || typeof body !== 'object') return fail();
+  const { data, metadata } = body as { data?: unknown; metadata?: unknown };
+  if (!Array.isArray(data)) return fail();
+  const meta = (metadata && typeof metadata === 'object' ? metadata : {}) as {
+    result_type?: unknown;
+    skill_documents?: unknown;
+  };
+  const skills = (
+    Array.isArray(meta.skill_documents) ? meta.skill_documents : []
+  ) as { skill?: unknown; content?: unknown }[];
+  // A real MATCH omits result_type.
+  const result = meta.result_type ?? (data.length > 0 ? 'MATCH' : undefined);
+  const complete = (d: unknown): boolean => {
+    if (!d || typeof d !== 'object') return false;
+    const { skill, endpoint, content } = d as Record<string, unknown>;
+    return (
+      isText(skill) &&
+      isText(endpoint) &&
+      isText(content) &&
+      endpoint.startsWith(skill + '/') &&
+      endpoint.length > skill.length + 1 &&
+      skills.some((s) => s && s.skill === skill && isText(s.content))
+    );
+  };
+  if (result === 'MATCH') {
+    if (data.length === 0 || !data.every(complete)) return fail();
+  } else if (
+    typeof result !== 'string' ||
+    !NON_MATCH_RESULTS.has(result) ||
+    data.length > 0
+  ) {
+    return fail();
+  }
+  const used = new Set((data as { skill: string }[]).map((d) => d.skill));
+  return {
+    result: result as DataSkillsDiscoverResult,
+    endpoints: (data as { endpoint: string; content: string }[]).map((d) => ({
+      endpoint: d.endpoint,
+      content: d.content,
+    })),
+    skills: skills
+      .filter((s) => used.has(s.skill as string) && isText(s.content))
+      .map((s) => ({ skill: s.skill as string, content: s.content as string })),
+  };
 }
 
 function metadataSummaryForSkill(skill: string): {
