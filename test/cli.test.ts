@@ -4214,6 +4214,34 @@ describe('data-skills dispatch', () => {
     expect(out).toMatch(/^NO_MATCH\n\n.*alva data-skills list/su);
   });
 
+  it('refuses discover with an Arrays endpoint override', async () => {
+    const client = new AlvaClient({
+      apiKey: 'test-key',
+      arraysBaseUrl: 'https://data-tools.stg.space.id',
+    });
+    client.dataSkills.discover = vi.fn();
+    await expect(
+      dispatch(client, ['data-skills', 'discover', 'q'])
+    ).rejects.toSatisfy(
+      (err: unknown) =>
+        err instanceof CliUsageError &&
+        err.command === 'data-skills' &&
+        /does not apply/u.test(err.message)
+    );
+    expect(client.dataSkills.discover).not.toHaveBeenCalled();
+    for (const origin of [
+      'https://data-tools.prd.space.id/',
+      'https://data-tools.prd.arrays.org',
+    ]) {
+      const prd = new AlvaClient({ apiKey: 'test-key', arraysBaseUrl: origin });
+      prd.dataSkills.discover = vi
+        .fn()
+        .mockResolvedValue({ result: 'NO_MATCH', endpoints: [], skills: [] });
+      await dispatch(prd, ['data-skills', 'discover', 'q']);
+      expect(prd.dataSkills.discover).toHaveBeenCalled();
+    }
+  });
+
   it('throws when data-skills discover has no query', async () => {
     const client = makeClient();
     await expect(

@@ -20,7 +20,8 @@
 - D2 — It runs a fixed script through `POST /api/v2/runs` that reads
   `ARRAYS_JWT` and posts `{query, context?}` to
   `https://data-tools.prd.arrays.org/api/v1/alva/endpoint-docs` (the origin
-  the skill uses; `--arrays-endpoint` does not apply). No Alva credits.
+  the skill uses). The CLI refuses an `--arrays-endpoint` / `ARRAYS_ENDPOINT`
+  override other than the two PRD origins. No Alva credits.
 - D3 — The script checks the response as the skill does and returns only
   `{result, endpoints:[{endpoint,content}], skills:[{skill,content}]}`:
   `MATCH` (also when `result_type` is omitted and documents are present)
@@ -31,7 +32,7 @@
   Anything else is `Unexpected endpoint-docs response`.
 - D4 — Nothing else leaves the runtime: an HTTP error becomes
   `Arrays HTTP <status>` plus the error code when it is an upper-case token
-  (no upstream message), and a result containing the JWT is refused. The SDK
+  (no upstream message), a transport error keeps no text, and a result containing the JWT is refused. The SDK
   decodes `returnValue` once and checks the returned shape again. A run whose
   error carries `Arrays HTTP 401` calls
   `POST /api/v2/me/data-skills-token/refresh` once and reruns; any other
@@ -46,7 +47,7 @@
 
 ## 3. Verification
 
-- `npm test` 1441/1441, typecheck, eslint, prettier.
+- `npm test` 1443/1443, typecheck, eslint, prettier.
 - PRD (built CLI, test account): "NVDA insider sales over the last 90 days"
   → MATCH `equity-ownership-and-flow/insider-transactions` in 2.7 s;
   "VIX latest level" → MATCH `macro-and-economics/macro-index-real-time` in

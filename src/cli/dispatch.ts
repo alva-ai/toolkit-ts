@@ -1,6 +1,6 @@
 import type { FeedDeliveryQuery } from '../resources/notifications.js';
 import type { ListThesesParams } from '../resources/theses.js';
-import { AlvaClient } from '../client.js';
+import { AlvaClient, DEFAULT_ARRAYS_BASE_URL } from '../client.js';
 import { AlvaError, CliUsageError } from '../error.js';
 import { DECIMAL_PATTERN, type Schema, type V2Query } from '../platformApi.js';
 import { allPages } from './pages.js';
@@ -1277,6 +1277,7 @@ Global override:
                             (or ARRAYS_ENDPOINT env)
                             Default: https://data-tools.prd.space.id
                             discover always calls https://data-tools.prd.arrays.org
+                            and refuses a non-PRD override
 
 Examples:
   alva data-skills discover "NVDA insider sales over the last 90 days"
@@ -5738,6 +5739,18 @@ export async function executeParsedCommand(
           return asJson ? result : formatSkillEndpoint(result);
         }
         case 'discover': {
+          // discover always calls PRD Arrays; refuse an override rather than
+          // send the query to an environment the caller did not choose.
+          const arraysOrigin = client.arraysBaseUrl.replace(/\/+$/u, '');
+          if (
+            arraysOrigin !== DEFAULT_ARRAYS_BASE_URL &&
+            arraysOrigin !== 'https://data-tools.prd.arrays.org'
+          ) {
+            throw new CliUsageError(
+              `data-skills discover always calls PRD Arrays; --arrays-endpoint / ARRAYS_ENDPOINT (${arraysOrigin}) does not apply. Unset it, or use list/summary/endpoint against that endpoint.`,
+              'data-skills'
+            );
+          }
           const query = positionals[0]!;
           const context =
             typeof flags['context'] === 'string' ? flags['context'] : undefined;

@@ -60,18 +60,25 @@ const ENDPOINT_DOCS_URL =
  * @internal Exported for tests. Runs in Jagent. It checks the response as the
  * Alva skill does and returns only the documents, so nothing else from the
  * response leaves the runtime: an HTTP error keeps only its status and an
- * error code, and a result that contains the JWT is refused.
+ * error code, a transport error keeps no text, and a result that contains the
+ * JWT is refused.
  */
 export const DISCOVER_SCRIPT = `(async () => {
   const http = require("net/http");
   const { query, context } = require("env").args;
   const jwt = require("secret-manager").loadPlaintext("ARRAYS_JWT");
   if (!jwt) throw new Error("ARRAYS_JWT unavailable");
-  const r = await http.fetch(${JSON.stringify(ENDPOINT_DOCS_URL)}, {
-    method: "POST",
-    headers: { Authorization: "Bearer " + jwt, "Content-Type": "application/json" },
-    body: JSON.stringify(context ? { query, context } : { query })
-  });
+  let r;
+  try {
+    r = await http.fetch(${JSON.stringify(ENDPOINT_DOCS_URL)}, {
+      method: "POST",
+      headers: { Authorization: "Bearer " + jwt, "Content-Type": "application/json" },
+      body: JSON.stringify(context ? { query, context } : { query })
+    });
+  } catch (e) {
+    // The transport error's text may echo the request; keep none of it.
+    throw new Error("Arrays request failed without a response");
+  }
   let body;
   try { body = r.json(); } catch (e) { body = undefined; }
   if (!r.ok) {

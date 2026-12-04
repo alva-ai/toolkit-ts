@@ -228,7 +228,7 @@ describe('parseDiscovery', () => {
 describe('DISCOVER_SCRIPT', () => {
   async function execute(
     args: unknown,
-    reply: { ok: boolean; status: number; body?: unknown },
+    reply: { ok: boolean; status: number; body?: unknown } | Error,
     jwt: string | null = 'test-jwt'
   ) {
     const calls: { url: string; init: Record<string, unknown> }[] = [];
@@ -240,6 +240,7 @@ describe('DISCOVER_SCRIPT', () => {
       'net/http': {
         fetch: async (url: string, init: Record<string, unknown>) => {
           calls.push({ url, init });
+          if (reply instanceof Error) throw reply;
           return {
             ok: reply.ok,
             status: reply.status,
@@ -366,6 +367,17 @@ describe('DISCOVER_SCRIPT', () => {
     await expect(
       execute({ query: 'q' }, { ok: false, status: 502 })
     ).rejects.toThrow(/^Arrays HTTP 502$/u);
+  });
+
+  it('drops the text of a transport error', async () => {
+    const error = await execute(
+      { query: 'q' },
+      new Error('connect ECONNRESET; Authorization: Bearer test-jwt')
+    ).catch((e: Error) => e);
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toBe(
+      'Arrays request failed without a response'
+    );
   });
 
   it('refuses a result that contains the JWT', async () => {
