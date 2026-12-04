@@ -7,6 +7,7 @@
  */
 
 import type { AlvaError } from '../error.js';
+import { printableBaseUrl } from '../loopback.js';
 
 /** The OAuth scope token of the read-only preset. */
 export const READ_ONLY_PRESET = 'preset:read_only';
@@ -146,7 +147,7 @@ function loginCommand(target: LoginTarget | undefined): string {
     parts.push(`--auth-url ${shellQuote(target.authUrl)}`);
   }
   if (target?.baseUrl && target.baseUrl !== DEFAULT_BASE_URL) {
-    parts.push(`--base-url ${shellQuote(target.baseUrl)}`);
+    parts.push(`--base-url ${shellQuote(printableBaseUrl(target.baseUrl))}`);
   }
   return parts.join(' ');
 }

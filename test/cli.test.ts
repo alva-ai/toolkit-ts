@@ -3215,6 +3215,38 @@ describe('whoami', () => {
     });
   });
 
+  // A sandbox run's ALVA_ENDPOINT: the path is the route's capability.
+  const LOOPBACK_ROUTE = 'http://127.0.0.1:4318/0b5e7a3c-route';
+
+  it('prints a loopback route endpoint as its origin', async () => {
+    const client = makeClient();
+    const result = (await dispatch(client, ['whoami'], {
+      profile: 'default',
+      baseUrl: LOOPBACK_ROUTE,
+    })) as Record<string, unknown>;
+    expect((result._meta as Record<string, unknown>).endpoint).toBe(
+      'http://127.0.0.1:4318'
+    );
+    expect(JSON.stringify(result)).not.toContain('0b5e7a3c');
+  });
+
+  it('keeps the route path out of the login command of a loopback profile', async () => {
+    const client = makeClient();
+    client.user.me = vi
+      .fn()
+      .mockRejectedValue(
+        new AlvaError('INSUFFICIENT_PERMISSION', 'Forbidden', 403)
+      );
+    const result = (await dispatch(client, ['whoami'], {
+      baseUrl: LOOPBACK_ROUTE,
+      keyPermissions: ['market:read'],
+    })) as Record<string, unknown>;
+    expect(result._note).toContain(
+      'alva auth login --base-url http://127.0.0.1:4318 --permissions account:read,market:read'
+    );
+    expect(JSON.stringify(result)).not.toContain('0b5e7a3c');
+  });
+
   it('defaults meta profile to "default"', async () => {
     const client = makeClient();
     const result = (await dispatch(client, ['whoami'])) as Record<

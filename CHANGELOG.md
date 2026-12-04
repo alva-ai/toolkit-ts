@@ -13,6 +13,12 @@ Releases before 1.0.0 are listed under the repository's tags.
   permission and the `alva auth login --permissions ...` command that adds it.
   It skips the minimum-version warning, which needs the account. Other errors
   still fail.
+- The CLI no longer prints a sandbox run's route key. When the base URL is a
+  loopback route with a path (`ALVA_ENDPOINT=http://127.0.0.1:<port>/<route-key>`),
+  whose path calls the platform as the run while the route is open,
+  `alva whoami`'s `_meta.endpoint` and the `--base-url` of a suggested
+  `alva auth login` command show only its origin (`http://127.0.0.1:<port>`).
+  Other base URLs print as before.
 
 ## 1.1.1 (2026-12-03)
 
