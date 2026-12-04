@@ -2,10 +2,16 @@
 
 Releases before 1.0.0 are listed under the repository's tags.
 
-## Unreleased
+## 1.2.0 (2026-12-04)
 
 ### Added
 
+- `alva thesis sources get|set --id <id> [--alva ...] [--mine ...]` reads and
+  changes where one of the caller's Theses looks for Signals (`alva`: Alva's
+  channels; `mine`: kinds of the caller's own sources). `set` is a merge
+  patch: a list not given stays. SDK: `client.theses.sources(id)`,
+  `lastSources()`, `updateSources(id, patch)`. Needs alva-gateway #1586 and
+  alva-backend #4146.
 - `alva data-skills discover <query> [--context <text>] [--json]` asks Arrays
   which endpoints answer a data need (`POST /api/v1/alva/endpoint-docs`) and
   prints the selected endpoints' current documents with their skills' shared
