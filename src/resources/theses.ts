@@ -400,7 +400,11 @@ export class ThesesResource {
     return this.client._v2Request('GET', v2Path`/theses/${id}/sources`);
   }
 
-  /** The sources setting the caller last saved, which prefills a new Thesis. */
+  /**
+   * The sources setting the caller last saved. Clients may prefill a new
+   * Thesis with it; `create` does not, so a Thesis created here reads every
+   * Alva channel and none of the caller's own sources.
+   */
   async lastSources(): Promise<Schema<'ThesisSources'>> {
     return this.client._v2Request('GET', '/me/thesis-sources');
   }

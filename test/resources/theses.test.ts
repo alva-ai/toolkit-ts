@@ -604,11 +604,7 @@ describe('ThesesResource trade mode and rebalance proposals', () => {
         closeReason: null,
         decision: null,
         triggeredAt: '2026-11-29T09:00:00Z',
-        evidence: null,
-        figures: [],
-        observedBarAt: null,
       },
-      review: null,
       changes: [
         {
           assetId: ASSET,

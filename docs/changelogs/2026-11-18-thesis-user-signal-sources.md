@@ -25,10 +25,19 @@ Primary design: alva-backend `docs/changelogs/2026-11-18-thesis-user-signal-sour
 
 ## Contract
 
-- `openapi/alva-platform-v2.json` synced from alva-gateway main (81776f83),
-  which also brings other merged routes; `RebalanceProposal` gained `review`
-  and condition `evidence`/`figures`/`observedBarAt`, so its test fixture
-  carries them.
+- `openapi/alva-platform-v2.json` gains only the two sources routes and
+  their five schemas from alva-gateway main (81776f83), not a full sync: the
+  full document also tightens unrelated public types (`RebalanceProposal`,
+  `WatchpointCondition`), which belongs in its own change.
+- `thesis create` does not carry `sources`: a Thesis created by the CLI
+  reads the default (every Alva channel, none of mine), not the last choice.
+
+## Release
+
+- Before the CLI reaches PRD, the PRD gateway must serve the sources routes
+  and the PRD backend must include alva-backend#4146: an older backend
+  ignores `update_mask`, so `set` with only `--alva` or `--mine` would
+  replace the whole setting.
 
 ## Verification
 

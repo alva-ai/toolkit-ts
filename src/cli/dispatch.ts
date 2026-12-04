@@ -1851,8 +1851,10 @@ Other flags:
        followed}, mySources}. alva is Alva's channels (X: Alva's own X
        accounts, NEWS, FILINGS: earnings calls, MEDIA: podcasts and video);
        mine is the kinds of your own sources (X: the accounts you follow or
-       added in Alva). Without --id: the setting you last saved, which
-       prefills a new Thesis. Author only.
+       added in Alva). Without --id: the setting you last saved (the app
+       prefills new Theses with it; thesis create does not set sources, so
+       a Thesis created here reads every Alva channel and none of yours).
+       Author only.
   sources set --id <id> [--alva <x,news,filings,media|none>] [--mine <x|none>]
        Changes only what is given; the result must read at least one source.
        Turning mine on reads posts indexed from then on, never earlier ones.
