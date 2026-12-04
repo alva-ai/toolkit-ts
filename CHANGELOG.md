@@ -11,8 +11,8 @@ Releases before 1.0.0 are listed under the repository's tags.
   prints the selected endpoints' current documents with their skills' shared
   rules, or `NO_MATCH`, `NEEDS_CLARIFICATION` or `UNSUPPORTED` with the next
   step. It runs in the caller's Jagent runtime with their Arrays JWT (no Alva
-  credits); a 401 renews the JWT with `alva arrays token ensure` and retries
-  once. A `MATCH` without complete documents or skill rules is an error. Only
+  credits); a missing JWT or a 401 runs `alva arrays token ensure` and
+  retries once. A `MATCH` without complete documents or skill rules is an error. Only
   the documents leave the runtime: an HTTP error keeps its status and error
   code, and a result containing the JWT is refused.
   SDK: `client.dataSkills.discover({ query, context })`.

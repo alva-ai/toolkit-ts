@@ -34,7 +34,7 @@
   `Arrays HTTP <status>` plus the error code when it is an upper-case token
   (no upstream message), a transport error keeps no text, and a result containing the JWT is refused. The SDK
   decodes `returnValue` once and checks the returned shape again. A run whose
-  error carries `Arrays HTTP 401` calls
+  error carries `ARRAYS_JWT unavailable` or `Arrays HTTP 401` calls
   `POST /api/v2/me/data-skills-token/refresh` once and reruns; any other
   failure, or a second 401, is an error naming the run's error.
 - D5 — Readable output: `MATCH: <endpoints>`, then each endpoint document and
@@ -47,7 +47,7 @@
 
 ## 3. Verification
 
-- `npm test` 1443/1443, typecheck, eslint, prettier.
+- `npm test` 1444/1444, typecheck, eslint, prettier.
 - PRD (built CLI, test account): "NVDA insider sales over the last 90 days"
   → MATCH `equity-ownership-and-flow/insider-transactions` in 2.7 s;
   "VIX latest level" → MATCH `macro-and-economics/macro-index-real-time` in

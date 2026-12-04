@@ -183,7 +183,8 @@ export class DataSkillsResource {
   /**
    * Asks Arrays which endpoints answer a data need and returns their current
    * documents with their skills' shared rules. Runs in the Jagent runtime
-   * (no Alva credits); a 401 renews the Arrays JWT and retries once.
+   * (no Alva credits); a missing Arrays JWT or a 401 runs `ensure()` and
+   * retries once.
    */
   async discover(params: {
     query: string;
@@ -194,11 +195,13 @@ export class DataSkillsResource {
     const context = params.context?.trim();
     const args = context ? { query, context } : { query };
     let run = await this.client.run.execute({ code: DISCOVER_SCRIPT, args });
-    // The script's errors carry no upstream text, so its status is the only
-    // "Arrays HTTP" in the message.
+    // A token that was never provisioned, or a 401, gets one ensure() and one
+    // rerun. The script's errors carry no upstream text, so its status is the
+    // only "Arrays HTTP" in the message.
+    const error = run.status === 'FAILED' ? (run.error ?? '') : '';
     if (
-      run.status === 'FAILED' &&
-      /\bArrays HTTP (\d{3})\b/.exec(run.error ?? '')?.[1] === '401'
+      /\bARRAYS_JWT unavailable\b/.test(error) ||
+      /\bArrays HTTP (\d{3})\b/.exec(error)?.[1] === '401'
     ) {
       await this.client.arraysJwt.ensure();
       run = await this.client.run.execute({ code: DISCOVER_SCRIPT, args });

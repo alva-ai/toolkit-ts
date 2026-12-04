@@ -175,6 +175,19 @@ describe('DataSkillsResource.discover', () => {
     expect(result.result).toBe('MATCH');
   });
 
+  it('provisions a missing Arrays JWT once and retries', async () => {
+    const { client, execute, ensure } = discoverClient(
+      failed('Error: ARRAYS_JWT unavailable'),
+      run(MATCH)
+    );
+    const result = await new DataSkillsResource(client).discover({
+      query: 'q',
+    });
+    expect(ensure).toHaveBeenCalledTimes(1);
+    expect(execute).toHaveBeenCalledTimes(2);
+    expect(result.result).toBe('MATCH');
+  });
+
   it('reports a second 401 and other failures without retrying them', async () => {
     const twice = discoverClient(
       failed('Arrays HTTP 401'),
