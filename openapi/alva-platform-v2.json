@@ -6306,6 +6306,16 @@
             },
             "type": "array"
           },
+          "remixedFromThesisId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ThesisID"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "signalPreferences": {
             "anyOf": [
               {
@@ -8007,6 +8017,9 @@
                   "TASK_LIMIT_EXCEEDED",
                   "THESIS_ACTIVE_LIMIT_EXCEEDED",
                   "THESIS_ARCHIVED",
+                  "THESIS_REMIX_OWN",
+                  "THESIS_REMIX_PERSON_AUTHOR",
+                  "THESIS_REMIX_SOURCE_NOT_FOUND",
                   "THESIS_RETURN_LAST_LEG",
                   "THESIS_RETURN_SWITCH_FINAL",
                   "THESIS_WEIGHTS_INCOMPLETE",

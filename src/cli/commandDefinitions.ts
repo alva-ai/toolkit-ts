@@ -216,6 +216,7 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
       'track-return',
       'signal-kinds',
       'signal-min-importance',
+      'remixed-from',
     ],
     booleans: ['body-stdin'],
   }),

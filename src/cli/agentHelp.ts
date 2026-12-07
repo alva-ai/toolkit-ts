@@ -185,6 +185,9 @@ off for good; it is accepted only while the switch is UNSET.
 create --signal-kinds <kind,kind> --signal-min-importance all|notable|major
 limits which Signals the new Thesis shows (omit both: every Signal). Kinds:
 fundamentals, macro, technicals, commentary.
+create --remixed-from <thesis-id> publishes a Remix of another author's Thesis
+(follow the alva skill's Remix rules); your own Thesis is refused
+(THESIS_REMIX_OWN), a missing one THESIS_REMIX_SOURCE_NOT_FOUND.
 signal-preferences get [--id <id>] reads which Signals your Thesis shows
 (without --id: your last saved setting); signal-preferences set --id <id>
 [--kinds <kind,kind>] [--min-importance all|notable|major] changes only what is
