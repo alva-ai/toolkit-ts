@@ -28,3 +28,11 @@ See the primary record ("toolkit-ts" checklist item).
 - `npm run openapi:gen` (one changed property in `src/generated/platform-v2.ts`),
   `npm test` (78 files, 1446 tests pass), `npm run lint`, `npm run typecheck`:
   all clean.
+
+## Correction (2026-12-08)
+
+The flag had also reached ALPI's embedded CLI (`embeddedCommandDefinitions.ts`
+and its help in `agentHelp.ts`), against R4: ALPI's slim skill has no Remix
+rules. Both are removed; the embedded CLI now refuses `--remixed-from`, and the
+test covers that next to the terminal CLI's Remix case. `npx vitest run test/cli`
+(856 tests, 854 pass, 2 skipped by runtime), eslint and `tsc --noEmit` clean.

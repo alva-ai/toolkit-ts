@@ -148,7 +148,6 @@ export const EMBEDDED_COMMAND_DEFINITIONS: readonly EmbeddedCommandDefinition[] 
         'track-return',
         'signal-kinds',
         'signal-min-importance',
-        'remixed-from',
       ],
     }),
     route('thesis asset-candidates', 'thesis asset-candidates', {

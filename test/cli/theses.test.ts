@@ -133,37 +133,61 @@ for (const [name, dispatch] of RUNTIMES) {
       });
     });
 
-    it('creates a Remix of another Thesis', async () => {
+    // ALPI's embedded CLI has no Remix (Thesis Remix R4); only the terminal
+    // CLI the sandbox agent uses takes --remixed-from.
+    it.runIf(name === 'embedded')('refuses --remixed-from', async () => {
       fake = fakeV2({ 'POST /theses': () => aThesis() });
-
-      await dispatch(client(), [
-        'thesis',
-        'create',
-        '--visibility',
-        'public',
-        '--request-id',
-        REQUEST_ID,
-        '--body',
-        'b',
-        '--remixed-from',
-        'thesis_0abc',
-      ]);
-      expect(fake.calls[0].body).toMatchObject({
-        remixedFromThesisId: 'thesis_0abc',
-      });
-
-      await dispatch(client(), [
-        'thesis',
-        'create',
-        '--visibility',
-        'public',
-        '--request-id',
-        REQUEST_ID,
-        '--body',
-        'b',
-      ]);
-      expect(fake.calls[1].body).not.toHaveProperty('remixedFromThesisId');
+      await expect(
+        dispatch(client(), [
+          'thesis',
+          'create',
+          '--visibility',
+          'public',
+          '--request-id',
+          REQUEST_ID,
+          '--body',
+          'b',
+          '--remixed-from',
+          'thesis_0abc',
+        ])
+      ).rejects.toThrow();
+      expect(fake.calls).toHaveLength(0);
     });
+
+    it.runIf(name === 'terminal')(
+      'creates a Remix of another Thesis',
+      async () => {
+        fake = fakeV2({ 'POST /theses': () => aThesis() });
+
+        await dispatch(client(), [
+          'thesis',
+          'create',
+          '--visibility',
+          'public',
+          '--request-id',
+          REQUEST_ID,
+          '--body',
+          'b',
+          '--remixed-from',
+          'thesis_0abc',
+        ]);
+        expect(fake.calls[0].body).toMatchObject({
+          remixedFromThesisId: 'thesis_0abc',
+        });
+
+        await dispatch(client(), [
+          'thesis',
+          'create',
+          '--visibility',
+          'public',
+          '--request-id',
+          REQUEST_ID,
+          '--body',
+          'b',
+        ]);
+        expect(fake.calls[1].body).not.toHaveProperty('remixedFromThesisId');
+      }
+    );
 
     it.each([
       [
