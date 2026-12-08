@@ -2,6 +2,18 @@
 
 Releases before 1.0.0 are listed under the repository's tags.
 
+## 1.3.0 (2026-12-08)
+
+### Added
+
+- `alva thesis create --remixed-from <thesis id>` publishes a Remix of another
+  author's Thesis: the new Thesis shows "Remixed from" that Thesis, and its
+  author is told. Refused with reason `THESIS_REMIX_OWN` for one of your own
+  Theses and `THESIS_REMIX_SOURCE_NOT_FOUND` when the id names no Thesis.
+  SDK: `remixedFromThesisId` in the `client.theses.create` body. The terminal
+  CLI only; the embedded CLI refuses the flag. Needs alva-gateway #1619 and
+  alva-backend #4184.
+
 ## 1.2.0 (2026-12-04)
 
 ### Added
