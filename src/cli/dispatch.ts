@@ -1789,12 +1789,16 @@ published and a wider one after it. A Thesis's web page is
 https://alva.ai/thesis/<number> on production, https://stg.alva.ai/... on STG.
 
 Other flags:
-  create  --request-id <uuid> --body ... [--images <json-array-of-https-urls>] [--tickers <ticker,ticker>] [--entity-ids <id,id>] [--entity-stances <json>] --visibility public|private [--track-return true|false] [--signal-kinds <kind,kind>] [--signal-min-importance all|notable|major]
+  create  --request-id <uuid> --body ... [--images <json-array-of-https-urls>] [--tickers <ticker,ticker>] [--entity-ids <id,id>] [--entity-stances <json>] --visibility public|private [--track-return true|false] [--signal-kinds <kind,kind>] [--signal-min-importance all|notable|major] [--remixed-from <thesis-id>]
   Signals: omit both to show every Signal. Kinds: fundamentals, macro,
        technicals, commentary; with only one flag the other keeps its default.
   Images: public creation only, at most 20 in display order. Upload selected files
        with the existing host upload tool after publication confirmation. Private
        images and local/ALFS paths are not supported; this flag does not upload.
+  --remixed-from  Publishes a Remix of another author's Thesis (its id, e.g.
+       thesis_0abc): the new Thesis shows "Remixed from" that Thesis and its
+       author is told. Refused with reason THESIS_REMIX_OWN for your own
+       Thesis, THESIS_REMIX_SOURCE_NOT_FOUND when there is no such Thesis.
   --entity-stances  '[{"assetId":"asset_0abc","stance":"BEARISH"}]': a direction
        (UNKNOWN, BULLISH, BEARISH or NONE) for --entity-ids assets; the others
        are UNKNOWN.
@@ -4824,6 +4828,7 @@ export async function executeParsedCommand(
               tickers: thesisTickers(flags),
               trackReturn: thesisTrackReturn(flags, 'thesis create'),
               signalPreferences: thesisCreateSignalPreferences(flags),
+              remixedFromThesisId: flags['remixed-from'],
             },
             {
               idempotencyKey: requireFlag(flags, 'request-id', 'thesis create'),
