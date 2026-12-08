@@ -171,8 +171,9 @@ asset-candidates --text <unsaved thesis text> reads catalog IDs and suggested
 directions without publishing. For known tickers, add --entity-ids <id,id>
 --no-discovery (and --thesis-id <id> for an Update): it skips ticker discovery
 and returns returnPreview, the stances publishing would store, whether to ask
-the Thesis return switch (askSwitch) and whether the draft would be rejected
-(lastLegRemoved). UNRESOLVED or UNKNOWN is an answer, not an error: the text
+the Thesis return switch (askSwitch), whether the draft would be rejected
+(lastLegRemoved) and whether it makes or keeps a research Thesis (research).
+UNRESOLVED or UNKNOWN is an answer, not an error: the text
 names no catalog asset or no clear direction. Publish with create/update
 --entity-ids <id,id> and --entity-stances <json> equal to returnPreview.stances:
 --entity-stances '[{"assetId":"asset_0abc","stance":"BEARISH"}]'. Valid stances:
@@ -180,8 +181,14 @@ UNKNOWN, BULLISH, BEARISH, NONE. An optional "weight" (a decimal string, "0.4"
 is 40%, at most four decimals) sets that long or short's share and the rest is
 cash: give one to every BULLISH or BEARISH asset or to none; without weights the
 shares follow the default rules and what the body says, and get shows weight
-only on an Update published with weights. --track-return false turns the Thesis return
-off for good; it is accepted only while the switch is UNSET.
+only on an Update published with weights. A research Thesis (returnTracking
+OFF) follows a subject without a call: it records no direction (stances are
+stored UNKNOWN) and its Signals take stance NONE. create --track-return false
+makes one, and so does a create with no long or short recognized and no
+--track-return. update --track-return true turns a research Thesis's return on,
+starting at that Update; a tracked Thesis (ON) cannot be turned off. Where
+research Theses are not enabled, --track-return false is accepted only while
+the switch is UNSET and is final.
 create --signal-kinds <kind,kind> --signal-min-importance all|notable|major
 limits which Signals the new Thesis shows (omit both: every Signal). Kinds:
 fundamentals, macro, technicals, commentary.

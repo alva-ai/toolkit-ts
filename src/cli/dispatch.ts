@@ -1819,7 +1819,8 @@ Other flags:
   asset-candidates --text <unsaved thesis text> [--entity-ids <id,id>] [--thesis-id <id>] [--no-discovery]
        --no-discovery only classifies --entity-ids (no ticker discovery) and
        returns returnPreview: the stances publishing would store, the return
-       switch (askSwitch) and lastLegRemoved. --thesis-id seeds an Update.
+       switch (askSwitch), lastLegRemoved and research (the draft makes or
+       keeps a research Thesis). --thesis-id seeds an Update.
        A mention resolved UNRESOLVED or a stance UNKNOWN is an answer, not
        an error: the text names no catalog asset or no clear direction.
   return  --id <id> [--detail]   the Thesis return; --detail adds each Update's positions
