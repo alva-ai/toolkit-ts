@@ -170,9 +170,12 @@ version get --author-version-id <thesis-version-id>
 asset-candidates --text <unsaved thesis text> reads catalog IDs and suggested
 directions without publishing. For known tickers, add --entity-ids <id,id>
 --no-discovery (and --thesis-id <id> for an Update): it skips ticker discovery
-and returns returnPreview, the stances publishing would store, whether to ask
-the Thesis return switch (askSwitch), whether the draft would be rejected
-(lastLegRemoved) and whether it makes or keeps a research Thesis (research).
+and returns returnPreview: the suggested stances to publish with, whether to
+ask the Thesis return switch (askSwitch), whether the draft would be rejected
+(lastLegRemoved) and, where research Theses are enabled, research: true when
+publishing without --track-return makes or keeps a research Thesis, which
+stores every stance UNKNOWN (update --track-return true keeps the suggested
+directions and starts the return).
 UNRESOLVED or UNKNOWN is an answer, not an error: the text
 names no catalog asset or no clear direction. Publish with create/update
 --entity-ids <id,id> and --entity-stances <json> equal to returnPreview.stances:

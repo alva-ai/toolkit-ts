@@ -35,6 +35,10 @@ See the primary record.
 
 - 2026-12-08: `npx vitest run test/cli` (854 passed, 2 skipped), `npm run lint`,
   `npx prettier --check` on the changed files, `npx tsc --noEmit`: clean.
+- Review (alva-bot01, P2): the preview's `stances` are suggestions; `research`
+  says that publishing without `--track-return` stores them UNKNOWN, and only
+  where research Theses are enabled. Agent and terminal help say so.
+  `npx vitest run` (1446 passed, 2 skipped), prettier, eslint, tsc: clean.
 
 ## 8. Remaining Work
 
