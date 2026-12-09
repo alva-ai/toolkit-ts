@@ -4460,6 +4460,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/origin-session/topic-cards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires channel:write. */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-Alva-Origin-Session-Id"?: string;
+                    /** @description A unique key of this request, the same on every retry: a retry runs again without repeating the effect, and the key is refused for any other request for 1 hour. Send a UUIDv4 as an RFC 9651 string. */
+                    "Idempotency-Key": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TopicCards"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/playbooks": {
         parameters: {
             query?: never;
@@ -4628,6 +4669,45 @@ export interface paths {
                 default: components["responses"]["Problem"];
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/secrets/by-name/{name}/value": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires credentials:read from an execution token; sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    name: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SecretValue"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4905,6 +4985,229 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/signal-sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires social:read. */
+        get: {
+            parameters: {
+                query?: {
+                    pageSize?: number;
+                    pageToken?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SourcePoolEntryList"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        /** @description Requires social:write. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string. */
+                    "Idempotency-Key"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SignalSourcesToAdd"];
+                };
+            };
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AddSignalSourcesResponse"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/signal-sources/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires social:read. */
+        get: {
+            parameters: {
+                query: {
+                    q: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SearchSignalSourcesResponse"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/signal-sources/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires social:read. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SignalSourceSummary"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/signal-sources/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires social:write. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string. */
+                    "Idempotency-Key"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SyncSignalSourcesResponse"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/signal-sources/{xAccountId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Requires social:write. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    xAccountId: components["schemas"]["XAccountID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/tasks": {
         parameters: {
             query?: never;
@@ -5079,6 +5382,283 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/trading-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED. */
+        get: {
+            parameters: {
+                query?: {
+                    pageSize?: number;
+                    pageToken?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TradingKeyList"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/trading-keys/{keyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    keyId: components["schemas"]["TradingKeyID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TradingKeyDescription"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/trading-keys/{keyId}/order-previews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    keyId: components["schemas"]["TradingKeyID"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NewTradingOrder"];
+                };
+            };
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TradingOrderPreview"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/trading-keys/{keyId}/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED. */
+        get: {
+            parameters: {
+                query?: {
+                    pageSize?: number;
+                    pageToken?: string;
+                };
+                header?: never;
+                path: {
+                    keyId: components["schemas"]["TradingKeyID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TradingOrderList"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        /** @description Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED. */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description A unique key of this request, the same on every retry: a retry runs again without repeating the effect, and the key is refused for any other request for 1 hour. Send a UUIDv4 as an RFC 9651 string. */
+                    "Idempotency-Key": string;
+                };
+                path: {
+                    keyId: components["schemas"]["TradingKeyID"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NewTradingOrder"];
+                };
+            };
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TradingOrder"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/trading-keys/{keyId}/orders/{orderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    keyId: components["schemas"]["TradingKeyID"];
+                    orderId: components["schemas"]["TradingOrderID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TradingOrder"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/trading-keys/{keyId}/orders/{orderId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED. */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description A unique key of this request, the same on every retry: a retry runs again without repeating the effect, and the key is refused for any other request for 1 hour. Send a UUIDv4 as an RFC 9651 string. */
+                    "Idempotency-Key": string;
+                };
+                path: {
+                    keyId: components["schemas"]["TradingKeyID"];
+                    orderId: components["schemas"]["TradingOrderID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TradingOrder"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -7484,6 +8064,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/theses/{thesisId}/overview/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires content:read. */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description A unique key of this request, the same on every retry: a retry runs again without repeating the effect, and the key is refused for any other request for 1 hour. Send a UUIDv4 as an RFC 9651 string. */
+                    "Idempotency-Key": string;
+                };
+                path: {
+                    thesisId: components["schemas"]["ThesisID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted: poll the operation the Location header names. */
+                202: {
+                    headers: {
+                        Location: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThesisOverviewRefresh"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/theses/{thesisId}/rebalance-proposals": {
         parameters: {
             query?: never;
@@ -7959,6 +8582,221 @@ export interface paths {
         };
         trace?: never;
     };
+    "/theses/{thesisId}/trader": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires content:read. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    thesisId: components["schemas"]["ThesisID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThesisTrader"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        /** @description Requires content:write. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string. */
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    thesisId: components["schemas"]["ThesisID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThesisTrader"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        /** @description Requires content:write. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    thesisId: components["schemas"]["ThesisID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThesisTrader"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/theses/{thesisId}/trader/engine-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires content:write. */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description A unique key of this request, the same on every retry: a retry runs again without repeating the effect, and the key is refused for any other request for 1 hour. Send a UUIDv4 as an RFC 9651 string. */
+                    "Idempotency-Key": string;
+                };
+                path: {
+                    thesisId: components["schemas"]["ThesisID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted: poll the operation the Location header names. */
+                202: {
+                    headers: {
+                        Location: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/theses/{thesisId}/trader/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires content:write. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string. */
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    thesisId: components["schemas"]["ThesisID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThesisTrader"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/theses/{thesisId}/trader/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires content:write. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string. */
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    thesisId: components["schemas"]["ThesisID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThesisTrader"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/theses/{thesisId}/unarchive": {
         parameters: {
             query?: never;
@@ -8173,10 +9011,7 @@ export interface paths {
         post: {
             parameters: {
                 query?: never;
-                header: {
-                    /** @description A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string. */
-                    "Idempotency-Key": string;
-                };
+                header?: never;
                 path?: never;
                 cookie?: never;
             };
@@ -8218,7 +9053,7 @@ export interface paths {
             parameters: {
                 query?: never;
                 header: {
-                    /** @description A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string. */
+                    /** @description A unique key of this request, the same on every retry: a retry runs again without repeating the effect, and the key is refused for any other request for 1 hour. Send a UUIDv4 as an RFC 9651 string. */
                     "Idempotency-Key": string;
                 };
                 path?: never;
@@ -8466,6 +9301,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/visuals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires research:read. */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string. */
+                    "Idempotency-Key": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NewVisual"];
+                };
+            };
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Visual"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/web-pages": {
         parameters: {
             query?: never;
@@ -8606,6 +9485,9 @@ export interface components {
         AccountID: string;
         /** @enum {string} */
         ActionType: "OPEN_URL" | "SEND_PROMPT" | "CONNECT_IM" | "CONNECT_PORTFOLIO" | "PRO_TRIAL" | "UNKNOWN";
+        AddSignalSourcesResponse: {
+            results: components["schemas"]["SignalSourceAddResult"][];
+        };
         AgentQuestion: {
             header: string | null;
             id: string;
@@ -8898,6 +9780,7 @@ export interface components {
             low: components["schemas"]["Decimal"] | null;
             open: components["schemas"]["Decimal"] | null;
             startsAt: components["schemas"]["DateTime"] | null;
+            tradeDate: components["schemas"]["Date"] | null;
             volume: components["schemas"]["Decimal"] | null;
         };
         CandleBatch: {
@@ -9018,6 +9901,24 @@ export interface components {
         ConditionComparison: "GTE" | "LTE" | "UNKNOWN";
         /** @enum {string} */
         ConditionDecision: "WAITING" | "UNDECIDED" | "PROPOSED" | "UNKNOWN";
+        ConditionEvidence: {
+            degree: components["schemas"]["EvidenceDegree"] | null;
+            quote: string | null;
+            sourcePublishedAt: components["schemas"]["DateTime"] | null;
+            sourcePublisher: string | null;
+            sourceSpeaker: string | null;
+            sourceTitle: string | null;
+            sourceUrl: string | null;
+            unconfirmed: string | null;
+        };
+        ConditionFigure: {
+            name: string;
+            previous: components["schemas"]["Decimal"] | null;
+            scale: string | null;
+            text: string;
+            unit: components["schemas"]["FigureUnit"];
+            value: components["schemas"]["Decimal"] | null;
+        };
         /** @enum {string} */
         ConditionKind: "NUMERIC" | "INFORMATIONAL" | "UNKNOWN";
         /** @enum {string} */
@@ -9342,6 +10243,8 @@ export interface components {
             range: components["schemas"]["ChartRange"];
         };
         /** @enum {string} */
+        EvidenceDegree: "MET" | "PARTLY_MET" | "UNKNOWN";
+        /** @enum {string} */
         ExecutionOrigin: "EXTERNAL" | "ALVA_DIRECT" | "ALVA_INSTRUCTION" | "UNKNOWN";
         FeatureMediaRequest: {
             /** Format: int32 */
@@ -9470,6 +10373,8 @@ export interface components {
         FeedbackSeverity: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
         /** @enum {string} */
         FeedbackSource: "AGENT_DETECTED" | "USER_REPORTED" | "SYSTEM_DETECTED";
+        /** @enum {string} */
+        FigureUnit: "AMOUNT" | "PERCENT" | "MULTIPLE" | "COUNT" | "UNKNOWN";
         FileInfo: {
             contentType: string | null;
             isDirectory: boolean;
@@ -9564,7 +10469,6 @@ export interface components {
             /** Format: int64 */
             number: number;
             summary: string;
-            title: string;
         };
         FollowedThesisList: {
             items: components["schemas"]["FollowedThesis"][];
@@ -9590,7 +10494,6 @@ export interface components {
             sources: components["schemas"]["Source"][];
             summary: string | null;
             thesisId: components["schemas"]["ThesisID"];
-            title: string;
         };
         FollowedThesisUpdateSyncList: {
             items: components["schemas"]["FollowedThesisUpdate"][];
@@ -9878,6 +10781,7 @@ export interface components {
             media?: components["schemas"]["MediaInput"][];
             remixedFromThesisId?: components["schemas"]["ThesisID"] | null;
             signalPreferences?: components["schemas"]["SignalPreferencesInput"] | null;
+            sources?: components["schemas"]["ThesisSourcesInput"] | null;
             tickers?: string[];
             title?: string | null;
             trackReturn?: boolean | null;
@@ -9887,8 +10791,18 @@ export interface components {
             summary: string;
             title: string;
         };
+        NewTradingOrder: {
+            accountId: components["schemas"]["TradingAccountID"];
+            /** @description Any JSON value: a JSON object, which the request requires: one alxd TypedOrder (alxd.v1.TypedOrder in alva-ai/alxd api/proto/alxd/v1/alxd.proto) in protobuf JSON: exactly one member naming the venue and product (GET /me/trading-keys/{keyId} lists them per account as typedOrderField, such as okxSpot; okx_spot is accepted too), whose value is that venue's order (its fields and values are listed beside it, as the order spells them: baseQty, SIDE_BUY). account and clientOrderId are set by alxd. Requests are read strictly: an unknown member is refused. */
+            order?: unknown;
+        };
         /** @enum {string} */
         NewVisibility: "PUBLIC" | "PRIVATE";
+        NewVisual: {
+            points?: string[];
+            /** @description Any JSON value: the chart is the TodayVisual v1 contract, which Backend's validator owns and checks; it passes through as JSON. */
+            visual?: unknown;
+        };
         NotificationAction: {
             actionToken: string | null;
             channelId: components["schemas"]["ChannelID"] | null;
@@ -10038,9 +10952,17 @@ export interface components {
         /** @enum {string} */
         OutputVisibility: "PUBLIC" | "PRIVATE";
         /** @enum {string} */
+        OverviewRefreshOutcome: "UPDATED" | "NOTHING_NEW" | "FAILED" | "BUSY" | "UNKNOWN";
+        /** @enum {string} */
+        OverviewRefreshState: "RUNNING" | "DONE" | "UNKNOWN";
+        /** @enum {string} */
         PageLoadEvent: "LOAD" | "DOM_CONTENT_LOADED" | "NETWORK_IDLE_0" | "NETWORK_IDLE_2";
         /** @enum {string} */
         PairInstrumentType: "SPOT" | "PERP" | "FUTURE" | "OPTION" | "ETF";
+        PairQuantity: {
+            pair: string;
+            quantity: components["schemas"]["Decimal"] | null;
+        };
         PathRequest: {
             path: string;
         };
@@ -10171,12 +11093,14 @@ export interface components {
         };
         /** @enum {string} */
         PredictionOutcome: "YES" | "NO";
+        /** @enum {string} */
+        PremiseEffect: "CONFIRMS" | "WEAKENS" | "MIXED" | "UNRELATED" | "UNKNOWN";
         Problem: {
             /** @enum {string} */
             code: "CANCELED" | "CONFLICT" | "CREDENTIAL_NOT_ACCEPTED" | "DEADLINE_EXCEEDED" | "HUMAN_SESSION_REQUIRED" | "INSUFFICIENT_PERMISSION" | "INTERNAL" | "INVALID_ARGUMENT" | "NOT_FOUND" | "PERMISSION_DENIED" | "RATE_LIMITED" | "REQUEST_TOO_LARGE" | "UNAUTHENTICATED" | "UNAVAILABLE";
             detail: string;
             invalidParams: components["schemas"]["InvalidParam"][] | null;
-            reason: ("ACCOUNT_BANNED" | "ACCOUNT_DELETION_IN_PROGRESS" | "ADMIN_REQUIRED" | "ADMISSION_REQUIRED" | "ALLOWANCE_REQUIRED" | "API_KEY_SCOPE_DENIED" | "BUNDLED_FEED_EXPOSURE_CONFIRMATION_REQUIRED" | "CHANNEL_MAIN_SESSION_REQUIRED" | "CONCURRENCY_LIMIT_EXCEEDED" | "CONTENT_PLAN_REQUIRED" | "CREDENTIAL_EXPIRED" | "DURABLE_USER_STORAGE_FORBIDDEN" | "EXECUTION_DEPTH_EXCEEDED" | "FEATURED_MEDIA_NOT_FOUND" | "FEATURED_MEDIA_QUOTA_EXCEEDED" | "FEATURED_MEDIA_SOURCE_INVALID" | "FEATURED_MEDIA_SOURCE_UNSUPPORTED" | "FEATURED_MEDIA_UPSTREAM_UNAVAILABLE" | "FEATURED_MEDIA_X_UNAVAILABLE" | "FILE_TOO_LARGE" | "GROUP_SESSION_REFUSED" | "IDEMPOTENCY_KEY_INVALID" | "IDEMPOTENCY_KEY_IN_USE" | "IDEMPOTENCY_KEY_REQUIRED" | "IDEMPOTENCY_KEY_REUSED" | "IDEMPOTENCY_RESULT_UNAVAILABLE" | "INSUFFICIENT_CREDITS" | "MODEL_TIER_REQUIRED" | "PAGE_TOKEN_INVALID" | "PAID_RENEWALS_END_CONFIRMATION_REQUIRED" | "PLAYBOOK_QUOTA_EXCEEDED" | "PRICING_REQUIRED" | "QUOTA_EXCEEDED" | "RANGE_NOT_SATISFIABLE" | "RELATED_THESES_GENERATING" | "SYNC_TOKEN_INVALID" | "TASK_LIMIT_EXCEEDED" | "THESIS_ACTIVE_LIMIT_EXCEEDED" | "THESIS_ARCHIVED" | "THESIS_REMIX_OWN" | "THESIS_REMIX_PERSON_AUTHOR" | "THESIS_REMIX_SOURCE_NOT_FOUND" | "THESIS_RETURN_LAST_LEG" | "THESIS_RETURN_SWITCH_FINAL" | "THESIS_WEIGHTS_INCOMPLETE" | "TOPIC_MATERIALS_CLAIMED" | "UNSUPPORTED_MEDIA_TYPE" | "X_SCOPE_REVOKED" | "X_TOKEN_REVOKED") | null;
+            reason: ("ACCOUNT_BANNED" | "ACCOUNT_DELETION_IN_PROGRESS" | "ADMIN_REQUIRED" | "ADMISSION_REQUIRED" | "ALLOWANCE_REQUIRED" | "API_KEY_SCOPE_DENIED" | "BUNDLED_FEED_EXPOSURE_CONFIRMATION_REQUIRED" | "CHANNEL_MAIN_SESSION_REQUIRED" | "CONCURRENCY_LIMIT_EXCEEDED" | "CONTENT_PLAN_REQUIRED" | "CREDENTIAL_EXPIRED" | "CREDENTIAL_PLACEHOLDER" | "DURABLE_USER_STORAGE_FORBIDDEN" | "EXECUTION_DEPTH_EXCEEDED" | "FEATURED_MEDIA_NOT_FOUND" | "FEATURED_MEDIA_QUOTA_EXCEEDED" | "FEATURED_MEDIA_SOURCE_INVALID" | "FEATURED_MEDIA_SOURCE_UNSUPPORTED" | "FEATURED_MEDIA_UPSTREAM_UNAVAILABLE" | "FEATURED_MEDIA_X_UNAVAILABLE" | "FILE_TOO_LARGE" | "GROUP_SESSION_REFUSED" | "IDEMPOTENCY_KEY_INVALID" | "IDEMPOTENCY_KEY_IN_USE" | "IDEMPOTENCY_KEY_REQUIRED" | "IDEMPOTENCY_KEY_REUSED" | "IDEMPOTENCY_RESULT_UNAVAILABLE" | "INSUFFICIENT_CREDITS" | "MODEL_TIER_REQUIRED" | "ORDER_REFUSED" | "PAGE_TOKEN_INVALID" | "PAID_RENEWALS_END_CONFIRMATION_REQUIRED" | "PLAYBOOK_QUOTA_EXCEEDED" | "PRICING_REQUIRED" | "QUOTA_EXCEEDED" | "RANGE_NOT_SATISFIABLE" | "RELATED_THESES_GENERATING" | "SYNC_TOKEN_INVALID" | "TASK_LIMIT_EXCEEDED" | "THESIS_ACTIVE_LIMIT_EXCEEDED" | "THESIS_ARCHIVED" | "THESIS_OVERVIEW_REFRESH_BUSY" | "THESIS_OVERVIEW_REFRESH_UNAVAILABLE" | "THESIS_REMIX_OWN" | "THESIS_REMIX_PERSON_AUTHOR" | "THESIS_REMIX_SOURCE_NOT_FOUND" | "THESIS_RETURN_LAST_LEG" | "THESIS_RETURN_SWITCH_FINAL" | "THESIS_WEIGHTS_INCOMPLETE" | "TOPIC_MATERIALS_CLAIMED" | "TRADING_KEY_NOT_FOUND" | "TRADING_NOT_ALLOWED" | "UNSUPPORTED_MEDIA_TYPE" | "VISUAL_REJECTED" | "X_SCOPE_REVOKED" | "X_TOKEN_REVOKED") | null;
             requiredPermission: string | null;
             /** Format: int32 */
             retryAfter: number | null;
@@ -10284,6 +11208,7 @@ export interface components {
             importance: components["schemas"]["RebalanceImportance"];
             mode: components["schemas"]["DecisionMode"];
             reasoning: string;
+            review: components["schemas"]["RebalanceReview"] | null;
             state: components["schemas"]["RebalanceProposalState"];
             thesisId: components["schemas"]["ThesisID"];
             versionId: components["schemas"]["ThesisVersionID"] | null;
@@ -10294,6 +11219,12 @@ export interface components {
         };
         /** @enum {string} */
         RebalanceProposalState: "NO_CHANGE" | "APPLYING" | "APPLIED" | "WAITING" | "ACCEPTED" | "DECLINED" | "EXPIRED" | "VOID" | "UNKNOWN";
+        RebalanceReview: {
+            next: components["schemas"]["ReviewStep"][];
+            premise: components["schemas"]["ReviewPremise"] | null;
+            view: components["schemas"]["ReviewView"] | null;
+            watchpoints: components["schemas"]["ReviewWatchpoint"][];
+        };
         RegisterFunctionBody: {
             allowCharges?: boolean;
             entryScriptPath: string;
@@ -10355,7 +11286,7 @@ export interface components {
             tool: components["schemas"]["ResearchReadTool"];
         };
         /** @enum {string} */
-        ResearchReadTool: "READ_UPDATES" | "SAVE_RECALL_PLAN";
+        ResearchReadTool: "READ_UPDATES" | "SAVE_RECALL_PLAN" | "SAVE_RELATED_PICKS";
         ResearchResult: {
             coverage: string | null;
             error: components["schemas"]["ResearchError"] | null;
@@ -10380,11 +11311,43 @@ export interface components {
             askSwitch: boolean;
             keptAssetIds: components["schemas"]["AssetID"][];
             lastLegRemoved: boolean;
+            research: boolean;
             stances: components["schemas"]["AssetStance"][];
             tracking: components["schemas"]["ReturnTracking"];
         };
         /** @enum {string} */
         ReturnTracking: "UNSET" | "ON" | "OFF" | "UNKNOWN";
+        ReviewCondition: {
+            assetId: components["schemas"]["AssetID"];
+            comparison: components["schemas"]["ConditionComparison"] | null;
+            direction: components["schemas"]["Stance"];
+            event: string | null;
+            metric: components["schemas"]["ConditionMetric"] | null;
+            symbol: string | null;
+            threshold: components["schemas"]["Decimal"] | null;
+            weight: components["schemas"]["Decimal"] | null;
+        };
+        ReviewPremise: {
+            effect: components["schemas"]["PremiseEffect"];
+            text: string;
+        };
+        ReviewStep: {
+            condition: components["schemas"]["ReviewCondition"] | null;
+            kind: components["schemas"]["ReviewStepKind"];
+            text: string;
+            watchpoint: string | null;
+        };
+        /** @enum {string} */
+        ReviewStepKind: "UPDATE_TEXT" | "CHANGE_STANCE" | "SET_CONDITION" | "REVIEW_WATCHPOINT" | "WAIT" | "NEXT_PREMISE" | "INVALIDATION" | "NONE" | "UNKNOWN";
+        ReviewView: {
+            holds: components["schemas"]["ViewHolds"];
+            text: string;
+        };
+        ReviewWatchpoint: {
+            effect: components["schemas"]["WatchpointEffect"];
+            label: string;
+            text: string;
+        };
         Rewrite: {
             body: string;
         };
@@ -10508,6 +11471,9 @@ export interface components {
         ScheduleStatus: "ACTIVE" | "PAUSED" | "COMPLETED" | "FAILED";
         /** @description The ID of a SdkPartition. */
         SdkPartitionID: string;
+        SearchSignalSourcesResponse: {
+            candidates: components["schemas"]["SignalSourceCandidate"][];
+        };
         SearchWarning: {
             path: string;
             reason: string;
@@ -10654,12 +11620,69 @@ export interface components {
             type: string;
             url: string | null;
         };
+        /** @enum {string} */
+        SignalSourceAddOutcome: "WILL_ADD" | "ADDED" | "ALREADY_MINE" | "IN_ALVA" | "NOT_ACCEPTED" | "PROTECTED" | "UNAVAILABLE" | "NOT_FOUND" | "INVALID" | "OVER_LIMIT";
+        SignalSourceAddResult: {
+            account: components["schemas"]["SignalSourceCandidate"] | null;
+            input: string;
+            outcome: components["schemas"]["SignalSourceAddOutcome"];
+            reason: components["schemas"]["SignalSourceReason"] | null;
+            source: components["schemas"]["SourcePoolEntry"] | null;
+        };
+        SignalSourceCandidate: {
+            avatarUrl: string;
+            bio: string;
+            handle: string;
+            id: components["schemas"]["XAccountID"];
+            name: string;
+            status: components["schemas"]["SignalSourceCandidateStatus"];
+        };
+        /** @enum {string} */
+        SignalSourceCandidateStatus: "NEW" | "IN_MY_POOL_SELECTED" | "IN_MY_POOL_PENDING" | "NOT_ACCEPTED" | "SELECTED_ELSEWHERE" | "IN_ALVA";
+        SignalSourceFollowCounts: {
+            /** Format: int32 */
+            added: number;
+            /** Format: int32 */
+            inAlva: number;
+            /** Format: int32 */
+            notAboutMarkets: number;
+            /** Format: int32 */
+            screened: number;
+            /** Format: int32 */
+            total: number;
+        };
         SignalSourcePublisher: {
             domain: string;
             name: string;
         };
         /** @enum {string} */
-        SignalStance: "SUPPORTS" | "REFUTES" | "MIXED" | "UNKNOWN";
+        SignalSourceReason: "NOT_INVESTING" | "LOW_QUALITY" | "UNAVAILABLE" | "OTHER";
+        /** @enum {string} */
+        SignalSourceStatus: "SELECTED" | "PENDING" | "NOT_ACCEPTED";
+        SignalSourceSummary: {
+            follows: components["schemas"]["SignalSourceFollowCounts"] | null;
+            /** Format: int32 */
+            pendingCount: number;
+            /** Format: int32 */
+            selectedCount: number;
+            sync: components["schemas"]["SignalSourceSync"];
+            syncedAt: components["schemas"]["DateTime"] | null;
+            /** Format: int32 */
+            totalCount: number;
+        };
+        /** @enum {string} */
+        SignalSourceSync: "NONE" | "QUEUED" | "OK" | "FAILED" | "UNAUTHORIZED";
+        SignalSourceToAdd: {
+            handle?: string;
+            xAccountId?: components["schemas"]["XAccountID"] | null;
+        };
+        SignalSourcesToAdd: {
+            accounts?: components["schemas"]["SignalSourceToAdd"][];
+            text?: string;
+            validateOnly?: boolean;
+        };
+        /** @enum {string} */
+        SignalStance: "SUPPORTS" | "REFUTES" | "MIXED" | "NONE" | "UNKNOWN";
         Skill: {
             description: string;
             displayName: string;
@@ -10727,6 +11750,20 @@ export interface components {
             ref: string;
             title?: string | null;
             url?: string;
+        };
+        SourcePoolEntry: {
+            avatarUrl: string;
+            fromFollow: boolean;
+            fromManual: boolean;
+            handle: string;
+            id: components["schemas"]["XAccountID"];
+            name: string;
+            reason: components["schemas"]["SignalSourceReason"] | null;
+            status: components["schemas"]["SignalSourceStatus"];
+        };
+        SourcePoolEntryList: {
+            items: components["schemas"]["SourcePoolEntry"][];
+            nextPageToken: string | null;
         };
         /** @enum {string} */
         SourceType: "NEWS" | "X" | "REDDIT" | "YOUTUBE" | "PODCAST" | "EARNINGS" | "FILING" | "WEB" | "MARKET_DATA" | "UNKNOWN";
@@ -10889,6 +11926,9 @@ export interface components {
         SymlinkRequest: {
             linkPath: string;
             targetPath: string;
+        };
+        SyncSignalSourcesResponse: {
+            sync: components["schemas"]["SignalSourceSync"];
         };
         /** @enum {string} */
         TargetAutomationStatus: "ACTIVE" | "PAUSED" | "UNSPECIFIED";
@@ -11065,6 +12105,8 @@ export interface components {
         ThesisOverview: {
             challenges: components["schemas"]["ThesisOverviewItem"][];
             days: components["schemas"]["ThesisOverviewDay"][];
+            provisional: boolean;
+            refresh: components["schemas"]["ThesisOverviewRefresh"] | null;
             supports: components["schemas"]["ThesisOverviewItem"][];
             updatedDate: components["schemas"]["Date"] | null;
         };
@@ -11072,10 +12114,17 @@ export interface components {
             bullets: components["schemas"]["ThesisOverviewItem"][];
             date: components["schemas"]["Date"] | null;
             headline: string;
+            provisional: boolean;
         };
         ThesisOverviewItem: {
             signals: components["schemas"]["Signal"][];
             text: string;
+        };
+        ThesisOverviewRefresh: {
+            finishedAt: components["schemas"]["DateTime"] | null;
+            outcome: components["schemas"]["OverviewRefreshOutcome"] | null;
+            requestedAt: components["schemas"]["DateTime"] | null;
+            state: components["schemas"]["OverviewRefreshState"];
         };
         ThesisPatch: {
             confirmEndPaidRenewals?: boolean;
@@ -11125,11 +12174,25 @@ export interface components {
             /** Format: int32 */
             mySources: number;
         };
+        ThesisSourcesInput: {
+            alva?: components["schemas"]["AlvaSource"][];
+            mine?: components["schemas"]["MySource"][];
+        };
         ThesisSourcesPatch: {
             alva?: components["schemas"]["AlvaSource"][];
             mine?: components["schemas"]["MySource"][];
         };
         ThesisToFollow: {
+            thesisId: components["schemas"]["ThesisID"];
+        };
+        ThesisTrader: {
+            agentCwd: string | null;
+            dashboard: components["schemas"]["TraderDashboard"] | null;
+            dashboardError: string | null;
+            enabledAt: components["schemas"]["DateTime"] | null;
+            feedPath: string | null;
+            lastDecisionJson: string | null;
+            state: components["schemas"]["TraderState"];
             thesisId: components["schemas"]["ThesisID"];
         };
         ThesisUpdate: {
@@ -11171,7 +12234,6 @@ export interface components {
             sources: components["schemas"]["Source"][];
             summary: string | null;
             thesisId: components["schemas"]["ThesisID"];
-            title: string;
         };
         /** @description The ID of a ThesisVersion. */
         ThesisVersionID: string;
@@ -11197,6 +12259,7 @@ export interface components {
         /** @enum {string} */
         TodayAlvaKind: "TAKE" | "QUESTION";
         TodayAnchorInput: {
+            hotspot?: components["schemas"]["TodayHotspotContextInput"] | null;
             kind: components["schemas"]["TodayAnchorKind"];
             playbookId?: components["schemas"]["PlaybookID"] | null;
             relation: components["schemas"]["TodayRelation"];
@@ -11206,7 +12269,7 @@ export interface components {
             topic?: components["schemas"]["TodayTopicContextInput"] | null;
         };
         /** @enum {string} */
-        TodayAnchorKind: "THESIS" | "TICKER" | "TOPIC";
+        TodayAnchorKind: "THESIS" | "TICKER" | "TOPIC" | "HOTSPOT";
         TodayBulletInput: {
             sources?: components["schemas"]["TodaySourceInput"][];
             text: string;
@@ -11254,6 +12317,13 @@ export interface components {
             cards?: components["schemas"]["TodayCardInput"][];
             quiet: boolean;
         };
+        TodayHotspotContextInput: {
+            itemId: string;
+            kind: components["schemas"]["TodayHotspotKind"];
+            tickers?: string[];
+        };
+        /** @enum {string} */
+        TodayHotspotKind: "THEME" | "EVENT";
         /** @enum {string} */
         TodayRelation: "AUTHORED" | "FOLLOWED" | "HOLDING" | "WATCHING" | "DISCOVERY" | "IN_THESIS" | "NONE" | "TRACKING";
         TodayReplyInput: {
@@ -11293,6 +12363,13 @@ export interface components {
             topicId: string;
             topicVersion: string;
         };
+        TopicCard: {
+            headline: string;
+            tickers: string[];
+        };
+        TopicCards: {
+            topics: components["schemas"]["TopicCard"][];
+        };
         TradeSubscription: {
             accountId: components["schemas"]["BrokerAccountID"];
             createdAt: components["schemas"]["DateTime"] | null;
@@ -11313,8 +12390,120 @@ export interface components {
         };
         /** @enum {string} */
         TradeSubscriptionStatus: "ACTIVE" | "STOPPED";
+        TraderDashboard: {
+            playbookId: components["schemas"]["PlaybookID"];
+            url: string;
+        };
         /** @enum {string} */
-        TradingHours: "REGULAR" | "EXTENDED";
+        TraderState: "DISABLED" | "ACTIVE" | "PAUSED";
+        /** @description The ID of a TradingAccount. */
+        TradingAccountID: string;
+        /** @enum {string} */
+        TradingDirection: "BUY_SELL" | "SELL_ONLY";
+        TradingHolder: {
+            automationId: components["schemas"]["AutomationID"] | null;
+            ref: string | null;
+            type: components["schemas"]["TradingHolderType"];
+        };
+        /** @enum {string} */
+        TradingHolderType: "USER" | "ALVA_AGENT" | "CONVERSATION" | "EXTERNAL" | "UNKNOWN";
+        /** @enum {string} */
+        TradingHours: "REGULAR" | "EXTENDED" | "ALL";
+        /** @enum {string} */
+        TradingInstrumentKind: "EQUITY" | "CRYPTO_SPOT" | "CONTRACT" | "OPTION";
+        TradingKey: {
+            accounts: components["schemas"]["TradingAccountID"][];
+            cash: components["schemas"]["Decimal"] | null;
+            direction: components["schemas"]["TradingDirection"];
+            expiresAt: components["schemas"]["DateTime"] | null;
+            fundedUsd: components["schemas"]["Decimal"] | null;
+            holder: components["schemas"]["TradingHolder"];
+            id: components["schemas"]["TradingKeyID"];
+            kinds: components["schemas"]["TradingInstrumentKind"][];
+            positions: components["schemas"]["TradingKeyPosition"][];
+            reservedUsd: components["schemas"]["Decimal"] | null;
+            revokedAt: components["schemas"]["DateTime"] | null;
+            sellQuantities: components["schemas"]["PairQuantity"][];
+            symbols: string[];
+            /** Format: int64 */
+            version: number;
+        };
+        TradingKeyAccount: {
+            accountId: components["schemas"]["TradingAccountID"];
+            externalAccount: string | null;
+            orders: components["schemas"]["TradingOrderSchema"][];
+            reason: string | null;
+            tradable: boolean;
+            venue: string;
+        };
+        TradingKeyDescription: {
+            accounts: components["schemas"]["TradingKeyAccount"][];
+            availableUsd: components["schemas"]["Decimal"] | null;
+            id: components["schemas"]["TradingKeyID"];
+            key: components["schemas"]["TradingKey"];
+            rules: string[];
+        };
+        /** @description The ID of a TradingKey. */
+        TradingKeyID: string;
+        TradingKeyList: {
+            items: components["schemas"]["TradingKey"][];
+            nextPageToken: string | null;
+        };
+        TradingKeyPosition: {
+            accountId: components["schemas"]["TradingAccountID"];
+            averagePrice: components["schemas"]["Decimal"] | null;
+            pair: string;
+            quantity: components["schemas"]["Decimal"] | null;
+        };
+        TradingOrder: {
+            accountId: components["schemas"]["TradingAccountID"];
+            createdAt: components["schemas"]["DateTime"] | null;
+            effect: components["schemas"]["TradingOrderEffect"];
+            error: string | null;
+            filledNotional: components["schemas"]["Decimal"] | null;
+            filledQuantity: components["schemas"]["Decimal"] | null;
+            id: components["schemas"]["TradingOrderID"];
+            keyId: components["schemas"]["TradingKeyID"];
+            pair: string;
+            quantity: components["schemas"]["Decimal"] | null;
+            /** @description Any JSON value: a JSON object: one alxd TypedOrder (alxd.v1.TypedOrder in alva-ai/alxd api/proto/alxd/v1/alxd.proto) in protobuf JSON: exactly one member naming the venue and product (GET /me/trading-keys/{keyId} lists them per account as typedOrderField, such as okxSpot; okx_spot is accepted too), whose value is that venue's order (its fields and values are listed beside it, as the order spells them: baseQty, SIDE_BUY). account and clientOrderId are set by alxd. Requests are read strictly: an unknown member is refused. */
+            request: unknown;
+            side: components["schemas"]["OrderSide"];
+            status: components["schemas"]["TradingOrderStatus"];
+        };
+        /** @enum {string} */
+        TradingOrderEffect: "OPEN" | "CLOSE";
+        TradingOrderField: {
+            help: string;
+            name: string;
+            oneOf: string | null;
+            required: boolean;
+            role: string;
+            type: string;
+            values: string[];
+        };
+        /** @description The ID of a TradingOrder. */
+        TradingOrderID: string;
+        TradingOrderList: {
+            items: components["schemas"]["TradingOrder"][];
+            nextPageToken: string | null;
+        };
+        TradingOrderPreview: {
+            availableUsd: components["schemas"]["Decimal"] | null;
+            effect: components["schemas"]["TradingOrderEffect"];
+            /** @description Any JSON value: a JSON object: one alxd TypedOrder (alxd.v1.TypedOrder in alva-ai/alxd api/proto/alxd/v1/alxd.proto) in protobuf JSON: exactly one member naming the venue and product (GET /me/trading-keys/{keyId} lists them per account as typedOrderField, such as okxSpot; okx_spot is accepted too), whose value is that venue's order (its fields and values are listed beside it, as the order spells them: baseQty, SIDE_BUY). account and clientOrderId are set by alxd. Requests are read strictly: an unknown member is refused. */
+            order: unknown;
+            quantity: components["schemas"]["Decimal"] | null;
+            reserveUsd: components["schemas"]["Decimal"] | null;
+        };
+        TradingOrderSchema: {
+            fields: components["schemas"]["TradingOrderField"][];
+            message: string;
+            product: string;
+            typedOrderField: string;
+        };
+        /** @enum {string} */
+        TradingOrderStatus: "SUBMITTING" | "OPEN" | "PARTIALLY_FILLED" | "FILLED" | "CANCELED" | "REJECTED" | "EXPIRED" | "UNKNOWN";
         TradingPair: {
             base: string;
             description: string | null;
@@ -11375,7 +12564,14 @@ export interface components {
         /** @enum {string} */
         ValuationStatus: "COMPLETE" | "PARTIAL" | "UNAVAILABLE";
         /** @enum {string} */
+        ViewHolds: "YES" | "WEAKER" | "NO" | "UNKNOWN";
+        /** @enum {string} */
         Visibility: "PUBLIC" | "PRIVATE" | "PAID";
+        Visual: {
+            /** @description Any JSON value: the frozen chart host owns this symbol-keyed object; each entry has base and end [Unix seconds, price] pairs and numeric changePct; null for charts without price comparisons. */
+            priceSummary: unknown;
+            tag: string;
+        };
         Wallet: {
             balance: components["schemas"]["Decimal"] | null;
             balances: components["schemas"]["CreditBalance"][];
@@ -11393,16 +12589,21 @@ export interface components {
             comparison: components["schemas"]["ConditionComparison"] | null;
             decision: components["schemas"]["ConditionDecision"] | null;
             event: string | null;
+            evidence: components["schemas"]["ConditionEvidence"] | null;
+            figures: components["schemas"]["ConditionFigure"][];
             id: components["schemas"]["ThesisWatchpointConditionID"];
             kind: components["schemas"]["ConditionKind"];
             label: string;
             metric: components["schemas"]["ConditionMetric"] | null;
+            observedBarAt: components["schemas"]["DateTime"] | null;
             observedValue: components["schemas"]["Decimal"] | null;
             state: components["schemas"]["ConditionState"];
             symbol: string | null;
             threshold: components["schemas"]["Decimal"] | null;
             triggeredAt: components["schemas"]["DateTime"] | null;
         };
+        /** @enum {string} */
+        WatchpointEffect: "CLOSER" | "FURTHER" | "MOOT" | "UNKNOWN";
         /** @enum {string} */
         WatchpointOrigin: "STATED" | "INFERRED" | "AGENT" | "UNKNOWN";
         WebPage: {

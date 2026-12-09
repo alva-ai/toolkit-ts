@@ -45,9 +45,24 @@ Releases before 1.0.0 are listed under the repository's tags.
   `client.trading.keys` (`list`, `select`, `describe`, `previewOrder`,
   `placeOrder` and `cancelOrder`, which require the key ID, `orders`,
   `order`) and `selectTradingKey`. Agent guide:
-  `docs/agent-trading-keys.md`. Needs the gateway routes of alxd#19, which
-  are not served yet; the types are written by hand from #19 until the
-  gateway publishes them (`docs/changelogs/2026-12-09-trading-keys.md`).
+  `docs/agent-trading-keys.md`. The gateway serves the routes
+  (alva-ai/alva-gateway#1632). The types are the /api/v2 contract's
+  (`Schema<'TradingKey'>` and the rest), except the typed order (`order`,
+  `request`), whose type is written from alxd's proto. A holder type or
+  status the gateway does not know arrives as `UNKNOWN`
+  (`docs/changelogs/2026-12-09-trading-keys.md`).
+
+### Changed
+
+- The /api/v2 contract (`openapi/alva-platform-v2.json`) is synced to
+  alva-gateway `3c29215`:
+  - `ThesisVersion`, `FollowedThesis` and `FollowedThesisUpdate` no longer
+    have `title`, because the gateway no longer returns it;
+  - `RebalanceProposal` gains `review`, and its condition gains `evidence`,
+    `figures` and `observedBarAt`;
+  - `ReturnPreview` gains `research`, and `Candle` gains `tradeDate`;
+  - the types of the new routes (signal sources, a Thesis's trader, visuals)
+    are generated (`docs/changelogs/2026-12-09-trading-contract-types.md`).
 
 ## 1.3.0 (2026-12-08)
 

@@ -50,13 +50,9 @@ const JSON_TYPES = new Set([
  * body (application/json or application/merge-patch+json, with any
  * parameters) the operation's schema in the contract refuses is answered, before
  * any handler, with the 400 INVALID_ARGUMENT the gateway would send, naming
- * each mismatch in its detail. `unpublished` skips that check for routes the
- * contract does not have yet (test/openapi.test.ts UNPUBLISHED).
+ * each mismatch in its detail.
  */
-export function fakeV2(
-  routes: Record<string, V2Handler | V2Handler[]>,
-  { unpublished = false }: { unpublished?: boolean } = {}
-): {
+export function fakeV2(routes: Record<string, V2Handler | V2Handler[]>): {
   calls: V2Call[];
   restore: () => void;
 } {
@@ -83,11 +79,7 @@ export function fakeV2(
     };
     calls.push(call);
     const contentType = call.headers['Content-Type'];
-    if (
-      !unpublished &&
-      call.body !== undefined &&
-      JSON_TYPES.has(mediaTypeOf(contentType))
-    ) {
+    if (call.body !== undefined && JSON_TYPES.has(mediaTypeOf(contentType))) {
       const errors = requestBodyErrors(
         call.method,
         call.path,

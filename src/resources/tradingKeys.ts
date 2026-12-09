@@ -1,6 +1,6 @@
 import type { AlvaClient } from '../client.js';
 import { AlvaError } from '../error.js';
-import { collectAll, v2Path, type Page } from '../platformApi.js';
+import { collectAll, v2Path, type Page, type Schema } from '../platformApi.js';
 
 // Hosted trading in alxd (the secure zone) with a trading key the user
 // authorized with a passkey for one scheduled task: the REST routes of
@@ -18,162 +18,49 @@ import { collectAll, v2Path, type Page } from '../platformApi.js';
 // name, such as SIDE_BUY); describe lists exactly those spellings, so an
 // agent copies them as they are.
 //
-// TODO(alxd#19): the gateway has not published these routes yet, so they
-// are not in openapi/alva-platform-v2.json. The types below are written by
-// hand from #19 and alxd's proto (alxd api/proto/alxd/v1/alxd.proto:
-// DescribeTradingKeyResponse, PreviewOrderResponse, TypedOrder). Once
-// the gateway publishes them: `npm run openapi:sync -- <openapi.json>`,
-// `npm run openapi:gen`, replace each type with its Schema<'...'>, and drop
-// the trading-key entries of UNPUBLISHED in test/openapi.test.ts.
+// The types are the gateway's /api/v2 contract (openapi/alva-platform-v2.json),
+// except the typed order itself: the contract types it as any JSON value, so
+// `order` (request and preview) and `request` (an order) use
+// TradingTypedOrder, written from alxd's proto (alxd api/proto/alxd/v1/alxd.proto,
+// TypedOrder).
 
 /** A trading key this run holds: the fields of GraphQL's TradingKey, as /api/v2 writes them. */
-export interface TradingKey {
-  /** The key's Node ID: the `keyId` of the other methods. */
-  id: string;
-  /** The latest version the user signed. */
-  version: number;
-  /** Who may use the key: for a scheduled task, ALVA_AGENT cronjob.<id> with its automationId. */
-  holder: TradingHolder;
-  /** Node IDs of the TradingAccounts the key may trade (describe's and an order's `accountId`). */
-  accounts: string[];
-  /** Instrument kinds the key may trade. */
-  kinds: TradingInstrumentKind[];
-  /** Pairs the key may trade; empty means any pair of its kinds. */
-  symbols: string[];
-  /** BUY_SELL, or SELL_ONLY (it may only sell what it holds). */
-  direction: TradingDirection;
-  /** Cumulative funding, USD (a decimal string). */
-  fundedUsd: string | null;
-  /** The key's virtual cash, USD. */
-  cash: string | null;
-  /** Cash held by open orders, USD. */
-  reservedUsd: string | null;
-  /** Remaining sell quantities per pair for sell-only keys. */
-  sellQuantities: TradingPairQuantity[];
-  /** When the key stops working (RFC 3339). */
-  expiresAt: string | null;
-  /** When the user revoked the key (RFC 3339); a run only sees live keys. */
-  revokedAt?: string | null;
-  /** What the key holds. */
-  positions: TradingKeyPosition[];
-}
-
-/** A pair and its decimal quantity (OpenAPI's PairQuantity). */
-export interface TradingPairQuantity {
-  /** Alva canonical pair. */
-  pair: string;
-  /** Quantity (a decimal string). */
-  quantity: string | null;
-}
-
+export type TradingKey = Schema<'TradingKey'>;
+/** A pair and its decimal quantity. */
+export type TradingPairQuantity = Schema<'PairQuantity'>;
 /** An instrument kind a key may trade (GraphQL's TradingInstrumentKind). */
-export type TradingInstrumentKind =
-  | 'EQUITY'
-  | 'CRYPTO_SPOT'
-  | 'CONTRACT'
-  | 'OPTION';
-
+export type TradingInstrumentKind = Schema<'TradingInstrumentKind'>;
 /** What a key may do (GraphQL's TradingDirection). */
-export type TradingDirection = 'BUY_SELL' | 'SELL_ONLY';
-
-/** Who holds a key (GraphQL's TradingHolderType); open: other values may come. */
-export type TradingHolderType =
-  | 'USER'
-  | 'ALVA_AGENT'
-  | 'CONVERSATION'
-  | 'EXTERNAL'
-  | 'UNKNOWN'
-  | (string & {});
-
-/** Who holds a trading key (GraphQL's TradingHolder). */
-export interface TradingHolder {
-  /** ALVA_AGENT for a scheduled task. */
-  type: TradingHolderType;
-  /** The holder as signed documents name it, such as cronjob.42; null for EXTERNAL. */
-  ref: string | null;
-  /** The Automation's Node ID, when the holder is an automation (a scheduled task). */
-  automationId: string | null;
-}
-
+export type TradingDirection = Schema<'TradingDirection'>;
+/** Who holds a key (GraphQL's TradingHolderType); UNKNOWN is a type this API does not know yet. */
+export type TradingHolderType = Schema<'TradingHolderType'>;
+/** Who holds a trading key: for a scheduled task, ALVA_AGENT cronjob.<id> with its automationId. */
+export type TradingHolder = Schema<'TradingHolder'>;
 /** What a key holds in one pair of one account (GraphQL's TradingKeyPosition). */
-export interface TradingKeyPosition {
-  /** The TradingAccount's Node ID. */
-  accountId: string;
-  /** Alva canonical pair. */
-  pair: string;
-  /** Signed quantity (a decimal string). */
-  quantity: string | null;
-  /** Average entry price. */
-  averagePrice: string | null;
-}
-
+export type TradingKeyPosition = Schema<'TradingKeyPosition'>;
 /** The live keys this run holds: one page (`nextPageToken` is always empty). */
-export type TradingKeyList = Page<TradingKey>;
-
+export type TradingKeyList = Schema<'TradingKeyList'>;
 /**
  * What a key may trade (alxd's DescribeTradingKeyResponse): its limits,
  * the USD available now, and for each of its accounts the typed orders alxd
  * accepts there, with the fields and values its policy leaves.
  */
-export interface TradingKeyDescription {
-  /** The key's Node ID (equals `key.id`). */
-  id: string;
-  key: TradingKey;
-  /** USD the key can spend now (cash less reservedUsd). */
-  availableUsd: string | null;
-  accounts: TradingKeyAccount[];
-  /** Rules every order follows, in words. */
-  rules: string[];
-}
-
+export type TradingKeyDescription = Schema<'TradingKeyDescription'>;
 /** One account of a key and the orders alxd accepts on it. */
-export interface TradingKeyAccount {
-  /** The TradingAccount's Node ID: the `accountId` of an order. */
-  accountId: string;
-  /** The account's venue, such as okx or alpaca. */
-  venue: string;
-  /** The account at the venue, or null when unset. */
-  externalAccount: string | null;
-  /** Whether the account can trade now. */
-  tradable: boolean;
-  /** Why it cannot, when it cannot; null when tradable. */
-  reason: string | null;
-  /** The typed orders the key may place here, by product. */
-  orders: TradingOrderSchema[];
-}
-
+export type TradingKeyAccount = Schema<'TradingKeyAccount'>;
 /**
  * One typed order as alxd accepts it from the key. Its typedOrderField, field
  * names and enum values are exactly the spellings an order takes.
  */
-export interface TradingOrderSchema {
-  /** spot, perp, future, option or equity. */
-  product: string;
-  /** The member of a TradingTypedOrder that carries it (protojson), such as okxSpot. */
-  typedOrderField: string;
-  /** The alxt message, such as alxt.okx.v1.SpotOrder. */
-  message: string;
-  /** The only fields an order may set. */
-  fields: TradingOrderField[];
-}
-
+export type TradingOrderSchema = Schema<'TradingOrderSchema'>;
 /** One field of a typed order. */
-export interface TradingOrderField {
-  /** The field's name in the order (protojson, lowerCamelCase), such as baseQty. */
-  name: string;
-  /** string, decimal, bool or enum. */
-  type: string;
-  /** For enums: the only values alxd accepts here, by protojson full name (SIDE_BUY). */
-  values: string[];
-  /** The order is refused without it. */
-  required: boolean;
-  /** Fields of one group exclude each other; one of them is required. Null when not in a group. */
-  oneOf: string | null;
-  /** order, size, effect or execution. */
-  role: string;
-  /** One line of help. */
-  help: string;
-}
+export type TradingOrderField = Schema<'TradingOrderField'>;
+/** The side of an order (GraphQL's OrderSide). */
+export type TradingOrderSide = Schema<'OrderSide'>;
+/** Whether an order opens or closes exposure (GraphQL's TradingOrderEffect). */
+export type TradingOrderEffect = Schema<'TradingOrderEffect'>;
+/** Where an order is (GraphQL's TradingOrderStatus); UNKNOWN is a status this API does not know yet. */
+export type TradingOrderStatus = Schema<'TradingOrderStatus'>;
 
 /** The venue and product of a typed order (alxd's TypedOrder oneof). */
 export type TradingTypedOrderCase =
@@ -202,79 +89,30 @@ export type TradingTypedOrder = {
   };
 }[TradingTypedOrderCase];
 
-/** The body of a preview or an order. */
-export interface TradingOrderRequest {
-  /** The TradingAccount's Node ID; one of the key's accounts. */
-  accountId: string;
-  /** The order; its venue must be the account's. */
+/** The body of a preview or an order: the account, and the order (required; its venue must be the account's). */
+export type TradingOrderRequest = Omit<Schema<'NewTradingOrder'>, 'order'> & {
   order: TradingTypedOrder;
-}
-
-/** What admitting an order would do (alxd's PreviewOrderResponse). Nothing is recorded. */
-export interface TradingOrderPreview {
-  /** Whether the order would open or close exposure. */
-  effect: TradingOrderEffect;
-  /** Quantity in instrument units ("0" for money-sized orders). */
-  quantity: string | null;
-  /** USD the order would hold while it can open exposure. */
-  reserveUsd: string | null;
-  /** USD the key has available now. */
-  availableUsd: string | null;
-  /** The order as alxd would send it (sales made reduce-only, the account set). */
-  order: TradingTypedOrder;
-}
-
-/** The side of an order (GraphQL's OrderSide). */
-export type TradingOrderSide = 'BUY' | 'SELL';
-
-/** Whether an order opens or closes exposure (GraphQL's TradingOrderEffect). */
-export type TradingOrderEffect = 'OPEN' | 'CLOSE';
+};
 
 /**
- * Where an order is (GraphQL's TradingOrderStatus). Open: a value not listed
- * here may come and is kept as it is.
+ * What admitting an order would do (alxd's PreviewOrderResponse); nothing is
+ * recorded. `order` is the order as alxd would send it (sales made
+ * reduce-only, the account set).
  */
-export type TradingOrderStatus =
-  | 'SUBMITTING'
-  | 'OPEN'
-  | 'PARTIALLY_FILLED'
-  | 'FILLED'
-  | 'CANCELED'
-  | 'REJECTED'
-  | 'EXPIRED'
-  | 'UNKNOWN'
-  | (string & {});
+export type TradingOrderPreview = Omit<
+  Schema<'TradingOrderPreview'>,
+  'order'
+> & {
+  order: TradingTypedOrder;
+};
 
 /**
  * An order a key sent: GraphQL's TradingOrder, with `keyId` and `accountId`
  * Node IDs and `request`, the order as alxd sent it, in protojson.
  */
-export interface TradingOrder {
-  /** The order's Node ID. */
-  id: string;
-  /** The key's Node ID. */
-  keyId: string;
-  /** The TradingAccount's Node ID. */
-  accountId: string;
-  /** Alva canonical pair. */
-  pair: string;
-  side: TradingOrderSide;
-  effect: TradingOrderEffect;
-  /** Quantity in instrument units ("0" for money-sized orders). */
-  quantity: string | null;
-  /** Quantity filled so far. */
-  filledQuantity: string | null;
-  /** Filled notional in price units. */
-  filledNotional: string | null;
-  /** Where the order is; may be a value TradingOrderStatus does not list. */
-  status: TradingOrderStatus;
-  /** Why the order failed, if it did. */
-  error?: string | null;
-  /** When alxd recorded the order (RFC 3339). */
-  createdAt: string | null;
-  /** The order as alxd sent it (with its account set), in protojson. */
+export type TradingOrder = Omit<Schema<'TradingOrder'>, 'request'> & {
   request: TradingTypedOrder;
-}
+};
 
 /** A key's orders, newest first: one page (`nextPageToken` is always empty). */
 export type TradingOrderList = Page<TradingOrder>;
