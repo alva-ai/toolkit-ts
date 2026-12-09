@@ -139,7 +139,13 @@ describe('alva trading keys', () => {
           undefined,
           { stderr }
         ).catch((e: unknown) => e);
-        expect(error, leaf).toBeInstanceOf(CliUsageError);
+        // An AlvaError, so the terminal writes it as JSON like any other.
+        expect(error, leaf).toBeInstanceOf(AlvaError);
+        expect(error, leaf).toMatchObject({
+          code: 'INVALID_ARGUMENT',
+          status: 400,
+          invalidParams: [{ name: '--key-id', reason: 'required' }],
+        });
         expect((error as Error).message, leaf).toMatch(
           new RegExp(
             `'trading keys orders ${leaf}' requires --key-id: take keyId from 'alva trading keys describe' \\(key\\.id\\), save it with the --idempotency-key`

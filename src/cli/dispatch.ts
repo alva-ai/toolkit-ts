@@ -1753,8 +1753,9 @@ Trading keys (hosted trading in alxd):
                             --account-id; else they fail and list the
                             candidates (id, accounts, expiry). Nothing is
                             remembered; preview, place and cancel print the
-                            keyId they used, and errors carry it in
-                            details.keyId.
+                            keyId they used, and errors from the request
+                            carry it in details.keyId (a flag refused before
+                            any request does not: nothing was sent).
   --account-id <id>         The TradingAccount to trade (required by preview
                             and place); elsewhere it only picks the key
   --order <json>            One typed order: a JSON object with one member,
@@ -3541,7 +3542,8 @@ function tradingOrderFlag(
  * preview may leave it out and pick the key
  * (client.trading.keys.select): the run's only key, or the only one
  * covering --account-id. Preview, place and cancel print the `keyId` they
- * used, and errors after the key is known carry it in `details.keyId`.
+ * used, and errors from the request (or the SDK's own checks) carry it in
+ * `details.keyId`; a flag refused here, before any request, does not.
  */
 async function dispatchTradingKeys(
   client: AlvaClient,
@@ -3568,12 +3570,19 @@ async function dispatchTradingKeys(
     idempotencyKeyHeader(key); // refuses a key the gateway would, before any request
     return key;
   };
-  /** The key a place or cancel names: never chosen for it. */
+  /**
+   * The key a place or cancel names: never chosen for it. Missing, it is an
+   * INVALID_ARGUMENT AlvaError, not a usage error, so the terminal writes it
+   * as the same JSON as every other error and a caller can parse it.
+   */
   const writeKeyId = (): string => {
     if (selection.keyId === undefined) {
-      throw new CliUsageError(
+      throw new AlvaError(
+        'INVALID_ARGUMENT',
         `'${command}' requires --key-id: take keyId from 'alva trading keys describe' (key.id), save it with the --idempotency-key before placing, and pass both on every retry. A place or cancel never chooses the key, since a retry on another key could place the order twice.`,
-        'trading'
+        400,
+        undefined,
+        { invalidParams: [{ name: '--key-id', reason: 'required' }] }
       );
     }
     return selection.keyId;

@@ -163,8 +163,10 @@ there are several, the only one whose accounts include `--account-id`.
 Otherwise it fails with `details.candidates` (each key's id, accounts and
 expiry): pass `--key-id`, or, when two keys cover one account and the task
 should hold only one, ask the user to revoke the other. Preview, place and
-cancel print the `keyId` they used, and every error after the key is known
-carries it in `details.keyId`.
+cancel print the `keyId` they used, and an error from the request (or from
+the SDK's own checks) carries it in `details.keyId`. A flag the CLI refuses
+before sending anything does not: nothing was sent, so run the command
+again with the flag fixed.
 
 ## Refusals
 

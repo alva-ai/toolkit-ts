@@ -778,7 +778,8 @@ order's `request`) is protojson (`SIDE_BUY`). Times are RFC 3339.
 covering `--account-id`; otherwise they fail and list the candidates
 (`details.candidates`: id, accounts, expiry). Nothing is remembered between
 commands; preview, place and cancel print the `keyId` they used, and errors
-after the key is known carry it in `details.keyId`. Errors keep the
+from the request (or the SDK's own checks) carry it in `details.keyId`; a
+flag the CLI refuses before sending anything does not. Errors keep the
 gateway's `reason`, and the message says what to do for the command that
 failed: `TRADING_KEY_NOT_FOUND` (404: ask the user to authorize this task in
 the Alva web app or App), `TRADING_NOT_ALLOWED` (403: this run may not

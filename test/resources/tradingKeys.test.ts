@@ -292,9 +292,10 @@ describe('trading-key refusals say what to do for the call that failed', () => {
   it('preview: a refused order is fixed and previewed again', async () => {
     const message = (await refused('preview', 'ORDER_REFUSED')).message;
     expect(message).toMatch(
-      /^alxd would refuse this order: .*Nothing was placed\..*preview it again/
+      /^alxd would refuse this order: .*Nothing was placed\./
     );
-    expect(message).not.toMatch(/place it with/);
+    expect(message.endsWith('fix the order and preview it again.')).toBe(true);
+    expect(message).not.toMatch(/place it with|place only|placing/);
   });
 
   it('cancel: every refusal says to read the order and never to place a new one', async () => {

@@ -321,7 +321,7 @@ function explanation(
         case 'place':
           return `alxd refused the order: ${detail}. Nothing was placed. Fit the order to the key's limits and rules (describe), preview it, and place it with a new idempotency key.`;
         case 'preview':
-          return `alxd would refuse this order: ${detail}. Nothing was placed. Fit the order to the key's limits and rules (describe) and preview it again; place only an order whose preview succeeds.`;
+          return `alxd would refuse this order: ${detail}. Nothing was placed. Using the key's limits and rules (describe), fix the order and preview it again.`;
         case 'cancel':
           return `alxd refused to cancel order ${call.orderId}: ${detail}.${cancel}`;
         default:

@@ -27,8 +27,11 @@ Releases before 1.0.0 are listed under the repository's tags.
   may leave `--key-id` out: they use the run's only key, or the only one
   covering `--account-id`; otherwise they fail with the candidates (id,
   accounts, expiry) in `details.candidates`. Preview, place and cancel
-  print the `keyId` they used, and errors after the key is known carry it
-  in `details.keyId`. `orders list --limit` is sent as `pageSize` (default
+  print the `keyId` they used, and errors from the request (or the SDK's
+  own checks) carry it in `details.keyId`; a flag refused before any
+  request does not. A missing `--key-id` on `place` or `cancel` is a JSON
+  `INVALID_ARGUMENT` error like any other (`invalidParams` names
+  `--key-id`). `orders list --limit` is sent as `pageSize` (default
   100, at most 500; the newest orders, no next page). Keys and orders read
   back as the GraphQL types write them (`side` `BUY`, `status` `FILLED`, an
   unknown `status` passed through); only the order payload is protojson.

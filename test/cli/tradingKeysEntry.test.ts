@@ -98,4 +98,65 @@ describe('alva trading keys orders place (entry point)', () => {
     expect(output.error.message).toMatch(/^alxd refused the order/);
     expect(f.calls).toHaveLength(1);
   });
+
+  it('writes a missing --key-id failure on place or cancel as JSON with zero requests', async () => {
+    const f = fakeV2({}, { unpublished: true });
+    restoreFetch = f.restore;
+
+    for (const [leaf, args] of [
+      [
+        'place',
+        [
+          'trading',
+          'keys',
+          'orders',
+          'place',
+          '--account-id',
+          TRADING_ACCOUNT,
+          '--order',
+          JSON.stringify(OKX_SPOT_ORDER),
+          '--idempotency-key',
+          'decision-7d3e',
+        ],
+      ],
+      [
+        'cancel',
+        [
+          'trading',
+          'keys',
+          'orders',
+          'cancel',
+          '--order-id',
+          'ord_01',
+          '--idempotency-key',
+          'cancel-7d3e',
+        ],
+      ],
+    ] as const) {
+      stdout = '';
+      stderr = '';
+      await alva([...args]);
+
+      expect(process.exitCode, leaf).toBe(1);
+      expect(stdout, leaf).toBe('');
+      const output = JSON.parse(stderr) as {
+        error: {
+          code: string;
+          message: string;
+          invalidParams?: Array<{ name: string; reason: string }>;
+        };
+      };
+      expect(output.error, leaf).toMatchObject({
+        code: 'INVALID_ARGUMENT',
+        invalidParams: [{ name: '--key-id', reason: 'required' }],
+      });
+      expect(output.error.message, leaf).toMatch(
+        new RegExp(
+          `'trading keys orders ${leaf}' requires --key-id: take keyId from 'alva trading keys describe'`
+        )
+      );
+    }
+
+    expect(f.calls).toHaveLength(0);
+  });
 });

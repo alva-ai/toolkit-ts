@@ -44,17 +44,19 @@ Primary record: alva-ai/alxd#19 ("CLI（agent）：REST `/api/v2`").
   (SDK: `placeOrder`/`cancelOrder` require `keyId`) and never select one:
   alxd dedupes an order per (key, idempotency key), so a retry that
   selected another key (the user replaced it in between) could place a
-  second order. Without it they are refused with a usage error before any
-  request, telling the agent to take `keyId` from `keys describe`
-  (`key.id`) and save it with the idempotency key. `describe`, `orders
-preview`, `orders list` and `orders get` may select: the run's only key;
+  second order. Without it they are refused before any request with an
+  `INVALID_ARGUMENT` AlvaError (`invalidParams` `--key-id`; the terminal
+  writes it as the usual JSON on stderr), telling the agent to take
+  `keyId` from `keys describe` (`key.id`) and save it with the idempotency
+  key. Describe, preview and the order reads may select: the run's only key;
   among several, the only one whose `accounts` include `--account-id`.
   Otherwise an AlvaError with `details.candidates` (`{id, accounts,
 expiresAt}`): no key is `NOT_FOUND`/`TRADING_KEY_NOT_FOUND`, no key of the
   account `NOT_FOUND`, several `INVALID_ARGUMENT`. The key list is one
-  page; every page is read anyway. No current-key state. Every error of a
-  call given a key, its own checks (auth, path segments, idempotency key)
-  included, carries it in `details.keyId`.
+  page; every page is read anyway. No current-key state. Every SDK error of
+  a call given a key, its own checks (auth, path segments, idempotency key)
+  included, carries it in `details.keyId`; a CLI flag refused before any
+  request does not (nothing was sent).
 - D3 — `place` and `cancel` require `--idempotency-key` (SDK: `idempotencyKey`
   required, `IDEMPOTENCY_KEY_REQUIRED` before sending). The transport's own
   retries (502/503/504, network, `IDEMPOTENCY_KEY_IN_USE`) reuse it. Help
@@ -170,6 +172,18 @@ Round 2, on 8c0f7b4:
   the idempotency-key and auth checks) ran outside the error boundary and
   lacked `details.keyId`; they now run inside it.
 
+Round 3, on c82a52f (nothing blocking):
+
+- Should-fix: a missing `--key-id` on `place`/`cancel` was a usage error,
+  which the terminal writes as prose and help; it is now an
+  `INVALID_ARGUMENT` AlvaError written as JSON (entry-point test).
+- Should-fix: the preview refusal ended "place only an order whose
+  preview succeeds", against "do not place"; it now ends "fix the order and
+  preview it again."
+- Optional: README, guide and help now promise `details.keyId` only on
+  errors from the request or the SDK's checks, not on a CLI flag refused
+  before any request.
+
 ## 6. Verification
 
 - `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`,
@@ -194,7 +208,8 @@ Round 2, on 8c0f7b4:
   place).
 - test/cli/tradingKeysEntry.test.ts: `alva` run in-process; a refused
   `place` leaves stdout empty and stderr one JSON document with
-  `details.keyId`.
+  `details.keyId`; `place` and `cancel` without `--key-id` leave stderr one
+  JSON `INVALID_ARGUMENT` document naming `--key-id`, with no request.
 
 ## 7. Follow-up
 
