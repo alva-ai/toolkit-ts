@@ -485,10 +485,10 @@ Subcommands:
   orders     preview|place|list|get|cancel
 
 Workflow: list -> describe -> orders preview -> orders place -> orders get.
-Resolve the key once (list or describe) and save its id as keyId, together
-with the idempotency key, before placing. Always pass --key-id <keyId> to
-preview, place and every retry: alxd dedupes an order per key, so a retry
-that lands on another key can place a second order.
+Run describe (it may pick the key) and save its key.id as keyId, together
+with the idempotency key, before placing. place and cancel require --key-id
+<keyId>; pass the same keyId and idempotency key on every retry: alxd
+dedupes an order per key, so a retry on another key could place it twice.
 
 Build the order only from describe: one member named by the account's
 typedOrderField, holding only the fields and values describe lists, each
@@ -496,35 +496,37 @@ once (decimals as strings). Copy describe's spellings exactly:
 typedOrderField (okxSpot), field names (baseQty) and enum values (SIDE_BUY,
 ORDER_TYPE_LIMIT). Never add a field describe does not list.
 
-Without --key-id a command uses this run's only key, or the one key covering
---account-id (place then warns on stderr); otherwise it fails and lists the
-candidates (id, accounts, expiry). Nothing is remembered between commands;
-preview, place and cancel print the keyId they used, and errors carry it in
-details.keyId.
+describe, preview and the reads may omit --key-id: they use this run's only
+key, or the one key covering --account-id; otherwise they fail and list the
+candidates (id, accounts, expiry). place and cancel without --key-id are
+refused before any request. Nothing is remembered between commands.
 
 Refusals (error.reason; the message says what to do for that command):
 TRADING_KEY_NOT_FOUND, no such live key: ask the user to authorize this task
 in the Alva web app or App; TRADING_NOT_ALLOWED, this run may not trade: tell
-the user; ORDER_REFUSED, alxd refused the order (fit it to describe and place
-it with a new idempotency key) or the cancel; IDEMPOTENCY_KEY_REUSED, the
-idempotency key was used for a different order: use a new key for a new or
-changed order. After a failed cancel, read the order (orders get) and never
-place a new order to replace it.`,
+the user; IDEMPOTENCY_KEY_REUSED, the idempotency key was used for a
+different order: use a new key for a new or changed order. ORDER_REFUSED by
+command: place, fix the order from describe and place it with a new
+idempotency key; preview, fix the order and preview again (do not place);
+cancel, read the order (orders get) and never place a new order to replace
+it.`,
 
   'trading keys orders': `Usage: alva trading keys orders <subcommand>
 
 Subcommands:
   preview   Run an order through admission; nothing is placed or recorded
-  place     Place an order (--idempotency-key required)
+  place     Place an order (--key-id, --idempotency-key required)
   list      The key's newest orders, newest first (--limit 1-500)
   get       One order (--order-id)
-  cancel    Cancel one order (--order-id, --idempotency-key required)
+  cancel    Cancel one order (--key-id, --order-id, --idempotency-key
+            required)
 
 preview and place take --account-id <TradingAccount ID> and --order <json>,
 one typed order such as {"okxSpot": {"pair": "OKX_SPOT_BTC_USDT", "side":
 "SIDE_BUY", "type": "ORDER_TYPE_LIMIT", "baseQty": "0.001", "price":
-"60000"}}, spelled exactly as describe lists it, each field once. Pass
---key-id <keyId> to preview, place, every retry and cancel.
+"60000"}}, spelled exactly as describe lists it, each field once. place and
+cancel require --key-id <keyId>, the key.id describe gave; pass it to
+preview too.
 
 --idempotency-key: a decision ID you generate (a UUID) and save with the
 keyId before placing, or this run's ID plus the order's index in the run;
@@ -550,12 +552,10 @@ output is the order, with the keyId it was placed on.
 
 Options:
   --account-id <id>         The TradingAccount (a key's account in describe)
-  --key-id <id>             The key, resolved once and saved with the
-                            idempotency key. Pass it on the first attempt and
-                            every retry: a retry on another key can place a
-                            second order. Without it, the run's only key (or
-                            the one covering --account-id) is used, with a
-                            warning on stderr.
+  --key-id <id>             Required. The key.id 'trading keys describe'
+                            gave, saved with the idempotency key before
+                            placing. Pass the same one on every retry: a
+                            retry on another key could place the order twice.
   --order <json>            One typed order: {"<typedOrderField>": {fields}},
                             only the fields and values describe lists, each
                             once, spelled exactly as describe lists them

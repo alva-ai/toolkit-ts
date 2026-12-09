@@ -32,17 +32,18 @@ run.
    revoked or expired. Stop and tell the user to authorize this task in the
    Alva web app or App. Times such as `expiresAt` are RFC 3339.
 
-2. **Resolve the key once and describe it.**
+2. **Describe the key, and save its ID.**
 
    ```sh
-   alva trading keys describe --key-id <key ID>
+   alva trading keys describe            # --key-id <id> or --account-id <id> when the run holds several
    ```
 
-   Take the key's `id` from `list` (or from `key.id` in `describe`) and use
-   it as `<key ID>` from here on: pass `--key-id <key ID>` to every preview,
-   place, retry and cancel. alxd recognizes a repeated order per key, so a
-   retry that lands on another key (the user replaced the key in between,
-   say) can place a second order.
+   `describe` picks the key when the run holds one (or one covering
+   `--account-id`). Its `key.id` is the **key ID**: save it and use it as
+   `<key ID>` from here on. `orders place` and `orders cancel` require
+   `--key-id`; they never pick a key. alxd recognizes a repeated order per
+   key, so a retry that landed on another key (the user replaced the key in
+   between, say) could place a second order.
 
    Read `availableUsd`, the `key` (`kinds` such as `CRYPTO_SPOT`, `symbols`,
    `direction` `BUY_SELL` or `SELL_ONLY`, `expiresAt`, and `positions[]`:
@@ -101,8 +102,9 @@ run.
      date, pair and side: a task that buys the same pair twice in a day
      would reuse it, and the second order would be refused or taken for the
      first.
-   - **Save it together with the key ID** (in the task's state or notes)
-     before sending, so a retry after a lost response has both.
+   - **Save it together with the key ID from `describe`** (in the task's
+     state or notes) before sending, so a retry after a lost response has
+     both.
 
    ```sh
    alva trading keys orders place --key-id <key ID> --account-id <TradingAccount ID> \
@@ -112,14 +114,12 @@ run.
    - If the result is unclear (a timeout, a network error, a 5xx after the
      CLI's own retries), run the **same command with the same `--key-id`,
      the same idempotency key and the same order**. It returns the order
-     already placed and never places a second one. Never retry without
-     `--key-id`.
+     already placed and never places a second one.
    - Use a **new idempotency key for every new order**, including an order
      you changed after a refusal. The same key with a different order is
      refused with 409, reason `IDEMPOTENCY_KEY_REUSED`.
    - The output is the order, with the `keyId` it was placed on. Without
-     `--key-id` the CLI picks the key itself and warns on stderr; do not
-     rely on that for placing.
+     `--key-id`, `place` is refused before anything is sent.
 
 6. **Check the order.**
 
@@ -152,24 +152,33 @@ run.
 
 ## Choosing the key
 
-`--key-id` may be left out. The CLI then lists the run's keys and uses the
-only one; if there are several, the only one whose accounts include
-`--account-id`. Otherwise it fails with `details.candidates` (each key's id,
-accounts and expiry): pass `--key-id`, or, when two keys cover one account
-and the task should hold only one, ask the user to revoke the other. Nothing
-is remembered between commands, which is why preview, place and every retry
-should name the key: `place` without `--key-id` warns on stderr. Preview,
-place and cancel print the `keyId` they used, and every error after the key
-is chosen carries it in `details.keyId`.
+`orders place` and `orders cancel` require `--key-id` and never pick a key:
+nothing is remembered between commands, and a retry must reach the key the
+first attempt used. Take the key ID from `describe` (`key.id`) and save it
+with the idempotency key.
+
+`describe`, `orders preview`, `orders list` and `orders get` may leave
+`--key-id` out. The CLI then lists the run's keys and uses the only one; if
+there are several, the only one whose accounts include `--account-id`.
+Otherwise it fails with `details.candidates` (each key's id, accounts and
+expiry): pass `--key-id`, or, when two keys cover one account and the task
+should hold only one, ask the user to revoke the other. Preview, place and
+cancel print the `keyId` they used, and every error after the key is known
+carries it in `details.keyId`.
 
 ## Refusals
 
-| `error.reason` (status)        | Meaning                                                                                                               | What to do                                                                                                                                                                     |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `TRADING_KEY_NOT_FOUND` (404)  | This run holds no such live key: the task was never authorized, or the key was revoked, expired or is another task's. | Stop trading. Ask the user to authorize this scheduled task in the Alva web app or App.                                                                                        |
-| `TRADING_NOT_ALLOWED` (403)    | This run may not trade: it is not a scheduled task running as its owner (a chat, another run, or a run-as task).      | Stop; retrying does not help. Tell the user that only scheduled tasks running as their owner can trade.                                                                        |
-| `ORDER_REFUSED` (by alxd code) | alxd refused the order (outside the key's instruments, direction, funding or expiry, or against a rule), or a cancel. | Placing or previewing: fix the order from `describe`, preview it, and place it with a new idempotency key; do not loop retrying. Cancelling: read the order; never place anew. |
-| `IDEMPOTENCY_KEY_REUSED` (409) | The idempotency key was already used for a different order or request.                                                | If you meant to retry, send the same order unchanged with that key and `--key-id`. For a new or changed order, use a new key. For a cancel, cancel with a new key.             |
+| `error.reason` (status)                     | Meaning                                                                                                               | What to do                                                                                                                    |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `TRADING_KEY_NOT_FOUND` (404)               | This run holds no such live key: the task was never authorized, or the key was revoked, expired or is another task's. | Stop trading. Ask the user to authorize this scheduled task in the Alva web app or App.                                       |
+| `TRADING_NOT_ALLOWED` (403)                 | This run may not trade: it is not a scheduled task running as its owner (a chat, another run, or a run-as task).      | Stop; retrying does not help. Tell the user that only scheduled tasks running as their owner can trade.                       |
+| `ORDER_REFUSED` on `orders place`           | alxd refused the order: outside the key's instruments, direction, funding or expiry, or against a rule.               | Fix the order from `describe`, preview it, and place it with a new idempotency key. Do not loop retrying.                     |
+| `ORDER_REFUSED` on `orders preview`         | alxd would refuse the order. Nothing was placed.                                                                      | Fix the order from `describe` and preview again. Do not place.                                                                |
+| `ORDER_REFUSED` on `orders cancel`          | alxd refused the cancel.                                                                                              | Read the order (`orders get`): it may still be open, or already filled. Never place a new order to replace it.                |
+| `IDEMPOTENCY_KEY_REUSED` (409) on placement | The idempotency key was already used for a different order.                                                           | If you meant to retry, send the same order unchanged with that key and `--key-id`. For a new or changed order, use a new key. |
+| `IDEMPOTENCY_KEY_REUSED` (409) on cancel    | The idempotency key was already used for a different request.                                                         | Cancel with a new key (cancelling twice never takes effect twice), and read the order. Never place a new order.               |
+
+`ORDER_REFUSED` takes the HTTP status of alxd's code.
 
 Act on `reason`, not on the status. The message says what to do for the
 command that failed: after any failed cancel it says to read the order and
@@ -194,7 +203,9 @@ same command with the same `--key-id` and idempotency key.
 The same calls in TypeScript, on `client.trading.keys`:
 
 ```ts
-const keyId = await client.trading.keys.select({ accountId }); // save it with the idempotency key
+// select() is for describe, preview and reads; save its keyId with the
+// idempotency key. placeOrder and cancelOrder never select one.
+const keyId = await client.trading.keys.select({ accountId });
 const description = await client.trading.keys.describe(keyId);
 const body = { accountId, order: { okxSpot: { ...fields } } };
 const preview = await client.trading.keys.previewOrder(keyId, body);

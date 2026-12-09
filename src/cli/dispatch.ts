@@ -1738,22 +1738,22 @@ Trading keys (hosted trading in alxd):
   keys describe             What a key may trade: limits, availableUsd, each
                             account's order fields and values, and rules
   keys orders preview       Run an order through admission; nothing is placed
-  keys orders place         Place an order
+  keys orders place         Place an order (--key-id required)
   keys orders list          The key's recent orders, newest first
   keys orders get           One order of the key
-  keys orders cancel        Cancel one of the key's orders
+  keys orders cancel        Cancel one of the key's orders (--key-id required)
 
-  --key-id <id>             The key. Resolve it once (keys list or describe),
-                            save it with the idempotency key before placing,
-                            and always pass it to preview, place and every
-                            retry: alxd dedupes an order per key, so a retry
-                            on another key can place a second order. It may
-                            be omitted when this run holds one key, or one
-                            key covers --account-id (place then warns on
-                            stderr); else the command fails and lists the
+  --key-id <id>             The key. Required by place and cancel: take
+                            keyId from 'keys describe' (key.id), save it with
+                            the idempotency key before placing, and pass both
+                            on every retry. alxd dedupes an order per key, so
+                            a retry on another key could place it twice.
+                            describe, preview and the reads may omit it when
+                            this run holds one key, or one key covers
+                            --account-id; else they fail and list the
                             candidates (id, accounts, expiry). Nothing is
                             remembered; preview, place and cancel print the
-                            keyId they used, and their errors carry it in
+                            keyId they used, and errors carry it in
                             details.keyId.
   --account-id <id>         The TradingAccount to trade (required by preview
                             and place); elsewhere it only picks the key
@@ -1788,14 +1788,15 @@ Trading keys (hosted trading in alxd):
   Refusals (error.reason; the message says what to do for that command):
   TRADING_KEY_NOT_FOUND, this run holds no such live key (ask the user to
   authorize this task in the Alva web app or App); TRADING_NOT_ALLOWED, this
-  run may not trade; ORDER_REFUSED, alxd refused the order (fit it to
-  describe and place it with a new --idempotency-key) or the cancel;
-  IDEMPOTENCY_KEY_REUSED, the --idempotency-key was used for a different
-  order (use a new key for a new or changed order). After a failed cancel,
-  read the order (orders get) and never place a new order to replace it.
+  run may not trade; IDEMPOTENCY_KEY_REUSED, the --idempotency-key was used
+  for a different order (use a new key for a new or changed order).
+  ORDER_REFUSED by command: place, fix the order from describe and place it
+  with a new --idempotency-key; preview, fix the order and preview again (do
+  not place); cancel, read the order (orders get) and never place a new
+  order to replace it.
 
   alva trading keys list
-  alva trading keys describe --key-id <key ID>
+  alva trading keys describe          # its key.id is the <key ID> to save
   alva trading keys orders preview --key-id <key ID> --account-id <TradingAccount ID> --order '{"okxSpot":{"pair":"OKX_SPOT_BTC_USDT","side":"SIDE_BUY","type":"ORDER_TYPE_LIMIT","baseQty":"0.001","price":"60000"}}'
   alva trading keys orders place --key-id <key ID> --account-id <TradingAccount ID> --order-file order.json --idempotency-key 3b2f6c1e-8d4a-4f7b-9e25-61c0a7d4b913
   alva trading keys orders get --key-id <key ID> --order-id <order ID>
@@ -3534,12 +3535,13 @@ function tradingOrderFlag(
 /**
  * `trading keys ...`: hosted trading in alxd with a key the user authorized
  * for a scheduled task (alva-ai/alxd#19). Every flag is checked before the
- * first request; then a command without --key-id picks the key
- * (client.trading.keys.select): the run's only key, or the only one covering
- * --account-id. Nothing is remembered between commands, so preview, place
- * and cancel print the key they used (`keyId`), errors after the key is
- * known carry it in `details.keyId`, and place without --key-id says on
- * stderr to retry only on that key: alxd dedupes an order per key.
+ * first request. place and cancel require --key-id (alxd#19 "CLI 选 key"):
+ * alxd dedupes an order per key, so a retry must name the key the first
+ * attempt used, and nothing is remembered between commands. The reads and
+ * preview may leave it out and pick the key
+ * (client.trading.keys.select): the run's only key, or the only one
+ * covering --account-id. Preview, place and cancel print the `keyId` they
+ * used, and errors after the key is known carry it in `details.keyId`.
  */
 async function dispatchTradingKeys(
   client: AlvaClient,
@@ -3566,6 +3568,16 @@ async function dispatchTradingKeys(
     idempotencyKeyHeader(key); // refuses a key the gateway would, before any request
     return key;
   };
+  /** The key a place or cancel names: never chosen for it. */
+  const writeKeyId = (): string => {
+    if (selection.keyId === undefined) {
+      throw new CliUsageError(
+        `'${command}' requires --key-id: take keyId from 'alva trading keys describe' (key.id), save it with the --idempotency-key before placing, and pass both on every retry. A place or cancel never chooses the key, since a retry on another key could place the order twice.`,
+        'trading'
+      );
+    }
+    return selection.keyId;
+  };
   switch (path.join(' ')) {
     case 'list':
       return keys.list();
@@ -3577,17 +3589,9 @@ async function dispatchTradingKeys(
       return { keyId, ...(await keys.previewOrder(keyId, body)) };
     }
     case 'orders place': {
+      const keyId = writeKeyId();
       const body = order();
       const key = idempotencyKey();
-      const keyId = await keys.select(selection);
-      if (selection.keyId === undefined) {
-        // stderr, before the request: stdout stays the order's JSON, and the
-        // key is known even if the response is lost.
-        deps?.stderr?.write(
-          `${command}: no --key-id given, so using trading key ${keyId}. Save it with --idempotency-key ${key}, and retry this order only with --key-id ${keyId} and that same idempotency key: a retry on another key can place a second order.\n`
-        );
-      }
-      // The key in the route, which the order was placed on.
       return {
         ...(await keys.placeOrder(keyId, body, { idempotencyKey: key })),
         keyId,
@@ -3608,9 +3612,9 @@ async function dispatchTradingKeys(
       return keys.order(await keys.select(selection), orderId);
     }
     case 'orders cancel': {
+      const keyId = writeKeyId();
       const orderId = requireIdFlag(flags, 'order-id', command);
       const key = idempotencyKey();
-      const keyId = await keys.select(selection);
       return {
         ...(await keys.cancelOrder(keyId, orderId, { idempotencyKey: key })),
         keyId,

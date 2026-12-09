@@ -351,7 +351,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  */
 function refusal(error: unknown, call: TradingKeyCall): unknown {
   if (!(error instanceof AlvaError)) return error;
-  const keyId = 'keyId' in call ? call.keyId : undefined;
+  const keyId =
+    'keyId' in call && typeof call.keyId === 'string' && call.keyId !== ''
+      ? call.keyId
+      : undefined;
   const message =
     error.reason === undefined
       ? undefined
@@ -382,12 +385,17 @@ function refusal(error: unknown, call: TradingKeyCall): unknown {
   return explained;
 }
 
+/**
+ * Runs a trading-key call inside its error boundary: anything `request`
+ * throws, its own checks (auth, path segments, idempotency key) included,
+ * comes out explained and, once the key is known, with `details.keyId`.
+ */
 async function explained<T>(
   call: TradingKeyCall,
-  request: Promise<T>
+  request: () => Promise<T>
 ): Promise<T> {
   try {
-    return await request;
+    return await request();
   } catch (error) {
     throw refusal(error, call);
   }
@@ -411,6 +419,24 @@ function requireIdempotencyKey(
     );
   }
   return key;
+}
+
+/**
+ * The key a write names: placing and cancelling never choose one (alxd#19),
+ * since alxd dedupes an order per key and a retry on another key could
+ * place it twice.
+ */
+function requireKeyId(keyId: unknown, what: string): string {
+  if (typeof keyId !== 'string' || keyId.trim() === '') {
+    throw new AlvaError(
+      'INVALID_ARGUMENT',
+      `${what} needs the keyId of the trading key: take it from describe (key.id), save it with the idempotency key, and pass both on every retry.`,
+      400,
+      undefined,
+      { invalidParams: [{ name: 'keyId', reason: 'required' }] }
+    );
+  }
+  return keyId;
 }
 
 /** One key as a candidate in a selection error. */
@@ -489,45 +515,45 @@ export function selectTradingKey(
  * TRADING_KEY_NOT_FOUND (404), TRADING_NOT_ALLOWED (403), ORDER_REFUSED and
  * IDEMPOTENCY_KEY_REUSED (409) say what they mean for the call that failed
  * (a failed cancel says to read the order, never to place a new one) and
- * keep the gateway's detail. Every error of a call given a key carries it in
- * `details.keyId`.
+ * keep the gateway's detail. Every error of a call given a key, its own
+ * checks included, carries the key in `details.keyId`. placeOrder and
+ * cancelOrder require the keyId and never choose one; select() is for
+ * reads and previews.
  */
 export class TradingKeysResource {
   constructor(private client: AlvaClient) {}
 
   /** The live keys this run holds (one page). */
   async list(): Promise<TradingKeyList> {
-    this.client._requireAuth();
-    return explained(
-      { op: 'list' },
-      this.client._v2Request<TradingKeyList>('GET', '/me/trading-keys')
-    );
+    return explained({ op: 'list' }, () => {
+      this.client._requireAuth();
+      return this.client._v2Request<TradingKeyList>('GET', '/me/trading-keys');
+    });
   }
 
   /**
-   * The ID of the key to use: `keyId` when given, else the one key
-   * selectTradingKey chooses from every key this run holds.
+   * The ID of the key to use for a read or a preview: `keyId` when given,
+   * else the one key selectTradingKey chooses from every key this run holds.
+   * placeOrder and cancelOrder never choose: pass them the keyId you saved.
    */
   async select(selection: TradingKeySelection = {}): Promise<string> {
     if (selection.keyId !== undefined) return selection.keyId;
-    this.client._requireAuth();
-    const keys = await explained(
-      { op: 'list' },
-      collectAll(this.client._v2Pages<TradingKey>('/me/trading-keys'))
-    );
+    const keys = await explained({ op: 'list' }, () => {
+      this.client._requireAuth();
+      return collectAll(this.client._v2Pages<TradingKey>('/me/trading-keys'));
+    });
     return selectTradingKey(keys, selection.accountId).id;
   }
 
   /** What the key may trade: limits, available USD, each account's order fields and values, and rules. */
   async describe(keyId: string): Promise<TradingKeyDescription> {
-    this.client._requireAuth();
-    return explained(
-      { op: 'describe', keyId },
-      this.client._v2Request<TradingKeyDescription>(
+    return explained({ op: 'describe', keyId }, () => {
+      this.client._requireAuth();
+      return this.client._v2Request<TradingKeyDescription>(
         'GET',
         v2Path`/me/trading-keys/${keyId}`
-      )
-    );
+      );
+    });
   }
 
   /**
@@ -539,36 +565,38 @@ export class TradingKeysResource {
     keyId: string,
     body: TradingOrderRequest
   ): Promise<TradingOrderPreview> {
-    this.client._requireAuth();
-    return explained(
-      { op: 'preview', keyId },
-      this.client._v2Request<TradingOrderPreview>(
+    return explained({ op: 'preview', keyId }, () => {
+      this.client._requireAuth();
+      return this.client._v2Request<TradingOrderPreview>(
         'POST',
         v2Path`/me/trading-keys/${keyId}/order-previews`,
         { body }
-      )
-    );
+      );
+    });
   }
 
   /**
-   * Places an order with the key. alxd admits it against the key's limits
-   * and sends it once per idempotency key (see TradingKeyWriteOptions).
+   * Places an order with the key named by `keyId`, which is required and
+   * never chosen for you: save it with the idempotency key before placing
+   * and pass both on every retry. alxd admits the order against the key's
+   * limits and sends it once per key and idempotency key (see
+   * TradingKeyWriteOptions).
    */
   async placeOrder(
     keyId: string,
     body: TradingOrderRequest,
     options: TradingKeyWriteOptions
   ): Promise<TradingOrder> {
-    const idempotencyKey = requireIdempotencyKey(options, 'placeOrder');
-    this.client._requireAuth();
-    return explained(
-      { op: 'place', keyId },
-      this.client._v2Request<TradingOrder>(
+    return explained({ op: 'place', keyId }, () => {
+      requireKeyId(keyId, 'placeOrder');
+      const idempotencyKey = requireIdempotencyKey(options, 'placeOrder');
+      this.client._requireAuth();
+      return this.client._v2Request<TradingOrder>(
         'POST',
         v2Path`/me/trading-keys/${keyId}/orders`,
         { body, idempotencyKey }
-      )
-    );
+      );
+    });
   }
 
   /** The key's newest orders, newest first (`pageSize`: default 100, at most 500). */
@@ -576,47 +604,46 @@ export class TradingKeysResource {
     keyId: string,
     query: TradingOrderListQuery = {}
   ): Promise<TradingOrderList> {
-    this.client._requireAuth();
-    return explained(
-      { op: 'orders', keyId },
-      this.client._v2Request<TradingOrderList>(
+    return explained({ op: 'orders', keyId }, () => {
+      this.client._requireAuth();
+      return this.client._v2Request<TradingOrderList>(
         'GET',
         v2Path`/me/trading-keys/${keyId}/orders`,
         { query: { pageSize: query.pageSize } }
-      )
-    );
+      );
+    });
   }
 
   /** One order of the key. */
   async order(keyId: string, orderId: string): Promise<TradingOrder> {
-    this.client._requireAuth();
-    return explained(
-      { op: 'order', keyId, orderId },
-      this.client._v2Request<TradingOrder>(
+    return explained({ op: 'order', keyId, orderId }, () => {
+      this.client._requireAuth();
+      return this.client._v2Request<TradingOrder>(
         'GET',
         v2Path`/me/trading-keys/${keyId}/orders/${orderId}`
-      )
-    );
+      );
+    });
   }
 
   /**
-   * Cancels one of the key's orders and returns it. Cancelling again (a
-   * retry, or an order already canceled) returns the order's current state.
+   * Cancels one of the key's orders and returns it; `keyId` is required and
+   * never chosen for you. Cancelling again (a retry, or an order already
+   * canceled) returns the order's current state.
    */
   async cancelOrder(
     keyId: string,
     orderId: string,
     options: TradingKeyWriteOptions
   ): Promise<TradingOrder> {
-    const idempotencyKey = requireIdempotencyKey(options, 'cancelOrder');
-    this.client._requireAuth();
-    return explained(
-      { op: 'cancel', keyId, orderId },
-      this.client._v2Request<TradingOrder>(
+    return explained({ op: 'cancel', keyId, orderId }, () => {
+      requireKeyId(keyId, 'cancelOrder');
+      const idempotencyKey = requireIdempotencyKey(options, 'cancelOrder');
+      this.client._requireAuth();
+      return this.client._v2Request<TradingOrder>(
         'POST',
         v2Path`/me/trading-keys/${keyId}/orders/${orderId}/cancel`,
         { idempotencyKey }
-      )
-    );
+      );
+    });
   }
 }

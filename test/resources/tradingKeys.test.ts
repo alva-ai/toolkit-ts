@@ -86,7 +86,7 @@ describe('TradingKeysResource (client.trading.keys)', () => {
     ]);
   });
 
-  it('refuses to place or cancel without an idempotency key, before sending', async () => {
+  it('refuses to place or cancel without an idempotency key, before sending, naming the key', async () => {
     const f = fake({});
     const keys = client().trading.keys;
 
@@ -98,8 +98,55 @@ describe('TradingKeysResource (client.trading.keys)', () => {
       await expect(call()).rejects.toMatchObject({
         code: 'INVALID_ARGUMENT',
         reason: 'IDEMPOTENCY_KEY_REQUIRED',
+        details: { keyId: KEY },
       });
     }
+    expect(f.calls).toHaveLength(0);
+  });
+
+  it('never chooses the key of a placement or cancellation', async () => {
+    const f = fake({ 'GET /me/trading-keys': () => page([tradingKey()]) });
+    const keys = client().trading.keys;
+    const noKey = undefined as unknown as string;
+
+    for (const call of [
+      () => keys.placeOrder(noKey, body, { idempotencyKey: 'k-1' }),
+      () => keys.placeOrder(' ', body, { idempotencyKey: 'k-1' }),
+      () => keys.cancelOrder(noKey, TRADING_ORDER, { idempotencyKey: 'c-1' }),
+    ]) {
+      await expect(call()).rejects.toMatchObject({
+        code: 'INVALID_ARGUMENT',
+        invalidParams: [{ name: 'keyId', reason: 'required' }],
+        message: expect.stringMatching(
+          /needs the keyId of the trading key: take it from describe/
+        ),
+      });
+    }
+    expect(f.calls).toHaveLength(0);
+  });
+
+  it("names the key in errors from the call's own checks", async () => {
+    const f = fake({});
+
+    // "." would name another route: v2Path refuses it inside the boundary.
+    await expect(
+      client().trading.keys.cancelOrder(KEY, '.', { idempotencyKey: 'c-1' })
+    ).rejects.toMatchObject({
+      code: 'INVALID_ARGUMENT',
+      message: 'invalid path segment "."',
+      details: { keyId: KEY },
+    });
+    const anonymous = new AlvaClient({ baseUrl: 'https://api.test' });
+    await expect(
+      anonymous.trading.keys.placeOrder(KEY, body, { idempotencyKey: 'k-1' })
+    ).rejects.toMatchObject({
+      code: 'UNAUTHENTICATED',
+      details: { keyId: KEY },
+    });
+    await expect(anonymous.trading.keys.list()).rejects.toMatchObject({
+      code: 'UNAUTHENTICATED',
+      details: undefined,
+    });
     expect(f.calls).toHaveLength(0);
   });
 

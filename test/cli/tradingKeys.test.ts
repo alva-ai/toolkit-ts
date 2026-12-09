@@ -65,7 +65,7 @@ describe('alva trading keys', () => {
   );
 
   it.each(dispatchers)(
-    '%s: previews and places on the key covering --account-id, and says which key',
+    '%s: previews on the key covering --account-id and says which key; places only on a named key',
     async (_, dispatch) => {
       const placed = tradingOrder({ keyId: OTHER_KEY });
       const f = fake({
@@ -84,7 +84,6 @@ describe('alva trading keys', () => {
           { stderr }
         )
       ).resolves.toEqual({ keyId: OTHER_KEY, ...preview() });
-      expect(stderr.write).not.toHaveBeenCalled();
       await expect(
         dispatch(
           client(),
@@ -93,6 +92,8 @@ describe('alva trading keys', () => {
             'keys',
             'orders',
             'place',
+            '--key-id',
+            OTHER_KEY,
             ...order,
             '--idempotency-key',
             'decision-7d3e',
@@ -107,13 +108,46 @@ describe('alva trading keys', () => {
         { accountId: OTHER_ACCOUNT, order: OKX_SPOT_ORDER },
       ]);
       expect(posts[1].headers['Idempotency-Key']).toBe('"decision-7d3e"');
-      // The warning goes to stderr, never into the JSON on stdout.
-      expect(stderr.write).toHaveBeenCalledTimes(1);
-      expect(stderr.write.mock.calls[0]![0]).toMatch(
-        new RegExp(
-          `no --key-id given, so using trading key ${OTHER_KEY}.*--idempotency-key decision-7d3e.*only with --key-id ${OTHER_KEY}`
-        )
-      );
+      // Only preview listed the keys; nothing is written to stderr.
+      expect(f.calls.filter((c) => c.method === 'GET')).toHaveLength(1);
+      expect(stderr.write).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(dispatchers)(
+    '%s: place and cancel without --key-id are refused before any request',
+    async (_, dispatch) => {
+      const f = fake({ 'GET /me/trading-keys': () => page([tradingKey()]) });
+      const stderr = { write: vi.fn() };
+      const commands = [
+        [
+          'place',
+          '--account-id',
+          TRADING_ACCOUNT,
+          '--order',
+          ORDER,
+          '--idempotency-key',
+          'decision-7d3e',
+        ],
+        ['cancel', '--order-id', TRADING_ORDER, '--idempotency-key', 'c-1'],
+      ];
+
+      for (const [leaf, ...flags] of commands) {
+        const error = await dispatch(
+          client(),
+          ['trading', 'keys', 'orders', leaf!, ...flags],
+          undefined,
+          { stderr }
+        ).catch((e: unknown) => e);
+        expect(error, leaf).toBeInstanceOf(CliUsageError);
+        expect((error as Error).message, leaf).toMatch(
+          new RegExp(
+            `'trading keys orders ${leaf}' requires --key-id: take keyId from 'alva trading keys describe' \\(key\\.id\\), save it with the --idempotency-key`
+          )
+        );
+      }
+      expect(f.calls).toHaveLength(0);
+      expect(stderr.write).not.toHaveBeenCalled();
     }
   );
 
@@ -122,54 +156,78 @@ describe('alva trading keys', () => {
     async (_, dispatch) => {
       fake({
         'GET /me/trading-keys': () => TWO_KEYS,
-        [`POST /me/trading-keys/${OTHER_KEY}/orders`]: () =>
+        [`POST /me/trading-keys/${OTHER_KEY}/order-previews`]: () =>
           problem(409, 'CONFLICT', {
             reason: 'ORDER_REFUSED',
             detail: 'notional above the key funding',
           }),
+        [`POST /me/trading-keys/${KEY}/orders/${TRADING_ORDER}/cancel`]: () =>
+          problem(500, 'INTERNAL'),
       });
 
-      const error = await dispatch(client(), [
+      const refused = await dispatch(client(), [
         'trading',
         'keys',
         'orders',
-        'place',
+        'preview',
         '--account-id',
         OTHER_ACCOUNT,
         '--order',
         ORDER,
-        '--idempotency-key',
-        'decision-7d3e',
       ]).catch((e: unknown) => e);
-      expect(error).toMatchObject({
+      expect(refused).toMatchObject({
         reason: 'ORDER_REFUSED',
         details: { keyId: OTHER_KEY },
       });
-      expect(alvaErrorOutput(error as AlvaError).error).toMatchObject({
+      expect(alvaErrorOutput(refused as AlvaError).error).toMatchObject({
         details: { keyId: OTHER_KEY },
       });
+      await expect(
+        dispatch(client(), [
+          'trading',
+          'keys',
+          'orders',
+          'cancel',
+          '--key-id',
+          KEY,
+          '--order-id',
+          TRADING_ORDER,
+          '--idempotency-key',
+          'c-1',
+        ])
+      ).rejects.toMatchObject({ code: 'INTERNAL', details: { keyId: KEY } });
     }
   );
 
   it.each(dispatchers)(
-    '%s: a retry with the saved --key-id goes to the same key even after the run has another',
+    '%s: a retry with the keyId saved from describe goes to the same key after the run has another',
     async (_, dispatch) => {
       const f = fake({
-        // First the run holds KEY; by the retry, the user has replaced it.
+        // describe sees KEY; by the retry, the user has replaced it.
         'GET /me/trading-keys': [
           () => page([tradingKey()]),
           () => page([tradingKey({ id: OTHER_KEY })]),
         ],
+        [`GET /me/trading-keys/${KEY}`]: () => description(),
         [`POST /me/trading-keys/${KEY}/orders`]: [
           () => problem(500, 'INTERNAL'),
           () => tradingOrder(),
         ],
       });
+
+      const described = (await dispatch(client(), [
+        'trading',
+        'keys',
+        'describe',
+      ])) as { key: { id: string } };
+      const keyId = described.key.id;
       const place = [
         'trading',
         'keys',
         'orders',
         'place',
+        '--key-id',
+        keyId,
         '--account-id',
         TRADING_ACCOUNT,
         '--order',
@@ -177,13 +235,11 @@ describe('alva trading keys', () => {
         '--idempotency-key',
         'decision-7d3e',
       ];
-
       const lost = await dispatch(client(), place).catch((e: unknown) => e);
-      const keyId = ((lost as AlvaError).details as { keyId: string }).keyId;
-      expect(keyId).toBe(KEY);
-      await expect(
-        dispatch(client(), [...place, '--key-id', keyId])
-      ).resolves.toMatchObject({ keyId: KEY });
+      expect(lost).toMatchObject({ code: 'INTERNAL', details: { keyId: KEY } });
+      await expect(dispatch(client(), place)).resolves.toMatchObject({
+        keyId: KEY,
+      });
 
       const posts = f.calls.filter((c) => c.method === 'POST');
       expect(posts.map((c) => c.path)).toEqual([
@@ -195,8 +251,10 @@ describe('alva trading keys', () => {
         '"decision-7d3e"',
       ]);
       expect(posts[1].body).toEqual(posts[0].body);
-      // The retry named the key, so the run's keys were not listed again.
-      expect(f.calls.filter((c) => c.method === 'GET')).toHaveLength(1);
+      // Only describe listed the keys: place never does.
+      expect(f.calls.filter((c) => c.path === '/me/trading-keys')).toHaveLength(
+        1
+      );
     }
   );
 
@@ -307,6 +365,8 @@ describe('alva trading keys', () => {
       'keys',
       'orders',
       'place',
+      '--key-id',
+      KEY,
       '--account-id',
       TRADING_ACCOUNT,
     ];
@@ -409,7 +469,16 @@ describe('alva trading keys', () => {
         /--limit must be an integer between 1 and 500/,
       ],
       [
-        ['trading', 'keys', 'orders', 'cancel', '--idempotency-key', 'k'],
+        [
+          'trading',
+          'keys',
+          'orders',
+          'cancel',
+          '--key-id',
+          KEY,
+          '--idempotency-key',
+          'k',
+        ],
         /--order-id is required/,
       ],
     ];
@@ -628,14 +697,23 @@ describe('alva trading keys', () => {
     expect(place.text).toMatch(/Use a new key for\s+every new order/);
     expect(place.text).toMatch(/decision ID you generate/);
     expect(place.text).toMatch(
-      /Pass it on the first attempt and\s+every retry/
+      /--key-id <id>\s+Required\. The key\.id 'trading keys describe'/
     );
+    expect(place.text).toMatch(/Pass the same one on every retry/);
     expect(tree.text).toMatch(
-      /Always pass --key-id <keyId> to\s+preview, place and every retry/
+      /place and cancel require --key-id\s+<keyId>; pass the same keyId and idempotency key on every retry/
     );
-    expect(tree.text).toMatch(
-      /After a failed cancel,\s+read the order \(orders get\) and never\s+place a new order/
+    expect(terminal.text).toMatch(
+      /Required by place and cancel: take\s+keyId from 'keys describe' \(key\.id\)/
     );
+    for (const text of [terminal.text, tree.text]) {
+      // Only place is told to place again; preview and cancel never are.
+      const flat = text.replace(/\s+/g, ' ');
+      expect(flat).toMatch(
+        /ORDER_REFUSED by command: place, fix the order from describe and place it with a new (--)?idempotency[ -]key; preview, fix the order and preview again \(do not place\); cancel, read the order \(orders get\) and never place a new order/
+      );
+      expect(flat).not.toMatch(/warns on stderr|warning on stderr/);
+    }
     for (const text of [terminal.text, tree.text, place.text]) {
       expect(text).not.toMatch(
         /derive it from the decision|task, date, pair, side\)/i

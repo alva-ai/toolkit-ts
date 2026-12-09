@@ -40,18 +40,21 @@ Primary record: alva-ai/alxd#19 ("CLI（agent）：REST `/api/v2`").
   Output is the route's JSON; preview, place and cancel add the `keyId`
   they used.
 
-- D2 — Key selection without `--key-id` (#19): the run's only key; among
-  several, the only one whose `accounts` include `--account-id`. Otherwise an
-  AlvaError with `details.candidates` (`{id, accounts, expiresAt}`): no key
-  is `NOT_FOUND`/`TRADING_KEY_NOT_FOUND`, no key of the account `NOT_FOUND`,
-  several `INVALID_ARGUMENT`. The key list is one page; every page is read
-  anyway. No current-key state. alxd dedupes an order per (key, idempotency
-  key), so a retry that selects another key could place a second order:
-  the docs and help tell the agent to resolve the key once, save its ID with
-  the idempotency key, and pass `--key-id` to preview, place and every
-  retry; `place` without `--key-id` writes a warning to stderr before the
-  request (stdout stays the JSON); every error after the key is chosen
-  carries it in `details.keyId`.
+- D2 — Keys (#19 "CLI 选 key"). `place` and `cancel` require `--key-id`
+  (SDK: `placeOrder`/`cancelOrder` require `keyId`) and never select one:
+  alxd dedupes an order per (key, idempotency key), so a retry that
+  selected another key (the user replaced it in between) could place a
+  second order. Without it they are refused with a usage error before any
+  request, telling the agent to take `keyId` from `keys describe`
+  (`key.id`) and save it with the idempotency key. `describe`, `orders
+preview`, `orders list` and `orders get` may select: the run's only key;
+  among several, the only one whose `accounts` include `--account-id`.
+  Otherwise an AlvaError with `details.candidates` (`{id, accounts,
+expiresAt}`): no key is `NOT_FOUND`/`TRADING_KEY_NOT_FOUND`, no key of the
+  account `NOT_FOUND`, several `INVALID_ARGUMENT`. The key list is one
+  page; every page is read anyway. No current-key state. Every error of a
+  call given a key, its own checks (auth, path segments, idempotency key)
+  included, carries it in `details.keyId`.
 - D3 — `place` and `cancel` require `--idempotency-key` (SDK: `idempotencyKey`
   required, `IDEMPOTENCY_KEY_REQUIRED` before sending). The transport's own
   retries (502/503/504, network, `IDEMPOTENCY_KEY_IN_USE`) reuse it. Help
@@ -74,9 +77,11 @@ Primary record: alva-ai/alxd#19 ("CLI（agent）：REST `/api/v2`").
   `TRADING_KEY_NOT_FOUND` (404, ask the user to authorize this task in the
   Alva web app or App), `TRADING_NOT_ALLOWED` (403, only a scheduled task
   running as its owner can trade), `ORDER_REFUSED` (place: fix the order
-  and place it with a new key; preview: fix and preview again; cancel: see
-  below; a read: nothing changed), `IDEMPOTENCY_KEY_REUSED` (409, place: a
-  new or changed order needs a new key; cancel: cancel with a new key).
+  and place it with a new key; preview: fix it and preview again, do not
+  place; cancel: see below; a read: nothing changed),
+  `IDEMPOTENCY_KEY_REUSED` (409, place: a new or changed order needs a new
+  key; cancel: cancel with a new key). Only place is ever told to place;
+  the guide's refusal table has one row per command for `ORDER_REFUSED`.
   Every refusal of a cancel, whatever the reason, adds: never place a new
   order to replace a failed cancel; read the order
   (`orders get`) first. Only `reason` is matched.
@@ -138,7 +143,9 @@ Not named by #19, so assumed: a preview's `effect` is `OPEN`/`CLOSE` like
 an order's. The describe members that are not order spellings (`product`,
 `type`, `role`) keep alxd's words.
 
-## 5. Review fixes (Codex astra, b4619f0)
+## 5. Review fixes (Codex astra)
+
+Round 1, on b4619f0:
 
 - Blocking: a retry without `--key-id` could land on another key (D2).
 - Blocking: a refused cancel told the agent to place a new order (D5).
@@ -148,24 +155,46 @@ an order's. The describe members that are not order spellings (`product`,
 - Optional: the ambiguity test now has a third key outside the account and
   asserts exactly the two candidates.
 
+Round 2, on 8c0f7b4:
+
+- Blocking: the round-1 recovery (a stderr warning for an auto-selected
+  `place`, `details.keyId` on errors) never reaches a scheduled agent: the
+  embedded `@alva/toolkit-dispatch` adapter (sdk-monorepo) drops stderr and
+  strips `details`. Fixed by #19's decision instead: `place` and `cancel`
+  require `--key-id` (D2), and the warning is gone. An entry-point test
+  runs `alva` and checks that a failed `place` leaves stderr one JSON
+  document (`JSON.parse` accepts it) with `details.keyId`.
+- Should-fix: the guide's refusal table told a refused preview to place;
+  preview has its own row, and only place is told to place (D5).
+- Should-fix: errors from a call's own checks (`cancelOrder(key, ".")`,
+  the idempotency-key and auth checks) ran outside the error boundary and
+  lacked `details.keyId`; they now run inside it.
+
 ## 6. Verification
 
 - `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`,
   `npm run build`.
 - test/resources/tradingKeys.test.ts: each route's method, path, query
   (`pageSize`), body and Idempotency-Key; a retry keeps the key;
-  place/cancel without a key are refused before sending; each call with
-  each refusal reason (reason, status, code, detail, `details.keyId`), and
-  each call's own message (place, preview, cancel, reads); every selection
-  case, with only the covering keys as candidates.
-- test/cli/tradingKeys.test.ts: terminal and embedded dispatch, selection by
-  `--account-id` with the `keyId` in the output and the stderr warning, an
-  error after selection naming the key, a retry with the saved `--key-id`
-  going to the same route after the run's keys changed, duplicate members
-  (inline, file, nested, escaped) refused with no request, `--order-file`
-  (terminal only), usage errors before any request, candidates in the
-  error, an unknown order `status` passed through, the
-  `IDEMPOTENCY_KEY_REUSED` message, help text.
+  place/cancel without a key ID or an idempotency key are refused before
+  sending; each call with each refusal reason (reason, status, code,
+  detail, `details.keyId`), and each call's own message (place, preview,
+  cancel, reads); `details.keyId` on the call's own checks
+  (`cancelOrder(key, ".")`, no credentials); every selection case, with
+  only the covering keys as candidates.
+- test/cli/tradingKeys.test.ts: terminal and embedded dispatch; preview
+  selecting by `--account-id` with the `keyId` in the output; `place` and
+  `cancel` without `--key-id` refused with no request; errors naming the
+  key; a retry with the `keyId` saved from `describe` going to the same
+  route after the run's keys changed, without listing keys; duplicate
+  members (inline, file, nested, escaped) refused with no request;
+  `--order-file` (terminal only); usage errors before any request;
+  candidates in the error; an unknown order `status` passed through; the
+  `IDEMPOTENCY_KEY_REUSED` message; help text (only place is told to
+  place).
+- test/cli/tradingKeysEntry.test.ts: `alva` run in-process; a refused
+  `place` leaves stdout empty and stderr one JSON document with
+  `details.keyId`.
 
 ## 7. Follow-up
 
