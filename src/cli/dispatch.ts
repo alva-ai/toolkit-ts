@@ -51,7 +51,7 @@ import { formatReport } from '../lint/report.js';
 import { handleLintPlaybook, lintBeforeRelease } from './lintCore.js';
 import { missingPermissionHint } from './keyGrant.js';
 import { printableBaseUrl } from '../loopback.js';
-import { validateSerializedArgs } from '../jsonPayload.js';
+import { duplicateJSONMember, validateSerializedArgs } from '../jsonPayload.js';
 import {
   formatTradingPairResolved,
   formatTradingPairSearch,
@@ -1743,18 +1743,27 @@ Trading keys (hosted trading in alxd):
   keys orders get           One order of the key
   keys orders cancel        Cancel one of the key's orders
 
-  --key-id <id>             The key; may be omitted when this run holds one
-                            key, or when one key covers --account-id. Else
-                            the command fails and lists the candidates (id,
-                            accounts, expiry). Nothing is remembered.
+  --key-id <id>             The key. Resolve it once (keys list or describe),
+                            save it with the idempotency key before placing,
+                            and always pass it to preview, place and every
+                            retry: alxd dedupes an order per key, so a retry
+                            on another key can place a second order. It may
+                            be omitted when this run holds one key, or one
+                            key covers --account-id (place then warns on
+                            stderr); else the command fails and lists the
+                            candidates (id, accounts, expiry). Nothing is
+                            remembered; preview, place and cancel print the
+                            keyId they used, and their errors carry it in
+                            details.keyId.
   --account-id <id>         The TradingAccount to trade (required by preview
                             and place); elsewhere it only picks the key
   --order <json>            One typed order: a JSON object with one member,
                             the typedOrderField describe lists for the account
                             (for example {"okxSpot": {...}}), holding only the
-                            fields describe lists. Copy describe's spellings
-                            exactly: field names (baseQty) and enum values
-                            (SIDE_BUY, ORDER_TYPE_LIMIT); decimals as strings
+                            fields describe lists, each once. Copy describe's
+                            spellings exactly: field names (baseQty) and enum
+                            values (SIDE_BUY, ORDER_TYPE_LIMIT); decimals as
+                            strings
   --order-file <path>       Read the order JSON from a local file instead
   --idempotency-key <key>   Required by place and cancel. Reuse the same key
                             when retrying the same intended order (after a
@@ -1762,9 +1771,11 @@ Trading keys (hosted trading in alxd):
                             that order and never places a second one. Use a
                             new key for every new order; the same key with a
                             different order is refused (IDEMPOTENCY_KEY_REUSED).
-                            1-255 printable ASCII
-                            characters; derive it from the decision (task,
-                            date, pair, side), or save it before placing.
+                            1-255 printable ASCII characters: a decision ID
+                            you generate (a UUID) and save with the --key-id
+                            before placing, or this run's ID plus the order's
+                            index in the run. Never task, date, pair and side
+                            alone: two orders of one day would share it.
   --order-id <id>           get, cancel: the order's ID
   --limit <1-500>           list: the newest this many orders (default 100;
                             sent as pageSize; there is no next page)
@@ -1774,19 +1785,21 @@ Trading keys (hosted trading in alxd):
   come). Only the order itself (--order, and an order's request) is
   protojson (SIDE_BUY).
 
-  Refusals (error.reason): TRADING_KEY_NOT_FOUND, this run holds no such live
-  key (ask the user to authorize this task in the Alva web app or App);
-  TRADING_NOT_ALLOWED, this run may not trade; ORDER_REFUSED, alxd refused
-  the order (its message says why: fit the order to describe and use a new
-  --idempotency-key); IDEMPOTENCY_KEY_REUSED, the --idempotency-key was used
-  for a different order (use a new key for a new or changed order).
+  Refusals (error.reason; the message says what to do for that command):
+  TRADING_KEY_NOT_FOUND, this run holds no such live key (ask the user to
+  authorize this task in the Alva web app or App); TRADING_NOT_ALLOWED, this
+  run may not trade; ORDER_REFUSED, alxd refused the order (fit it to
+  describe and place it with a new --idempotency-key) or the cancel;
+  IDEMPOTENCY_KEY_REUSED, the --idempotency-key was used for a different
+  order (use a new key for a new or changed order). After a failed cancel,
+  read the order (orders get) and never place a new order to replace it.
 
   alva trading keys list
-  alva trading keys describe
-  alva trading keys orders preview --account-id <TradingAccount ID> --order '{"okxSpot":{"pair":"OKX_SPOT_BTC_USDT","side":"SIDE_BUY","type":"ORDER_TYPE_LIMIT","baseQty":"0.001","price":"60000"}}'
-  alva trading keys orders place --account-id <TradingAccount ID> --order-file order.json --idempotency-key btc-dca-2026-12-09
-  alva trading keys orders get --order-id <order ID>
-  alva trading keys orders cancel --order-id <order ID> --idempotency-key cancel-btc-dca-2026-12-09`,
+  alva trading keys describe --key-id <key ID>
+  alva trading keys orders preview --key-id <key ID> --account-id <TradingAccount ID> --order '{"okxSpot":{"pair":"OKX_SPOT_BTC_USDT","side":"SIDE_BUY","type":"ORDER_TYPE_LIMIT","baseQty":"0.001","price":"60000"}}'
+  alva trading keys orders place --key-id <key ID> --account-id <TradingAccount ID> --order-file order.json --idempotency-key 3b2f6c1e-8d4a-4f7b-9e25-61c0a7d4b913
+  alva trading keys orders get --key-id <key ID> --order-id <order ID>
+  alva trading keys orders cancel --key-id <key ID> --order-id <order ID> --idempotency-key 9a41d7e2-0c5b-4e83-b6f1-2d7e8a3c5f40`,
 
   arrays: `Usage: alva arrays token <subcommand>
 
@@ -3456,8 +3469,9 @@ function isJsonObject(value: unknown): value is Record<string, unknown> {
 /**
  * The typed order of --order or --order-file: a JSON object with exactly one
  * member, alxd's TypedOrder case (okxSpot, alpacaEquity, ...), whose value is
- * an object. Only this shape (and that numbers are safe) is checked here;
- * alxd checks the fields against the key.
+ * an object. Only this shape is checked here (no member named twice at any
+ * depth, read from the text since JSON.parse keeps the last one silently;
+ * numbers safe); alxd checks the fields against the key.
  */
 function tradingOrderFlag(
   flags: Record<string, string>,
@@ -3478,6 +3492,13 @@ function tradingOrderFlag(
     flag === 'order'
       ? flags.order!
       : readLocalTextFile(flags['order-file']!, command, '--order-file', deps);
+  const duplicate = duplicateJSONMember(raw);
+  if (duplicate !== undefined) {
+    throw new CliUsageError(
+      `--${flag} for '${command}' names '${duplicate}' more than once; give each field once (JSON would silently keep only the last value)`,
+      'trading'
+    );
+  }
   let order: unknown;
   try {
     order = JSON.parse(raw);
@@ -3515,7 +3536,10 @@ function tradingOrderFlag(
  * for a scheduled task (alva-ai/alxd#19). Every flag is checked before the
  * first request; then a command without --key-id picks the key
  * (client.trading.keys.select): the run's only key, or the only one covering
- * --account-id. Nothing is remembered between commands.
+ * --account-id. Nothing is remembered between commands, so preview, place
+ * and cancel print the key they used (`keyId`), errors after the key is
+ * known carry it in `details.keyId`, and place without --key-id says on
+ * stderr to retry only on that key: alxd dedupes an order per key.
  */
 async function dispatchTradingKeys(
   client: AlvaClient,
@@ -3549,14 +3573,25 @@ async function dispatchTradingKeys(
       return keys.describe(await keys.select(selection));
     case 'orders preview': {
       const body = order();
-      return keys.previewOrder(await keys.select(selection), body);
+      const keyId = await keys.select(selection);
+      return { keyId, ...(await keys.previewOrder(keyId, body)) };
     }
     case 'orders place': {
       const body = order();
       const key = idempotencyKey();
-      return keys.placeOrder(await keys.select(selection), body, {
-        idempotencyKey: key,
-      });
+      const keyId = await keys.select(selection);
+      if (selection.keyId === undefined) {
+        // stderr, before the request: stdout stays the order's JSON, and the
+        // key is known even if the response is lost.
+        deps?.stderr?.write(
+          `${command}: no --key-id given, so using trading key ${keyId}. Save it with --idempotency-key ${key}, and retry this order only with --key-id ${keyId} and that same idempotency key: a retry on another key can place a second order.\n`
+        );
+      }
+      // The key in the route, which the order was placed on.
+      return {
+        ...(await keys.placeOrder(keyId, body, { idempotencyKey: key })),
+        keyId,
+      };
     }
     case 'orders list': {
       const pageSize = optionalBoundedIntegerFlag(
@@ -3575,9 +3610,11 @@ async function dispatchTradingKeys(
     case 'orders cancel': {
       const orderId = requireIdFlag(flags, 'order-id', command);
       const key = idempotencyKey();
-      return keys.cancelOrder(await keys.select(selection), orderId, {
-        idempotencyKey: key,
-      });
+      const keyId = await keys.select(selection);
+      return {
+        ...(await keys.cancelOrder(keyId, orderId, { idempotencyKey: key })),
+        keyId,
+      };
     }
     default:
       throw new CliUsageError(`Unknown subcommand: ${command}`, 'trading');

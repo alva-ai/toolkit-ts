@@ -128,46 +128,169 @@ describe('TradingKeysResource (client.trading.keys)', () => {
     expect(f.calls[2].headers['Idempotency-Key']).toBe('"cancel-1"');
   });
 
-  it('says what each refusal reason means and keeps the detail', async () => {
-    const cases = [
-      ['TRADING_KEY_NOT_FOUND', 404, 'NOT_FOUND', /authorize this task/],
-      [
-        'TRADING_NOT_ALLOWED',
-        403,
-        'PERMISSION_DENIED',
-        /running as its owner.*run-as/,
-      ],
-      ['ORDER_REFUSED', 409, 'CONFLICT', /^alxd refused the order/],
-      [
-        'IDEMPOTENCY_KEY_REUSED',
-        409,
-        'CONFLICT',
-        /already used for a different order.*retry that same order unchanged.*new idempotency key/,
-      ],
-    ] as const;
-    for (const [reason, status, code, meaning] of cases) {
-      fake({
-        [`GET /me/trading-keys/${KEY}`]: () =>
-          problem(status, code, { reason, detail: `${reason} from alxd` }),
-      });
-      const error = await client()
-        .trading.keys.describe(KEY)
-        .catch((e: unknown) => e);
-      expect(error).toBeInstanceOf(AlvaError);
-      expect(error).toMatchObject({ reason, status, code });
-      expect((error as AlvaError).message).toMatch(meaning);
-      expect((error as AlvaError).message).toContain(`${reason} from alxd`);
-      expect((error as AlvaError).cause).toBeInstanceOf(AlvaError);
-      restore();
-    }
-
+  it('keeps any other error as it is, adding the key it was for', async () => {
     fake({
+      'GET /me/trading-keys': () => problem(403, 'PERMISSION_DENIED'),
       [`GET /me/trading-keys/${KEY}`]: () => problem(403, 'PERMISSION_DENIED'),
     });
-    await expect(client().trading.keys.describe(KEY)).rejects.toMatchObject({
+    const keys = client().trading.keys;
+
+    const listed = await keys.list().catch((e: unknown) => e);
+    expect(listed).toMatchObject({ message: 'PERMISSION_DENIED detail' });
+    expect((listed as AlvaError).details).toBeUndefined();
+    await expect(keys.describe(KEY)).rejects.toMatchObject({
       message: 'PERMISSION_DENIED detail',
+      status: 403,
+      details: { keyId: KEY },
     });
   });
+});
+
+const REFUSALS = [
+  ['TRADING_KEY_NOT_FOUND', 404, 'NOT_FOUND'],
+  ['TRADING_NOT_ALLOWED', 403, 'PERMISSION_DENIED'],
+  ['ORDER_REFUSED', 409, 'CONFLICT'],
+  ['IDEMPOTENCY_KEY_REUSED', 409, 'CONFLICT'],
+] as const;
+type Reason = (typeof REFUSALS)[number][0];
+
+type Keys = ReturnType<typeof client>['trading']['keys'];
+const CALLS: Record<
+  'list' | 'describe' | 'preview' | 'place' | 'orders' | 'order' | 'cancel',
+  { route: string; run: (keys: Keys) => Promise<unknown> }
+> = {
+  list: { route: 'GET /me/trading-keys', run: (k) => k.list() },
+  describe: {
+    route: `GET /me/trading-keys/${KEY}`,
+    run: (k) => k.describe(KEY),
+  },
+  preview: {
+    route: `POST /me/trading-keys/${KEY}/order-previews`,
+    run: (k) => k.previewOrder(KEY, body),
+  },
+  place: {
+    route: `POST /me/trading-keys/${KEY}/orders`,
+    run: (k) => k.placeOrder(KEY, body, { idempotencyKey: 'k-1' }),
+  },
+  orders: {
+    route: `GET /me/trading-keys/${KEY}/orders`,
+    run: (k) => k.orders(KEY),
+  },
+  order: {
+    route: `GET /me/trading-keys/${KEY}/orders/${TRADING_ORDER}`,
+    run: (k) => k.order(KEY, TRADING_ORDER),
+  },
+  cancel: {
+    route: `POST /me/trading-keys/${KEY}/orders/${TRADING_ORDER}/cancel`,
+    run: (k) => k.cancelOrder(KEY, TRADING_ORDER, { idempotencyKey: 'c-1' }),
+  },
+};
+type Call = keyof typeof CALLS;
+
+/** The error of `call` when the gateway refuses it with `reason`. */
+async function refused(call: Call, reason: Reason): Promise<AlvaError> {
+  const [, status, code] = REFUSALS.find(([r]) => r === reason)!;
+  fake({
+    [CALLS[call].route]: () =>
+      problem(status, code, { reason, detail: `${reason} from alxd` }),
+  });
+  try {
+    const error = await CALLS[call]
+      .run(client().trading.keys)
+      .catch((e: unknown) => e);
+    expect(error, `${call} ${reason}`).toBeInstanceOf(AlvaError);
+    return error as AlvaError;
+  } finally {
+    restore();
+  }
+}
+
+describe('trading-key refusals say what to do for the call that failed', () => {
+  it.each(Object.keys(CALLS) as Call[])(
+    '%s: keeps reason, status, code and the detail, and names the key',
+    async (call) => {
+      for (const [reason, status, code] of REFUSALS) {
+        const error = await refused(call, reason);
+        expect(error, reason).toMatchObject({ reason, status, code });
+        expect(error.message, reason).toContain(`${reason} from alxd`);
+        expect(error.cause, reason).toBeInstanceOf(AlvaError);
+        expect(error.details, reason).toEqual(
+          call === 'list' ? undefined : { keyId: KEY }
+        );
+      }
+    }
+  );
+
+  it.each(['list', 'describe', 'preview', 'place', 'orders', 'order'] as const)(
+    '%s: an unauthorized or disallowed run is told who can trade',
+    async (call) => {
+      expect((await refused(call, 'TRADING_KEY_NOT_FOUND')).message).toMatch(
+        /no such live trading key.*authorize this task in the Alva web app or App/
+      );
+      expect((await refused(call, 'TRADING_NOT_ALLOWED')).message).toMatch(
+        /Only a scheduled task running as its owner can trade.*run-as/
+      );
+    }
+  );
+
+  it('place: a refused order is fixed and placed with a new key', async () => {
+    expect((await refused('place', 'ORDER_REFUSED')).message).toMatch(
+      /^alxd refused the order: ORDER_REFUSED from alxd\. Nothing was placed\..*place it with a new idempotency key/
+    );
+    expect((await refused('place', 'IDEMPOTENCY_KEY_REUSED')).message).toMatch(
+      /already used for a different order.*retry that same order unchanged.*new idempotency key/
+    );
+  });
+
+  it('preview: a refused order is fixed and previewed again', async () => {
+    const message = (await refused('preview', 'ORDER_REFUSED')).message;
+    expect(message).toMatch(
+      /^alxd would refuse this order: .*Nothing was placed\..*preview it again/
+    );
+    expect(message).not.toMatch(/place it with/);
+  });
+
+  it('cancel: every refusal says to read the order and never to place a new one', async () => {
+    for (const [reason] of REFUSALS) {
+      const message = (await refused('cancel', reason)).message;
+      expect(message, reason).toContain(
+        'Never place a new order to replace a failed cancel'
+      );
+      expect(message, reason).toContain(
+        `alva trading keys orders get --key-id ${KEY} --order-id ${TRADING_ORDER}`
+      );
+      expect(message, reason).not.toMatch(
+        /place it with|for a new or changed order|preview it/
+      );
+    }
+    expect((await refused('cancel', 'ORDER_REFUSED')).message).toMatch(
+      /^alxd refused to cancel order trading_order_0a1: ORDER_REFUSED from alxd\./
+    );
+    expect((await refused('cancel', 'IDEMPOTENCY_KEY_REUSED')).message).toMatch(
+      /Cancel with a new idempotency key/
+    );
+  });
+
+  it.each(['list', 'describe', 'orders', 'order'] as const)(
+    '%s: a refused read changed nothing and asks for no order',
+    async (call) => {
+      for (const reason of [
+        'ORDER_REFUSED',
+        'IDEMPOTENCY_KEY_REUSED',
+      ] as const) {
+        const message = (await refused(call, reason)).message;
+        expect(message, reason).toMatch(/Nothing was placed/);
+        expect(message, reason).not.toMatch(
+          /place it with|preview it|for a new or changed order|Cancel with/
+        );
+      }
+      for (const [reason] of REFUSALS) {
+        expect((await refused(call, reason)).message, reason).not.toMatch(
+          /place it with a new idempotency key|Cancel with/
+        );
+      }
+    }
+  );
 });
 
 describe('trading key selection', () => {
@@ -226,9 +349,36 @@ describe('trading key selection', () => {
   });
 
   it('refuses several keys of one account, and an account no key covers', () => {
-    expect(() => selectTradingKey(two, TRADING_ACCOUNT)).toThrow(
-      /2 of this run's trading keys cover account trading_account_0a1.*revoke/
+    const three = [
+      ...two,
+      tradingKey({ id: 'trading_key_0c3', accounts: ['trading_account_0c3'] }),
+    ];
+    let error: unknown;
+    try {
+      selectTradingKey(three, TRADING_ACCOUNT);
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toMatchObject({ code: 'INVALID_ARGUMENT', status: 400 });
+    expect((error as AlvaError).message).toMatch(
+      /^2 of this run's trading keys cover account trading_account_0a1.*revoke/
     );
+    expect((error as AlvaError).message).not.toContain('trading_key_0c3');
+    // Only the keys covering the account: not the third one.
+    expect((error as AlvaError).details).toEqual({
+      candidates: [
+        {
+          id: KEY,
+          accounts: [TRADING_ACCOUNT],
+          expiresAt: '2026-12-31T00:00:00Z',
+        },
+        {
+          id: OTHER_KEY,
+          accounts: [TRADING_ACCOUNT, OTHER_ACCOUNT],
+          expiresAt: '2026-12-31T00:00:00Z',
+        },
+      ],
+    });
     expect(() => selectTradingKey(two, 'trading_account_0zz')).toThrow(
       expect.objectContaining({
         code: 'NOT_FOUND',

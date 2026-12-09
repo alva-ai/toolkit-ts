@@ -288,28 +288,88 @@ export interface TradingKeySelection {
   accountId?: string;
 }
 
-/** What each refusal reason of the trading-key routes means, in words an agent can act on. */
-const REFUSALS: Readonly<Record<string, (detail: string) => string>> = {
-  TRADING_KEY_NOT_FOUND: (detail) =>
-    `This run holds no such live trading key (${detail}). The user has not authorized this scheduled task to trade, or the key was revoked or expired: ask the user to authorize this task in the Alva web app or App, then run it again.`,
-  TRADING_NOT_ALLOWED: (detail) =>
-    `Only a scheduled task running as its owner can trade; this run cannot (${detail}). It is not a scheduled-task run, or the task runs as another account (run-as). Retrying does not help: tell the user.`,
-  ORDER_REFUSED: (detail) =>
-    `alxd refused the order: ${detail}. Fit the order to the key's limits and rules (describe), preview it, and place it with a new idempotency key.`,
-  IDEMPOTENCY_KEY_REUSED: (detail) =>
-    `This idempotency key was already used for a different order (${detail}). An idempotency key names one intended order: reuse it only to retry that same order unchanged; for a new or changed order, use a new idempotency key.`,
-};
+/**
+ * The call a trading-key error came from: its message says what to do next
+ * for that call (a refused cancel must never lead to a new order), and an
+ * error after the key is known carries it in `details.keyId`.
+ */
+type TradingKeyCall =
+  | { op: 'list' }
+  | { op: 'describe' | 'orders' | 'preview' | 'place'; keyId: string }
+  | { op: 'order' | 'cancel'; keyId: string; orderId: string };
 
-/** The error of a trading-key call, with what its refusal reason means. */
-function refusal(error: unknown): unknown {
-  if (!(error instanceof AlvaError) || error.reason === undefined) return error;
-  const explain = REFUSALS[error.reason];
-  if (explain === undefined) return error;
+/** What an agent must do after a cancel of `orderId` failed, whatever the reason. */
+function afterFailedCancel(keyId: string, orderId: string): string {
+  return ` Never place a new order to replace a failed cancel: the order may still be open, or already filled. Read its status first (alva trading keys orders get --key-id ${keyId} --order-id ${orderId}); if that is refused too, tell the user the order may still be open.`;
+}
+
+/** What a refusal reason means for this call, in words an agent can act on; undefined for any other error. */
+function explanation(
+  reason: string,
+  detail: string,
+  call: TradingKeyCall
+): string | undefined {
+  const cancel =
+    call.op === 'cancel' ? afterFailedCancel(call.keyId, call.orderId) : '';
+  switch (reason) {
+    case 'TRADING_KEY_NOT_FOUND':
+      return `This run holds no such live trading key (${detail}). The user has not authorized this scheduled task to trade, or the key was revoked or expired: ask the user to authorize this task in the Alva web app or App, then run it again.${cancel}`;
+    case 'TRADING_NOT_ALLOWED':
+      return `Only a scheduled task running as its owner can trade; this run cannot (${detail}). It is not a scheduled-task run, or the task runs as another account (run-as). Retrying does not help: tell the user.${cancel}`;
+    case 'ORDER_REFUSED':
+      switch (call.op) {
+        case 'place':
+          return `alxd refused the order: ${detail}. Nothing was placed. Fit the order to the key's limits and rules (describe), preview it, and place it with a new idempotency key.`;
+        case 'preview':
+          return `alxd would refuse this order: ${detail}. Nothing was placed. Fit the order to the key's limits and rules (describe) and preview it again; place only an order whose preview succeeds.`;
+        case 'cancel':
+          return `alxd refused to cancel order ${call.orderId}: ${detail}.${cancel}`;
+        default:
+          return `alxd refused this read: ${detail}. Nothing was placed, changed or canceled; do not place or cancel an order because of it.`;
+      }
+    case 'IDEMPOTENCY_KEY_REUSED':
+      switch (call.op) {
+        case 'place':
+          return `This idempotency key was already used for a different order (${detail}). An idempotency key names one intended order: reuse it only to retry that same order unchanged; for a new or changed order, use a new idempotency key.`;
+        case 'cancel':
+          return `This idempotency key was already used for a different request (${detail}). Cancel with a new idempotency key: cancelling again never takes effect twice.${cancel}`;
+        default:
+          return `This idempotency key was already used for a different request (${detail}). Nothing was placed or changed.`;
+      }
+    default:
+      return undefined;
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * The error of a trading-key call: with what its refusal reason means for
+ * that call, and with the key's ID in `details.keyId` once the key is known.
+ */
+function refusal(error: unknown, call: TradingKeyCall): unknown {
+  if (!(error instanceof AlvaError)) return error;
+  const keyId = 'keyId' in call ? call.keyId : undefined;
+  const message =
+    error.reason === undefined
+      ? undefined
+      : explanation(error.reason, error.message, call);
+  if (message === undefined && keyId === undefined) return error;
+  const details =
+    keyId === undefined
+      ? error.details
+      : isRecord(error.details)
+        ? { ...error.details, keyId }
+        : error.details === undefined
+          ? { keyId }
+          : { keyId, details: error.details };
   const explained = new AlvaError(
     error.code,
-    explain(error.message),
+    message ?? error.message,
     error.status,
-    error.details,
+    details,
     {
       reason: error.reason,
       type: error.type,
@@ -322,11 +382,14 @@ function refusal(error: unknown): unknown {
   return explained;
 }
 
-async function explained<T>(call: Promise<T>): Promise<T> {
+async function explained<T>(
+  call: TradingKeyCall,
+  request: Promise<T>
+): Promise<T> {
   try {
-    return await call;
+    return await request;
   } catch (error) {
-    throw refusal(error);
+    throw refusal(error, call);
   }
 }
 
@@ -424,8 +487,10 @@ export function selectTradingKey(
  * every order against the key's accounts, instruments, direction, funding
  * and expiry; describe() says what the key may trade. Errors with reason
  * TRADING_KEY_NOT_FOUND (404), TRADING_NOT_ALLOWED (403), ORDER_REFUSED and
- * IDEMPOTENCY_KEY_REUSED (409) say what they mean and keep the gateway's
- * detail.
+ * IDEMPOTENCY_KEY_REUSED (409) say what they mean for the call that failed
+ * (a failed cancel says to read the order, never to place a new one) and
+ * keep the gateway's detail. Every error of a call given a key carries it in
+ * `details.keyId`.
  */
 export class TradingKeysResource {
   constructor(private client: AlvaClient) {}
@@ -434,6 +499,7 @@ export class TradingKeysResource {
   async list(): Promise<TradingKeyList> {
     this.client._requireAuth();
     return explained(
+      { op: 'list' },
       this.client._v2Request<TradingKeyList>('GET', '/me/trading-keys')
     );
   }
@@ -446,6 +512,7 @@ export class TradingKeysResource {
     if (selection.keyId !== undefined) return selection.keyId;
     this.client._requireAuth();
     const keys = await explained(
+      { op: 'list' },
       collectAll(this.client._v2Pages<TradingKey>('/me/trading-keys'))
     );
     return selectTradingKey(keys, selection.accountId).id;
@@ -455,6 +522,7 @@ export class TradingKeysResource {
   async describe(keyId: string): Promise<TradingKeyDescription> {
     this.client._requireAuth();
     return explained(
+      { op: 'describe', keyId },
       this.client._v2Request<TradingKeyDescription>(
         'GET',
         v2Path`/me/trading-keys/${keyId}`
@@ -473,6 +541,7 @@ export class TradingKeysResource {
   ): Promise<TradingOrderPreview> {
     this.client._requireAuth();
     return explained(
+      { op: 'preview', keyId },
       this.client._v2Request<TradingOrderPreview>(
         'POST',
         v2Path`/me/trading-keys/${keyId}/order-previews`,
@@ -493,6 +562,7 @@ export class TradingKeysResource {
     const idempotencyKey = requireIdempotencyKey(options, 'placeOrder');
     this.client._requireAuth();
     return explained(
+      { op: 'place', keyId },
       this.client._v2Request<TradingOrder>(
         'POST',
         v2Path`/me/trading-keys/${keyId}/orders`,
@@ -508,6 +578,7 @@ export class TradingKeysResource {
   ): Promise<TradingOrderList> {
     this.client._requireAuth();
     return explained(
+      { op: 'orders', keyId },
       this.client._v2Request<TradingOrderList>(
         'GET',
         v2Path`/me/trading-keys/${keyId}/orders`,
@@ -520,6 +591,7 @@ export class TradingKeysResource {
   async order(keyId: string, orderId: string): Promise<TradingOrder> {
     this.client._requireAuth();
     return explained(
+      { op: 'order', keyId, orderId },
       this.client._v2Request<TradingOrder>(
         'GET',
         v2Path`/me/trading-keys/${keyId}/orders/${orderId}`
@@ -539,6 +611,7 @@ export class TradingKeysResource {
     const idempotencyKey = requireIdempotencyKey(options, 'cancelOrder');
     this.client._requireAuth();
     return explained(
+      { op: 'cancel', keyId, orderId },
       this.client._v2Request<TradingOrder>(
         'POST',
         v2Path`/me/trading-keys/${keyId}/orders/${orderId}/cancel`,

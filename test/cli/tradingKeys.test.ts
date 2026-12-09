@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AlvaClient } from '../../src/client.js';
 import { dispatchCli } from '../../src/cli/dispatch.js';
 import { dispatch as dispatchEmbedded } from '../../src/cli/embeddedDispatch.js';
-import { AlvaError, CliUsageError } from '../../src/error.js';
+import { AlvaError, alvaErrorOutput, CliUsageError } from '../../src/error.js';
 import { fakeV2, problem } from '../fakeV2.js';
 import { page } from '../marketV2.js';
 import {
@@ -65,35 +65,138 @@ describe('alva trading keys', () => {
   );
 
   it.each(dispatchers)(
-    '%s: previews and places on the key covering --account-id',
+    '%s: previews and places on the key covering --account-id, and says which key',
     async (_, dispatch) => {
+      const placed = tradingOrder({ keyId: OTHER_KEY });
       const f = fake({
         'GET /me/trading-keys': () => TWO_KEYS,
         [`POST /me/trading-keys/${OTHER_KEY}/order-previews`]: () => preview(),
-        [`POST /me/trading-keys/${OTHER_KEY}/orders`]: () => tradingOrder(),
+        [`POST /me/trading-keys/${OTHER_KEY}/orders`]: () => placed,
       });
+      const stderr = { write: vi.fn() };
       const order = ['--account-id', OTHER_ACCOUNT, '--order', ORDER];
 
       await expect(
-        dispatch(client(), ['trading', 'keys', 'orders', 'preview', ...order])
-      ).resolves.toEqual(preview());
+        dispatch(
+          client(),
+          ['trading', 'keys', 'orders', 'preview', ...order],
+          undefined,
+          { stderr }
+        )
+      ).resolves.toEqual({ keyId: OTHER_KEY, ...preview() });
+      expect(stderr.write).not.toHaveBeenCalled();
       await expect(
-        dispatch(client(), [
-          'trading',
-          'keys',
-          'orders',
-          'place',
-          ...order,
-          '--idempotency-key',
-          'btc-dca-2026-12-09',
-        ])
-      ).resolves.toEqual(tradingOrder());
+        dispatch(
+          client(),
+          [
+            'trading',
+            'keys',
+            'orders',
+            'place',
+            ...order,
+            '--idempotency-key',
+            'decision-7d3e',
+          ],
+          undefined,
+          { stderr }
+        )
+      ).resolves.toEqual({ ...placed, keyId: OTHER_KEY });
       const posts = f.calls.filter((c) => c.method === 'POST');
       expect(posts.map((c) => c.body)).toEqual([
         { accountId: OTHER_ACCOUNT, order: OKX_SPOT_ORDER },
         { accountId: OTHER_ACCOUNT, order: OKX_SPOT_ORDER },
       ]);
-      expect(posts[1].headers['Idempotency-Key']).toBe('"btc-dca-2026-12-09"');
+      expect(posts[1].headers['Idempotency-Key']).toBe('"decision-7d3e"');
+      // The warning goes to stderr, never into the JSON on stdout.
+      expect(stderr.write).toHaveBeenCalledTimes(1);
+      expect(stderr.write.mock.calls[0]![0]).toMatch(
+        new RegExp(
+          `no --key-id given, so using trading key ${OTHER_KEY}.*--idempotency-key decision-7d3e.*only with --key-id ${OTHER_KEY}`
+        )
+      );
+    }
+  );
+
+  it.each(dispatchers)(
+    '%s: an error after the key is chosen names it',
+    async (_, dispatch) => {
+      fake({
+        'GET /me/trading-keys': () => TWO_KEYS,
+        [`POST /me/trading-keys/${OTHER_KEY}/orders`]: () =>
+          problem(409, 'CONFLICT', {
+            reason: 'ORDER_REFUSED',
+            detail: 'notional above the key funding',
+          }),
+      });
+
+      const error = await dispatch(client(), [
+        'trading',
+        'keys',
+        'orders',
+        'place',
+        '--account-id',
+        OTHER_ACCOUNT,
+        '--order',
+        ORDER,
+        '--idempotency-key',
+        'decision-7d3e',
+      ]).catch((e: unknown) => e);
+      expect(error).toMatchObject({
+        reason: 'ORDER_REFUSED',
+        details: { keyId: OTHER_KEY },
+      });
+      expect(alvaErrorOutput(error as AlvaError).error).toMatchObject({
+        details: { keyId: OTHER_KEY },
+      });
+    }
+  );
+
+  it.each(dispatchers)(
+    '%s: a retry with the saved --key-id goes to the same key even after the run has another',
+    async (_, dispatch) => {
+      const f = fake({
+        // First the run holds KEY; by the retry, the user has replaced it.
+        'GET /me/trading-keys': [
+          () => page([tradingKey()]),
+          () => page([tradingKey({ id: OTHER_KEY })]),
+        ],
+        [`POST /me/trading-keys/${KEY}/orders`]: [
+          () => problem(500, 'INTERNAL'),
+          () => tradingOrder(),
+        ],
+      });
+      const place = [
+        'trading',
+        'keys',
+        'orders',
+        'place',
+        '--account-id',
+        TRADING_ACCOUNT,
+        '--order',
+        ORDER,
+        '--idempotency-key',
+        'decision-7d3e',
+      ];
+
+      const lost = await dispatch(client(), place).catch((e: unknown) => e);
+      const keyId = ((lost as AlvaError).details as { keyId: string }).keyId;
+      expect(keyId).toBe(KEY);
+      await expect(
+        dispatch(client(), [...place, '--key-id', keyId])
+      ).resolves.toMatchObject({ keyId: KEY });
+
+      const posts = f.calls.filter((c) => c.method === 'POST');
+      expect(posts.map((c) => c.path)).toEqual([
+        `/me/trading-keys/${KEY}/orders`,
+        `/me/trading-keys/${KEY}/orders`,
+      ]);
+      expect(posts.map((c) => c.headers['Idempotency-Key'])).toEqual([
+        '"decision-7d3e"',
+        '"decision-7d3e"',
+      ]);
+      expect(posts[1].body).toEqual(posts[0].body);
+      // The retry named the key, so the run's keys were not listed again.
+      expect(f.calls.filter((c) => c.method === 'GET')).toHaveLength(1);
     }
   );
 
@@ -133,6 +236,68 @@ describe('alva trading keys', () => {
     await expect(
       dispatchEmbedded(client(), [...place, '--order-file', 'order.json'])
     ).rejects.toThrow(/--order-file is not supported/);
+  });
+
+  it('refuses an order naming a member twice, inline or from a file, before any request', async () => {
+    const f = fake({});
+    const duplicate =
+      '{"okxSpot":{"pair":"OKX_SPOT_BTC_USDT","baseQty":"0.001","baseQty":"1"}}';
+    const place = [
+      'trading',
+      'keys',
+      'orders',
+      'place',
+      '--key-id',
+      KEY,
+      '--account-id',
+      TRADING_ACCOUNT,
+      '--idempotency-key',
+      'k-1',
+    ];
+
+    await expect(
+      dispatchCli(
+        client(),
+        [...place, '--order-file', 'order.json'],
+        undefined,
+        {
+          localFiles: { readText: vi.fn(() => duplicate), readBytes: vi.fn() },
+        }
+      )
+    ).rejects.toThrow(
+      /--order-file for 'trading keys orders place' names 'okxSpot\.baseQty' more than once/
+    );
+    for (const dispatch of [dispatchCli, dispatchEmbedded]) {
+      await expect(
+        dispatch(client(), [...place, '--order', duplicate])
+      ).rejects.toBeInstanceOf(CliUsageError);
+    }
+    expect(f.calls).toHaveLength(0);
+  });
+
+  it('sends an order whose objects reuse a name in different places', async () => {
+    const nested =
+      '{"okxSpot":{"pair":"A{\\"b,\\"pair\\":","stop":{"price":"1"},"take":{"price":"2"}}}';
+    const f = fake({
+      [`POST /me/trading-keys/${KEY}/order-previews`]: () => preview(),
+    });
+
+    await dispatchCli(client(), [
+      'trading',
+      'keys',
+      'orders',
+      'preview',
+      '--key-id',
+      KEY,
+      '--account-id',
+      TRADING_ACCOUNT,
+      '--order',
+      nested,
+    ]);
+    expect(f.calls[0].body).toEqual({
+      accountId: TRADING_ACCOUNT,
+      order: JSON.parse(nested),
+    });
   });
 
   it('refuses bad flags before any request', async () => {
@@ -180,6 +345,46 @@ describe('alva trading keys', () => {
       [
         [...place, '--order', '{"pair":"X"}', '--idempotency-key', 'k'],
         /one typed order/,
+      ],
+      [
+        [
+          ...place,
+          '--order',
+          '{"okxSpot":{"baseQty":"0.001","baseQty":"1"}}',
+          '--idempotency-key',
+          'k',
+        ],
+        /--order for 'trading keys orders place' names 'okxSpot\.baseQty' more than once/,
+      ],
+      [
+        [
+          ...place,
+          '--order',
+          '{"okxSpot":{"pair":"X"},"okxSpot":{"pair":"Y"}}',
+          '--idempotency-key',
+          'k',
+        ],
+        /names 'okxSpot' more than once/,
+      ],
+      [
+        [
+          ...place,
+          '--order',
+          '{"okxSpot":{"legs":[{"price":"1"},{"price":"2","price":"3"}]}}',
+          '--idempotency-key',
+          'k',
+        ],
+        /names 'okxSpot\.legs\[1\]\.price' more than once/,
+      ],
+      [
+        [
+          ...place,
+          '--order',
+          '{"okxSpot":{"baseQty":"0.001","\\u0062aseQty":"1"}}',
+          '--idempotency-key',
+          'k',
+        ],
+        /names 'okxSpot\.baseQty' more than once/,
       ],
       [
         [
@@ -293,7 +498,7 @@ describe('alva trading keys', () => {
         '--idempotency-key',
         'cancel-1',
       ])
-    ).resolves.toMatchObject({ status: 'CANCELED' });
+    ).resolves.toMatchObject({ keyId: KEY, status: 'CANCELED' });
     expect(f.calls.map((c) => `${c.method} ${c.path}?${c.query}`)).toEqual([
       `GET /me/trading-keys/${KEY}/orders?pageSize=20`,
       `GET /me/trading-keys/${KEY}/orders/${TRADING_ORDER}?`,
@@ -417,7 +622,24 @@ describe('alva trading keys', () => {
       'place',
       '--help',
     ])) as { text: string };
-    expect(place.text).toMatch(/Reuse it when retrying the same intended/);
-    expect(place.text).toMatch(/Use a new key for every new\s+order/);
+    expect(place.text).toMatch(
+      /Reuse\s+it only when retrying that exact order/
+    );
+    expect(place.text).toMatch(/Use a new key for\s+every new order/);
+    expect(place.text).toMatch(/decision ID you generate/);
+    expect(place.text).toMatch(
+      /Pass it on the first attempt and\s+every retry/
+    );
+    expect(tree.text).toMatch(
+      /Always pass --key-id <keyId> to\s+preview, place and every retry/
+    );
+    expect(tree.text).toMatch(
+      /After a failed cancel,\s+read the order \(orders get\) and never\s+place a new order/
+    );
+    for (const text of [terminal.text, tree.text, place.text]) {
+      expect(text).not.toMatch(
+        /derive it from the decision|task, date, pair, side\)/i
+      );
+    }
   });
 });

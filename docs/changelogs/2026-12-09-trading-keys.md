@@ -37,32 +37,49 @@ Primary record: alva-ai/alxd#19 ("CLI（agent）：REST `/api/v2`").
   `--order-file <path>` (terminal only, like `--body-file`),
   `--idempotency-key`, `--limit <1-500>` (sent as `pageSize`, like
   `markets watchlist list --limit` and the trex `trading orders --limit`).
-  Output is the route's JSON.
+  Output is the route's JSON; preview, place and cancel add the `keyId`
+  they used.
 
 - D2 — Key selection without `--key-id` (#19): the run's only key; among
   several, the only one whose `accounts` include `--account-id`. Otherwise an
   AlvaError with `details.candidates` (`{id, accounts, expiresAt}`): no key
   is `NOT_FOUND`/`TRADING_KEY_NOT_FOUND`, no key of the account `NOT_FOUND`,
   several `INVALID_ARGUMENT`. The key list is one page; every page is read
-  anyway. No current-key state.
+  anyway. No current-key state. alxd dedupes an order per (key, idempotency
+  key), so a retry that selects another key could place a second order:
+  the docs and help tell the agent to resolve the key once, save its ID with
+  the idempotency key, and pass `--key-id` to preview, place and every
+  retry; `place` without `--key-id` writes a warning to stderr before the
+  request (stdout stays the JSON); every error after the key is chosen
+  carries it in `details.keyId`.
 - D3 — `place` and `cancel` require `--idempotency-key` (SDK: `idempotencyKey`
   required, `IDEMPOTENCY_KEY_REQUIRED` before sending). The transport's own
   retries (502/503/504, network, `IDEMPOTENCY_KEY_IN_USE`) reuse it. Help
-  says: reuse the key to retry the same intended order, a new key for a new
-  order. Preview sends the transport's generated key, which the gateway
-  ignores on a `Safe()` route.
+  says: a decision ID the agent generates and saves before placing (or the
+  run's ID plus the order's index), reused only to retry that exact order;
+  a new key for a new order. Not task, date, pair and side: a task trading
+  one pair twice a day would collide. Preview sends the transport's
+  generated key, which the gateway ignores on a `Safe()` route.
 - D4 — The order is checked only for shape before sending: one JSON object
-  with exactly one member whose value is an object, no number outside
-  JavaScript's safe range. alxd checks the fields. Every flag is checked
+  with exactly one member whose value is an object, no member named twice
+  at any depth (read from the text with names unescaped, since JSON.parse
+  keeps the last duplicate silently: `{"baseQty":"0.001","baseQty":"1"}`
+  would send `"1"`), no number outside JavaScript's safe range. alxd checks
+  the fields. Every flag is checked
   before the first request. The order is protojson, and `describe` lists
   exactly its spellings (`okxSpot`, `baseQty`, `SIDE_BUY`); help, README and
   the agent guide tell the agent to copy them.
 - D5 — Refusals keep code, status and `reason`; the message says what to do
-  and keeps the gateway's detail: `TRADING_KEY_NOT_FOUND` (404, ask the user
-  to authorize this task in the Alva web app or App), `TRADING_NOT_ALLOWED`
-  (403, only a scheduled task running as its owner can trade),
-  `ORDER_REFUSED` (alxd's reason), `IDEMPOTENCY_KEY_REUSED` (409, a new or
-  changed order needs a new key). Only `reason` is matched.
+  for the call that failed and keeps the gateway's detail:
+  `TRADING_KEY_NOT_FOUND` (404, ask the user to authorize this task in the
+  Alva web app or App), `TRADING_NOT_ALLOWED` (403, only a scheduled task
+  running as its owner can trade), `ORDER_REFUSED` (place: fix the order
+  and place it with a new key; preview: fix and preview again; cancel: see
+  below; a read: nothing changed), `IDEMPOTENCY_KEY_REUSED` (409, place: a
+  new or changed order needs a new key; cancel: cancel with a new key).
+  Every refusal of a cancel, whatever the reason, adds: never place a new
+  order to replace a failed cancel; read the order
+  (`orders get`) first. Only `reason` is matched.
 - D6 — SDK: `client.trading.keys` (`TradingKeysResource`, like
   `client.automation.delivery`) and `selectTradingKey`. Agent guide:
   `docs/agent-trading-keys.md`; embedded help has the workflow.
@@ -121,20 +138,36 @@ Not named by #19, so assumed: a preview's `effect` is `OPEN`/`CLOSE` like
 an order's. The describe members that are not order spellings (`product`,
 `type`, `role`) keep alxd's words.
 
-## 5. Verification
+## 5. Review fixes (Codex astra, b4619f0)
+
+- Blocking: a retry without `--key-id` could land on another key (D2).
+- Blocking: a refused cancel told the agent to place a new order (D5).
+- Should-fix: duplicate JSON members were resolved silently (D4).
+- Should-fix: the idempotency-key recipe `<task>-<date>-<pair>-<side>`
+  collided between two orders of one day (D3).
+- Optional: the ambiguity test now has a third key outside the account and
+  asserts exactly the two candidates.
+
+## 6. Verification
 
 - `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`,
   `npm run build`.
 - test/resources/tradingKeys.test.ts: each route's method, path, query
   (`pageSize`), body and Idempotency-Key; a retry keeps the key;
-  place/cancel without a key are refused before sending; refusal messages
-  for all four reasons; every selection case.
+  place/cancel without a key are refused before sending; each call with
+  each refusal reason (reason, status, code, detail, `details.keyId`), and
+  each call's own message (place, preview, cancel, reads); every selection
+  case, with only the covering keys as candidates.
 - test/cli/tradingKeys.test.ts: terminal and embedded dispatch, selection by
-  `--account-id`, `--order-file` (terminal only), usage errors before any
-  request, candidates in the error, an unknown order `status` passed through
-  by `get` and `list`, the `IDEMPOTENCY_KEY_REUSED` message, help text.
+  `--account-id` with the `keyId` in the output and the stderr warning, an
+  error after selection naming the key, a retry with the saved `--key-id`
+  going to the same route after the run's keys changed, duplicate members
+  (inline, file, nested, escaped) refused with no request, `--order-file`
+  (terminal only), usage errors before any request, candidates in the
+  error, an unknown order `status` passed through, the
+  `IDEMPOTENCY_KEY_REUSED` message, help text.
 
-## 6. Follow-up
+## 7. Follow-up
 
 - When the gateway ships the routes: `openapi:sync`/`openapi:gen`, switch the
   types to `Schema<...>`, drop `UNPUBLISHED`, test on STG with a task the user
