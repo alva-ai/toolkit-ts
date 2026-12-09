@@ -1818,8 +1818,10 @@ Other flags:
        page. Author lists include the signed-in owner's private Theses.
   asset-candidates --text <unsaved thesis text> [--entity-ids <id,id>] [--thesis-id <id>] [--no-discovery]
        --no-discovery only classifies --entity-ids (no ticker discovery) and
-       returns returnPreview: the stances publishing would store, the return
-       switch (askSwitch) and lastLegRemoved. --thesis-id seeds an Update.
+       returns returnPreview: suggested stances, the return switch
+       (askSwitch), lastLegRemoved and, where research Theses are enabled,
+       research (publishing without --track-return makes or keeps a research
+       Thesis, stored UNKNOWN). --thesis-id seeds an Update.
        A mention resolved UNRESOLVED or a stance UNKNOWN is an answer, not
        an error: the text names no catalog asset or no clear direction.
   return  --id <id> [--detail]   the Thesis return; --detail adds each Update's positions
