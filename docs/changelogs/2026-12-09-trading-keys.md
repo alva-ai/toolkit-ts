@@ -142,8 +142,10 @@ them, and the code follows:
 - An order is `{id, keyId, accountId, pair, side, effect, quantity,
 filledQuantity, filledNotional, status, error, createdAt, request}`: `side`
   `BUY`/`SELL`, `effect` `OPEN`/`CLOSE`, and `status` an open enum
-  (`SUBMITTING` ... `UNKNOWN`). The type is `TradingOrderStatus | string`,
-  nothing validates it, and the CLI prints an unknown value as it comes.
+  (`SUBMITTING` ... `UNKNOWN`). The type was `TradingOrderStatus | string`,
+  nothing validates it, and the CLI prints the value as it comes. Since
+  `2026-12-09-trading-contract-types.md` the type is the contract's closed
+  enum: the gateway answers a status it does not know as `UNKNOWN`.
 
 Not named by #19, so assumed: a preview's `effect` is `OPEN`/`CLOSE` like
 an order's. The describe members that are not order spellings (`product`,

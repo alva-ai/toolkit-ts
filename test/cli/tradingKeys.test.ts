@@ -583,9 +583,9 @@ describe('alva trading keys', () => {
   });
 
   it.each(dispatchers)(
-    '%s: shows an order status it does not know as it is',
+    '%s: shows UNKNOWN, a status the API does not know yet, as it is',
     async (_, dispatch) => {
-      const halted = tradingOrder({ status: 'HALTED_BY_VENUE' });
+      const halted = tradingOrder({ status: 'UNKNOWN' });
       fake({
         [`GET /me/trading-keys/${KEY}/orders/${TRADING_ORDER}`]: () => halted,
         [`GET /me/trading-keys/${KEY}/orders`]: () => page([halted]),
