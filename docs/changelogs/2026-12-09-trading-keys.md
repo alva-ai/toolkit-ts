@@ -88,7 +88,9 @@ them, and the code follows:
 1. Lists are `{items, nextPageToken}`. The key list is one page. A key has
    the fields of GraphQL's `TradingKey` (`holder`, `reservedUsd`, ...);
    `accounts` are TradingAccount Node IDs, the same IDs as describe's and
-   the body's `accountId`.
+   the body's `accountId`. Keys, positions and orders use GraphQL's field
+   names and UPPER-case enum values; references are `<name>Id` Node IDs;
+   only the order payload (`order`, `request`) is protojson.
 2. `describe` and the order body share one spelling: `typedOrderField` in
    lowerCamelCase (`okxSpot`), field names in lowerCamelCase, enum values as
    protojson full names (`SIDE_BUY`). alxd adds them to DescribeTradingKey
@@ -104,10 +106,20 @@ them, and the code follows:
 8. `TRADING_KEY_NOT_FOUND` 404, `TRADING_NOT_ALLOWED` 403, `ORDER_REFUSED`
    by alxd's code mapping, `IDEMPOTENCY_KEY_REUSED` 409.
 
-Still assumed, as #19 names the members only: a key position carries
-`accountId`, `pair`, `quantity` and `averagePrice`; `holder` is
-`{type, ref}`; an order's `side`, `effect` and `status` keep alxd's
-spelling (#19: the other fields as alxd's `Order` has them).
+#19 then settled the shapes the second commit still assumed:
+
+- `holder` is `{type, ref, automationId}`; `automationId` is set when the
+  holder is an automation.
+- A position is `{accountId, pair, quantity, averagePrice}`.
+- An order is `{id, keyId, accountId, pair, side, effect, quantity,
+filledQuantity, filledNotional, status, error, createdAt, request}`: `side`
+  `BUY`/`SELL`, `effect` `OPEN`/`CLOSE`, and `status` an open enum
+  (`SUBMITTING` ... `UNKNOWN`). The type is `TradingOrderStatus | string`,
+  nothing validates it, and the CLI prints an unknown value as it comes.
+
+Not named by #19, so assumed: a preview's `effect` is `OPEN`/`CLOSE` like
+an order's. The describe members that are not order spellings (`product`,
+`type`, `role`) keep alxd's words.
 
 ## 5. Verification
 
@@ -119,7 +131,8 @@ spelling (#19: the other fields as alxd's `Order` has them).
   for all four reasons; every selection case.
 - test/cli/tradingKeys.test.ts: terminal and embedded dispatch, selection by
   `--account-id`, `--order-file` (terminal only), usage errors before any
-  request, candidates in the error, help text.
+  request, candidates in the error, an unknown order `status` passed through
+  by `get` and `list`, the `IDEMPOTENCY_KEY_REUSED` message, help text.
 
 ## 6. Follow-up
 

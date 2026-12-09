@@ -196,7 +196,10 @@ export type { TradeOptions } from './resources/trading.js';
 export {
   selectTradingKey,
   TradingKeysResource,
+  type TradingDirection,
   type TradingHolder,
+  type TradingHolderType,
+  type TradingInstrumentKind,
   type TradingKey,
   type TradingKeyAccount,
   type TradingKeyDescription,
@@ -205,6 +208,7 @@ export {
   type TradingKeySelection,
   type TradingKeyWriteOptions,
   type TradingOrder,
+  type TradingOrderEffect,
   type TradingOrderField,
   type TradingOrderFields,
   type TradingOrderList,
@@ -212,6 +216,8 @@ export {
   type TradingOrderPreview,
   type TradingOrderRequest,
   type TradingOrderSchema,
+  type TradingOrderSide,
+  type TradingOrderStatus,
   type TradingTypedOrder,
   type TradingTypedOrderCase,
 } from './resources/tradingKeys.js';

@@ -758,7 +758,11 @@ retry the same intended order (the retry returns that order and never places
 a second one), and use a new key for every new order; the same key with a
 different order is refused (409, `IDEMPOTENCY_KEY_REUSED`). `orders list
 --limit` (sent as `pageSize`, default 100, at most 500) returns the newest
-orders with no next page. Times are RFC 3339.
+orders with no next page. Keys, positions and orders read back with the
+field names and UPPER-case values of the GraphQL types (`ALVA_AGENT`, `BUY`,
+`OPEN`, `FILLED`; an order `status` may take new values, which are passed
+through) and `<name>Id` Node IDs; only the order itself (`--order`, and an
+order's `request`) is protojson (`SIDE_BUY`). Times are RFC 3339.
 
 Without `--key-id`, a command uses the run's only key, or among several the
 only one covering `--account-id`; otherwise it fails and lists the

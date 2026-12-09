@@ -18,7 +18,9 @@ Releases before 1.0.0 are listed under the repository's tags.
   and `cancel` require `--idempotency-key`: the same key retries the same
   intended order without placing it twice; a new order takes a new key.
   `orders list --limit` is sent as `pageSize` (default 100, at most 500;
-  the newest orders, no next page). Without `--key-id`, a command uses the
+  the newest orders, no next page). Keys and orders read back as the GraphQL
+  types write them (`side` `BUY`, `status` `FILLED`, an unknown `status`
+  passed through); only the order payload is protojson. Without `--key-id`, a command uses the
   run's only key, or the only one covering `--account-id`; otherwise it
   fails with the candidates (id, accounts, expiry) in `details.candidates`.
   Refusals keep their `reason` and say what to do: `TRADING_KEY_NOT_FOUND`

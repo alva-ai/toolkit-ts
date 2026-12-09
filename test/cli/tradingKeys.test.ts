@@ -262,7 +262,7 @@ describe('alva trading keys', () => {
       [`GET /me/trading-keys/${KEY}/orders/${TRADING_ORDER}`]: () =>
         tradingOrder(),
       [`POST /me/trading-keys/${KEY}/orders/${TRADING_ORDER}/cancel`]: () =>
-        tradingOrder({ status: 'canceled' }),
+        tradingOrder({ status: 'CANCELED' }),
     });
     const orders = ['trading', 'keys', 'orders'];
 
@@ -293,7 +293,7 @@ describe('alva trading keys', () => {
         '--idempotency-key',
         'cancel-1',
       ])
-    ).resolves.toMatchObject({ status: 'canceled' });
+    ).resolves.toMatchObject({ status: 'CANCELED' });
     expect(f.calls.map((c) => `${c.method} ${c.path}?${c.query}`)).toEqual([
       `GET /me/trading-keys/${KEY}/orders?pageSize=20`,
       `GET /me/trading-keys/${KEY}/orders/${TRADING_ORDER}?`,
@@ -301,6 +301,32 @@ describe('alva trading keys', () => {
     ]);
     expect(f.calls[2].headers['Idempotency-Key']).toBe('"cancel-1"');
   });
+
+  it.each(dispatchers)(
+    '%s: shows an order status it does not know as it is',
+    async (_, dispatch) => {
+      const halted = tradingOrder({ status: 'HALTED_BY_VENUE' });
+      fake({
+        [`GET /me/trading-keys/${KEY}/orders/${TRADING_ORDER}`]: () => halted,
+        [`GET /me/trading-keys/${KEY}/orders`]: () => page([halted]),
+      });
+      const orders = ['trading', 'keys', 'orders'];
+
+      await expect(
+        dispatch(client(), [
+          ...orders,
+          'get',
+          '--key-id',
+          KEY,
+          '--order-id',
+          TRADING_ORDER,
+        ])
+      ).resolves.toEqual(halted);
+      await expect(
+        dispatch(client(), [...orders, 'list', '--key-id', KEY])
+      ).resolves.toEqual(page([halted]));
+    }
+  );
 
   it('says a run that may not trade cannot, and a run without a key to ask for one', async () => {
     fake({

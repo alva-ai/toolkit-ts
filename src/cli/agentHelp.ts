@@ -520,7 +520,14 @@ one typed order such as {"okxSpot": {"pair": "OKX_SPOT_BTC_USDT", "side":
 --idempotency-key: reuse the same key when retrying the same intended order
 (after a timeout or an unclear result): the retry returns that order and
 never places a second one. Use a new key for every new order; the same key
-with a different order is refused (IDEMPOTENCY_KEY_REUSED).`,
+with a different order is refused (IDEMPOTENCY_KEY_REUSED).
+
+An order reads back as {id, keyId, accountId, pair, side (BUY|SELL), effect
+(OPEN|CLOSE), quantity, filledQuantity, filledNotional, status, error,
+createdAt, request}. status is SUBMITTING, OPEN, PARTIALLY_FILLED, FILLED,
+CANCELED, REJECTED, EXPIRED or UNKNOWN, and may take new values: a status
+you do not know is not final. Only request (the order as sent) is spelled
+like --order (SIDE_BUY).`,
 
   'trading keys orders place': `Usage: alva trading keys orders place --account-id <id> --order <json> --idempotency-key <key> [--key-id <id>]
 

@@ -38,8 +38,10 @@ run.
    alva trading keys describe            # --key-id <id> when the run holds several
    ```
 
-   Read `availableUsd`, the `key` (kinds, symbols, direction, expiresAt), the
-   `rules`, and for each account: `tradable` and `reason`, and `orders[]`,
+   Read `availableUsd`, the `key` (`kinds` such as `CRYPTO_SPOT`, `symbols`,
+   `direction` `BUY_SELL` or `SELL_ONLY`, `expiresAt`, and `positions[]`:
+   `accountId`, `pair`, `quantity`, `averagePrice`), the `rules`, and for
+   each account: `tradable` and `reason`, and `orders[]`,
    the typed orders the key may place there. Each order schema has a
    `typedOrderField` (such as `okxSpot`) and `fields`: each field's `name`
    (such as `baseQty`), `type`, the enum `values` alxd accepts (such as
@@ -81,8 +83,9 @@ run.
    alva trading keys orders preview --account-id <TradingAccount ID> --order '<json>'
    ```
 
-   A preview places nothing. Check `effect`, `quantity`, `reserveUsd` against
-   `availableUsd`, and `order`, the order as alxd would send it.
+   A preview places nothing. Check `effect` (`OPEN` or `CLOSE`), `quantity`,
+   `reserveUsd` against `availableUsd`, and `order`, the order as alxd would
+   send it.
 
 5. **Place it with a stable idempotency key.**
 
@@ -109,9 +112,15 @@ run.
    alva trading keys orders list --limit 20   # the newest 20; default 100, at most 500
    ```
 
-   `status` says where the order is (submitting, open, partially filled,
-   filled, canceled, rejected, expired or unknown); `error` says why an
-   order failed. `createdAt` is RFC 3339. The list has no next page. To
+   An order is `{id, keyId, accountId, pair, side, effect, quantity,
+filledQuantity, filledNotional, status, error, createdAt, request}`.
+   `side` is `BUY` or `SELL` and `effect` `OPEN` or `CLOSE`. `status` is one
+   of `SUBMITTING`, `OPEN`, `PARTIALLY_FILLED`, `FILLED`, `CANCELED`,
+   `REJECTED`, `EXPIRED` or `UNKNOWN`, and new values may appear: treat a
+   status you do not know as not final and read the order again later.
+   `error` says why an order failed. `request` is the order as alxd sent it,
+   in the same spelling as `--order` (`SIDE_BUY`); only the order itself is
+   spelled that way. `createdAt` is RFC 3339. The list has no next page. To
    cancel:
 
    ```sh

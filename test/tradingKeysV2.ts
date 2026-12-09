@@ -15,6 +15,7 @@ export const OTHER_KEY = 'trading_key_0b2';
 export const TRADING_ACCOUNT = 'trading_account_0a1';
 export const OTHER_ACCOUNT = 'trading_account_0b2';
 export const TRADING_ORDER = 'trading_order_0a1';
+export const AUTOMATION = 'automation_0a1';
 
 export const OKX_SPOT_ORDER: TradingTypedOrder = {
   okxSpot: {
@@ -30,7 +31,11 @@ export function tradingKey(overrides: Partial<TradingKey> = {}): TradingKey {
   return {
     id: KEY,
     version: 1,
-    holder: { type: 'ALVA_AGENT', ref: 'cronjob.42' },
+    holder: {
+      type: 'ALVA_AGENT',
+      ref: 'cronjob.42',
+      automationId: AUTOMATION,
+    },
     accounts: [TRADING_ACCOUNT],
     kinds: ['CRYPTO_SPOT'],
     symbols: [],
@@ -40,7 +45,14 @@ export function tradingKey(overrides: Partial<TradingKey> = {}): TradingKey {
     reservedUsd: '0',
     expiresAt: '2026-12-31T00:00:00Z',
     revokedAt: null,
-    positions: [],
+    positions: [
+      {
+        accountId: TRADING_ACCOUNT,
+        pair: 'OKX_SPOT_BTC_USDT',
+        quantity: '0.001',
+        averagePrice: '60000',
+      },
+    ],
     ...overrides,
   };
 }
@@ -91,7 +103,7 @@ export function description(): TradingKeyDescription {
 
 export function preview(): TradingOrderPreview {
   return {
-    effect: 'open',
+    effect: 'OPEN',
     quantity: '0.001',
     reserveUsd: '60',
     availableUsd: '500',
@@ -106,18 +118,14 @@ export function tradingOrder(
     id: TRADING_ORDER,
     keyId: KEY,
     accountId: TRADING_ACCOUNT,
-    idempotencyKey: '6f1c5c3e-8f0a-5b7e-9d4b-2a1c3e5f7a9b',
-    clientOrderId: 'alxd0a1',
-    venueOrderId: '123',
     pair: 'OKX_SPOT_BTC_USDT',
-    side: 'buy',
-    effect: 'open',
+    side: 'BUY',
+    effect: 'OPEN',
     quantity: '0.001',
-    reserve: '60',
-    filledQty: '0',
+    filledQuantity: '0',
     filledNotional: '0',
-    status: 'open',
-    error: '',
+    status: 'OPEN',
+    error: null,
     createdAt: '2026-12-09T00:00:00Z',
     request: OKX_SPOT_ORDER,
     ...overrides,

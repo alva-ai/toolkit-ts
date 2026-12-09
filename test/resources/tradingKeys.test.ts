@@ -104,7 +104,7 @@ describe('TradingKeysResource (client.trading.keys)', () => {
   });
 
   it('lists orders with a pageSize, reads one and cancels one', async () => {
-    const canceled = tradingOrder({ status: 'canceled' });
+    const canceled = tradingOrder({ status: 'CANCELED' });
     const f = fake({
       [`GET /me/trading-keys/${KEY}/orders`]: () => page([tradingOrder()]),
       [`GET /me/trading-keys/${KEY}/orders/${TRADING_ORDER}`]: () =>

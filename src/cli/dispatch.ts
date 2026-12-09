@@ -1769,6 +1769,11 @@ Trading keys (hosted trading in alxd):
   --limit <1-500>           list: the newest this many orders (default 100;
                             sent as pageSize; there is no next page)
 
+  Keys and orders read back with UPPER-case values (holder ALVA_AGENT, side
+  BUY, effect OPEN, status FILLED; status may take new values, shown as they
+  come). Only the order itself (--order, and an order's request) is
+  protojson (SIDE_BUY).
+
   Refusals (error.reason): TRADING_KEY_NOT_FOUND, this run holds no such live
   key (ask the user to authorize this task in the Alva web app or App);
   TRADING_NOT_ALLOWED, this run may not trade; ORDER_REFUSED, alxd refused
