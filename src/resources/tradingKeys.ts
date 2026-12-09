@@ -7,66 +7,72 @@ import { collectAll, v2Path, type Page } from '../platformApi.js';
 // alva-ai/alxd#19 ("CLI（agent）：REST /api/v2"). The gateway authenticates
 // the run, derives the key's holder (cronjob.<id>) from the run's execution
 // token, and forwards to alxd, which enforces the key's limits on every
-// order. IDs are opaque /api/v2 Node IDs.
+// order. IDs are opaque /api/v2 Node IDs and times RFC 3339.
+//
+// The spellings are #19's: the key has the fields of GraphQL's TradingKey;
+// an order is protojson (lowerCamelCase fields, the oneof case as the member,
+// such as okxSpot, and enums by full name, such as SIDE_BUY); describe lists
+// exactly those spellings, so an agent copies them as they are.
 //
 // TODO(alxd#19): the gateway has not published these routes yet, so they
 // are not in openapi/alva-platform-v2.json. The types below are written by
-// hand from alxd's proto (alxd api/proto/alxd/v1/alxd.proto: TradingKey,
-// DescribeTradingKeyResponse, PreviewOrderResponse, Order, TypedOrder) with
-// the /api/v2 rules #19 states (lowerCamelCase members, Node IDs). Once the
-// gateway publishes them: `npm run openapi:sync -- <openapi.json>`,
+// hand from #19 and alxd's proto (alxd api/proto/alxd/v1/alxd.proto:
+// DescribeTradingKeyResponse, PreviewOrderResponse, Order, TypedOrder). Once
+// the gateway publishes them: `npm run openapi:sync -- <openapi.json>`,
 // `npm run openapi:gen`, replace each type with its Schema<'...'>, and drop
 // the trading-key entries of UNPUBLISHED in test/openapi.test.ts.
 
-/** A trading key this run holds: alxd's TradingKey as /api/v2 writes it. */
+/** A trading key this run holds: the fields of GraphQL's TradingKey, as /api/v2 writes them. */
 export interface TradingKey {
   /** The key's Node ID: the `keyId` of the other methods. */
   id: string;
   /** The latest version the user signed. */
   version: number;
-  /** Who may use the key: alva_agent for a scheduled task. */
-  holderType: string;
-  /** The holder, such as cronjob.42 (the scheduled task). */
-  holderId: string;
-  /** Node IDs of the TradingAccounts the key may trade. */
+  /** Who may use the key: for a scheduled task, ALVA_AGENT cronjob.<id>. */
+  holder: TradingHolder;
+  /** Node IDs of the TradingAccounts the key may trade (describe's and an order's `accountId`). */
   accounts: string[];
-  /** Instrument kinds the key may trade. */
+  /** Instrument kinds the key may trade (EQUITY, CRYPTO_SPOT, CONTRACT, OPTION). */
   kinds: string[];
   /** Pairs the key may trade; empty means any pair of its kinds. */
   symbols: string[];
-  /** buy_sell, or sell_only (it may only sell what it holds). */
+  /** BUY_SELL, or SELL_ONLY (it may only sell what it holds). */
   direction: string;
-  /** Always false: short positions are not supported. */
-  allowShort: boolean;
   /** Cumulative funding, USD (a decimal string). */
   fundedUsd: string;
   /** The key's virtual cash, USD. */
   cash: string;
   /** Cash held by open orders, USD. */
-  reserved: string;
-  /** sell_only keys: the quantity left to sell, per pair. */
-  sellQty: Record<string, string>;
-  /** When the key stops working. */
+  reservedUsd: string;
+  /** When the key stops working (RFC 3339). */
   expiresAt: string;
-  /** Set when the user revoked the key; a run only sees live keys. */
+  /** When the user revoked the key (RFC 3339); a run only sees live keys. */
   revokedAt?: string | null;
   /** What the key holds. */
   positions: TradingKeyPosition[];
 }
 
-/** What a key holds in one pair of one account. */
+/** Who holds a trading key (GraphQL's TradingHolder). */
+export interface TradingHolder {
+  /** USER, ALVA_AGENT, CONVERSATION or EXTERNAL. */
+  type: string;
+  /** The holder as signed documents name it, such as cronjob.42; null for EXTERNAL. */
+  ref?: string | null;
+}
+
+/** What a key holds in one pair of one account (GraphQL's TradingKeyPosition). */
 export interface TradingKeyPosition {
   /** The TradingAccount's Node ID. */
-  accountId: string;
+  accountId?: string | null;
   /** Alva canonical pair. */
   pair: string;
   /** Signed quantity (a decimal string). */
-  qty: string;
+  quantity: string;
   /** Average entry price. */
-  avgPrice: string;
+  averagePrice: string;
 }
 
-/** One page of the live keys this run holds. */
+/** The live keys this run holds: one page (`nextPageToken` is always empty). */
 export type TradingKeyList = Page<TradingKey>;
 
 /**
@@ -76,7 +82,7 @@ export type TradingKeyList = Page<TradingKey>;
  */
 export interface TradingKeyDescription {
   key: TradingKey;
-  /** USD the key can spend now (cash less reserved). */
+  /** USD the key can spend now (cash less reservedUsd). */
   availableUsd: string;
   accounts: TradingKeyAccount[];
   /** Rules every order follows, in words. */
@@ -99,11 +105,14 @@ export interface TradingKeyAccount {
   orders: TradingOrderSchema[];
 }
 
-/** One typed order as alxd accepts it from the key. */
+/**
+ * One typed order as alxd accepts it from the key. Its typedOrderField, field
+ * names and enum values are exactly the spellings an order takes.
+ */
 export interface TradingOrderSchema {
   /** spot, perp, future, option or equity. */
   product: string;
-  /** The member of a TradingTypedOrder that carries it, such as okxSpot. */
+  /** The member of a TradingTypedOrder that carries it (protojson), such as okxSpot. */
   typedOrderField: string;
   /** The alxt message, such as alxt.okx.v1.SpotOrder. */
   message: string;
@@ -113,11 +122,11 @@ export interface TradingOrderSchema {
 
 /** One field of a typed order. */
 export interface TradingOrderField {
-  /** The field's name in the order (lowerCamelCase). */
+  /** The field's name in the order (protojson, lowerCamelCase), such as baseQty. */
   name: string;
   /** string, decimal, bool or enum. */
   type: string;
-  /** For enums: the only values alxd accepts here. */
+  /** For enums: the only values alxd accepts here, by protojson full name (SIDE_BUY). */
   values: string[];
   /** The order is refused without it. */
   required: boolean;
@@ -143,8 +152,9 @@ export type TradingTypedOrderCase =
   | 'okxFuture';
 
 /**
- * The fields of one typed order, named as describe names them: decimals as
- * strings, booleans as booleans, enums with a value describe lists.
+ * The fields of one typed order, named exactly as describe names them:
+ * decimals as strings, booleans as booleans, enums by a full name describe
+ * lists (`{"side": "SIDE_BUY", "type": "ORDER_TYPE_LIMIT"}`).
  */
 export type TradingOrderFields = Record<string, string | boolean>;
 
@@ -177,7 +187,11 @@ export interface TradingOrderPreview {
   order: TradingTypedOrder;
 }
 
-/** alxd's record of an order a key sent. */
+/**
+ * alxd's record of an order a key sent: Node IDs for `id`, `keyId` and
+ * `accountId`, the other fields as alxd's Order has them, `request` in
+ * protojson.
+ */
 export interface TradingOrder {
   /** The order's Node ID. */
   id: string;
@@ -193,7 +207,7 @@ export interface TradingOrder {
   venueOrderId: string;
   /** Alva canonical pair. */
   pair: string;
-  /** buy or sell. */
+  /** buy or sell, as alxd's Order records it (the request has SIDE_BUY or SIDE_SELL). */
   side: string;
   /** open or close. */
   effect: string;
@@ -205,21 +219,22 @@ export interface TradingOrder {
   filledQty: string;
   /** Filled notional in price units. */
   filledNotional: string;
-  /** submitting, open, partially_filled, filled, canceled, rejected, expired or unknown. */
+  /** As alxd's Order records it: submitting, open, partially_filled, filled, canceled, rejected, expired or unknown. */
   status: string;
   /** Why the order failed, if it did. */
   error: string;
+  /** When alxd recorded the order (RFC 3339). */
   createdAt: string;
   /** The order as alxd sent it. */
   request: TradingTypedOrder;
 }
 
-/** One page of a key's orders, newest first. */
+/** A key's orders, newest first: one page (`nextPageToken` is always empty). */
 export type TradingOrderList = Page<TradingOrder>;
 
 export interface TradingOrderListQuery {
-  /** At most this many orders (alxd: default 100, at most 500). */
-  limit?: number;
+  /** At most this many of the newest orders (default 100, at most 500). */
+  pageSize?: number;
 }
 
 export interface TradingKeyWriteOptions {
@@ -227,7 +242,7 @@ export interface TradingKeyWriteOptions {
    * Idempotency-Key of the placement or cancellation (required). Reuse it to
    * retry the same intended order: a retry returns the same order and never
    * places a second one. Use a new key for each new order; the same key with
-   * a different order is refused.
+   * a different order is refused (409, reason IDEMPOTENCY_KEY_REUSED).
    */
   idempotencyKey: string;
 }
@@ -242,11 +257,13 @@ export interface TradingKeySelection {
 /** What each refusal reason of the trading-key routes means, in words an agent can act on. */
 const REFUSALS: Readonly<Record<string, (detail: string) => string>> = {
   TRADING_KEY_NOT_FOUND: (detail) =>
-    `This run holds no such live trading key (${detail}). The user has not authorized this scheduled task to trade, or the key was revoked or expired: ask the user to authorize this task in the Alva web app, then run it again.`,
+    `This run holds no such live trading key (${detail}). The user has not authorized this scheduled task to trade, or the key was revoked or expired: ask the user to authorize this task in the Alva web app or App, then run it again.`,
   TRADING_NOT_ALLOWED: (detail) =>
     `Only a scheduled task running as its owner can trade; this run cannot (${detail}). It is not a scheduled-task run, or the task runs as another account (run-as). Retrying does not help: tell the user.`,
   ORDER_REFUSED: (detail) =>
     `alxd refused the order: ${detail}. Fit the order to the key's limits and rules (describe), preview it, and place it with a new idempotency key.`,
+  IDEMPOTENCY_KEY_REUSED: (detail) =>
+    `This idempotency key was already used for a different order (${detail}). An idempotency key names one intended order: reuse it only to retry that same order unchanged; for a new or changed order, use a new idempotency key.`,
 };
 
 /** The error of a trading-key call, with what its refusal reason means. */
@@ -332,7 +349,7 @@ export function selectTradingKey(
   if (keys.length === 0) {
     throw new AlvaError(
       'NOT_FOUND',
-      'This run holds no live trading key. The user has not authorized this scheduled task to trade, or its key was revoked or expired: ask the user to authorize this task in the Alva web app, then run it again.',
+      'This run holds no live trading key. The user has not authorized this scheduled task to trade, or its key was revoked or expired: ask the user to authorize this task in the Alva web app or App, then run it again.',
       404,
       { candidates: [] },
       { reason: 'TRADING_KEY_NOT_FOUND' }
@@ -372,13 +389,14 @@ export function selectTradingKey(
  * these: any other caller is refused with TRADING_NOT_ALLOWED. alxd checks
  * every order against the key's accounts, instruments, direction, funding
  * and expiry; describe() says what the key may trade. Errors with reason
- * TRADING_KEY_NOT_FOUND, TRADING_NOT_ALLOWED and ORDER_REFUSED say what
- * they mean and keep the gateway's detail.
+ * TRADING_KEY_NOT_FOUND (404), TRADING_NOT_ALLOWED (403), ORDER_REFUSED and
+ * IDEMPOTENCY_KEY_REUSED (409) say what they mean and keep the gateway's
+ * detail.
  */
 export class TradingKeysResource {
   constructor(private client: AlvaClient) {}
 
-  /** One page of the live keys this run holds. */
+  /** The live keys this run holds (one page). */
   async list(): Promise<TradingKeyList> {
     this.client._requireAuth();
     return explained(
@@ -410,7 +428,11 @@ export class TradingKeysResource {
     );
   }
 
-  /** Runs an order through alxd's admission without placing it; nothing is recorded. */
+  /**
+   * Runs an order through alxd's admission without placing it; nothing is
+   * recorded. The route is safe: the gateway ignores the Idempotency-Key the
+   * transport sends with every POST.
+   */
   async previewOrder(
     keyId: string,
     body: TradingOrderRequest
@@ -445,7 +467,7 @@ export class TradingKeysResource {
     );
   }
 
-  /** The key's recent orders, newest first. */
+  /** The key's newest orders, newest first (`pageSize`: default 100, at most 500). */
   async orders(
     keyId: string,
     query: TradingOrderListQuery = {}
@@ -455,7 +477,7 @@ export class TradingKeysResource {
       this.client._v2Request<TradingOrderList>(
         'GET',
         v2Path`/me/trading-keys/${keyId}/orders`,
-        { query: { limit: query.limit } }
+        { query: { pageSize: query.pageSize } }
       )
     );
   }
@@ -471,7 +493,10 @@ export class TradingKeysResource {
     );
   }
 
-  /** Cancels one of the key's orders and returns it. */
+  /**
+   * Cancels one of the key's orders and returns it. Cancelling again (a
+   * retry, or an order already canceled) returns the order's current state.
+   */
   async cancelOrder(
     keyId: string,
     orderId: string,

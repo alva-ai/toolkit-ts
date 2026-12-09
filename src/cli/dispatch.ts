@@ -1752,28 +1752,33 @@ Trading keys (hosted trading in alxd):
   --order <json>            One typed order: a JSON object with one member,
                             the typedOrderField describe lists for the account
                             (for example {"okxSpot": {...}}), holding only the
-                            fields describe lists, decimals as strings
+                            fields describe lists. Copy describe's spellings
+                            exactly: field names (baseQty) and enum values
+                            (SIDE_BUY, ORDER_TYPE_LIMIT); decimals as strings
   --order-file <path>       Read the order JSON from a local file instead
   --idempotency-key <key>   Required by place and cancel. Reuse the same key
                             when retrying the same intended order (after a
                             timeout or an unclear result): the retry returns
                             that order and never places a second one. Use a
                             new key for every new order; the same key with a
-                            different order is refused. 1-255 printable ASCII
+                            different order is refused (IDEMPOTENCY_KEY_REUSED).
+                            1-255 printable ASCII
                             characters; derive it from the decision (task,
                             date, pair, side), or save it before placing.
   --order-id <id>           get, cancel: the order's ID
-  --limit <1-500>           list: at most this many orders (default 100)
+  --limit <1-500>           list: the newest this many orders (default 100;
+                            sent as pageSize; there is no next page)
 
   Refusals (error.reason): TRADING_KEY_NOT_FOUND, this run holds no such live
-  key (ask the user to authorize this task in the Alva web app);
+  key (ask the user to authorize this task in the Alva web app or App);
   TRADING_NOT_ALLOWED, this run may not trade; ORDER_REFUSED, alxd refused
   the order (its message says why: fit the order to describe and use a new
-  --idempotency-key).
+  --idempotency-key); IDEMPOTENCY_KEY_REUSED, the --idempotency-key was used
+  for a different order (use a new key for a new or changed order).
 
   alva trading keys list
   alva trading keys describe
-  alva trading keys orders preview --account-id <TradingAccount ID> --order '{"okxSpot":{"pair":"OKX_SPOT_BTC_USDT","side":"buy","type":"limit","baseQty":"0.001","price":"60000"}}'
+  alva trading keys orders preview --account-id <TradingAccount ID> --order '{"okxSpot":{"pair":"OKX_SPOT_BTC_USDT","side":"SIDE_BUY","type":"ORDER_TYPE_LIMIT","baseQty":"0.001","price":"60000"}}'
   alva trading keys orders place --account-id <TradingAccount ID> --order-file order.json --idempotency-key btc-dca-2026-12-09
   alva trading keys orders get --order-id <order ID>
   alva trading keys orders cancel --order-id <order ID> --idempotency-key cancel-btc-dca-2026-12-09`,
@@ -3549,8 +3554,14 @@ async function dispatchTradingKeys(
       });
     }
     case 'orders list': {
-      const limit = optionalBoundedIntegerFlag(flags, 'limit', command, 1, 500);
-      return keys.orders(await keys.select(selection), { limit });
+      const pageSize = optionalBoundedIntegerFlag(
+        flags,
+        'limit',
+        command,
+        1,
+        500
+      );
+      return keys.orders(await keys.select(selection), { pageSize });
     }
     case 'orders get': {
       const orderId = requireIdFlag(flags, 'order-id', command);

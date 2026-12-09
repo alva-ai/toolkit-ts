@@ -103,7 +103,7 @@ describe('TradingKeysResource (client.trading.keys)', () => {
     expect(f.calls).toHaveLength(0);
   });
 
-  it('lists orders with a limit, reads one and cancels one', async () => {
+  it('lists orders with a pageSize, reads one and cancels one', async () => {
     const canceled = tradingOrder({ status: 'canceled' });
     const f = fake({
       [`GET /me/trading-keys/${KEY}/orders`]: () => page([tradingOrder()]),
@@ -114,7 +114,7 @@ describe('TradingKeysResource (client.trading.keys)', () => {
     });
     const keys = client().trading.keys;
 
-    await expect(keys.orders(KEY, { limit: 20 })).resolves.toEqual(
+    await expect(keys.orders(KEY, { pageSize: 20 })).resolves.toEqual(
       page([tradingOrder()])
     );
     await expect(keys.order(KEY, TRADING_ORDER)).resolves.toEqual(
@@ -123,7 +123,7 @@ describe('TradingKeysResource (client.trading.keys)', () => {
     await expect(
       keys.cancelOrder(KEY, TRADING_ORDER, { idempotencyKey: 'cancel-1' })
     ).resolves.toEqual(canceled);
-    expect(f.calls[0].query.toString()).toBe('limit=20');
+    expect(f.calls[0].query.toString()).toBe('pageSize=20');
     expect(f.calls[2].body).toBeUndefined();
     expect(f.calls[2].headers['Idempotency-Key']).toBe('"cancel-1"');
   });
@@ -138,6 +138,12 @@ describe('TradingKeysResource (client.trading.keys)', () => {
         /running as its owner.*run-as/,
       ],
       ['ORDER_REFUSED', 409, 'CONFLICT', /^alxd refused the order/],
+      [
+        'IDEMPOTENCY_KEY_REUSED',
+        409,
+        'CONFLICT',
+        /already used for a different order.*retry that same order unchanged.*new idempotency key/,
+      ],
     ] as const;
     for (const [reason, status, code, meaning] of cases) {
       fake({

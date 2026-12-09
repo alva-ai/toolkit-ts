@@ -738,7 +738,8 @@ and run-as tasks are refused with `TRADING_NOT_ALLOWED`.
 ```sh
 alva trading keys list
 alva trading keys describe
-alva trading keys orders preview --account-id <TradingAccount ID> --order '{"okxSpot":{...}}'
+alva trading keys orders preview --account-id <TradingAccount ID> \
+  --order '{"okxSpot":{"pair":"OKX_SPOT_BTC_USDT","side":"SIDE_BUY","type":"ORDER_TYPE_LIMIT","baseQty":"0.001","price":"60000"}}'
 alva trading keys orders place --account-id <TradingAccount ID> --order '{"okxSpot":{...}}' --idempotency-key <key>
 alva trading keys orders get --order-id <order ID>
 alva trading keys orders list --limit 20
@@ -748,19 +749,25 @@ alva trading keys orders cancel --order-id <order ID> --idempotency-key <key>
 `describe` says what the key may trade: its limits and `availableUsd`, and
 for each account the typed orders alxd accepts, with their fields, the enum
 values allowed and which are required. An order (`--order` JSON, or
-`--order-file` in the terminal) is one typed order, a JSON object with one
-member named by the account's `typedOrderField`, holding only fields
-`describe` lists. `place` and `cancel` require `--idempotency-key`: reuse the
-same key to retry the same intended order (the retry returns that order and
-never places a second one), and use a new key for every new order.
+`--order-file` in the terminal) is one typed order in protojson, a JSON
+object with one member named by the account's `typedOrderField`, holding
+only fields `describe` lists. `describe` writes exactly the spellings the
+order takes (`okxSpot`, `baseQty`, `SIDE_BUY`), so they are copied as they
+are. `place` and `cancel` require `--idempotency-key`: reuse the same key to
+retry the same intended order (the retry returns that order and never places
+a second one), and use a new key for every new order; the same key with a
+different order is refused (409, `IDEMPOTENCY_KEY_REUSED`). `orders list
+--limit` (sent as `pageSize`, default 100, at most 500) returns the newest
+orders with no next page. Times are RFC 3339.
 
 Without `--key-id`, a command uses the run's only key, or among several the
 only one covering `--account-id`; otherwise it fails and lists the
 candidates (`details.candidates`: id, accounts, expiry). Nothing is
 remembered between commands. Errors keep the gateway's `reason`, and the
-message says what to do: `TRADING_KEY_NOT_FOUND` (ask the user to authorize
-this task in the Alva web app), `TRADING_NOT_ALLOWED` (this run may not
-trade), `ORDER_REFUSED` (alxd's reason for refusing the order).
+message says what to do: `TRADING_KEY_NOT_FOUND` (404: ask the user to
+authorize this task in the Alva web app or App), `TRADING_NOT_ALLOWED` (403:
+this run may not trade), `ORDER_REFUSED` (alxd's reason for refusing the
+order), `IDEMPOTENCY_KEY_REUSED` (409: a new order needs a new key).
 
 The SDK equivalents are on `client.trading.keys`: `list()`, `select()`,
 `describe()`, `previewOrder()`, `placeOrder()` (`idempotencyKey` required),
@@ -772,4 +779,4 @@ embedded agent needs a Toolkit Dispatch artifact that includes them.
 
 The routes (alva-ai/alxd#19) are not served yet; until the gateway publishes
 them in its OpenAPI document, the SDK's trading-key types are written by hand
-from alxd's proto.
+from #19 and alxd's proto.

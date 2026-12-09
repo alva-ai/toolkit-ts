@@ -196,6 +196,7 @@ export type { TradeOptions } from './resources/trading.js';
 export {
   selectTradingKey,
   TradingKeysResource,
+  type TradingHolder,
   type TradingKey,
   type TradingKeyAccount,
   type TradingKeyDescription,

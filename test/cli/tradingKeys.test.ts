@@ -295,7 +295,7 @@ describe('alva trading keys', () => {
       ])
     ).resolves.toMatchObject({ status: 'canceled' });
     expect(f.calls.map((c) => `${c.method} ${c.path}?${c.query}`)).toEqual([
-      `GET /me/trading-keys/${KEY}/orders?limit=20`,
+      `GET /me/trading-keys/${KEY}/orders?pageSize=20`,
       `GET /me/trading-keys/${KEY}/orders/${TRADING_ORDER}?`,
       `POST /me/trading-keys/${KEY}/orders/${TRADING_ORDER}/cancel?`,
     ]);
@@ -330,6 +330,39 @@ describe('alva trading keys', () => {
     });
   });
 
+  it('says a reused idempotency key needs a new key for a new order', async () => {
+    fake({
+      [`POST /me/trading-keys/${KEY}/orders`]: () =>
+        problem(409, 'CONFLICT', {
+          reason: 'IDEMPOTENCY_KEY_REUSED',
+          detail: 'idempotency_key k-1 was used for a different order',
+        }),
+    });
+
+    await expect(
+      dispatchEmbedded(client(), [
+        'trading',
+        'keys',
+        'orders',
+        'place',
+        '--key-id',
+        KEY,
+        '--account-id',
+        TRADING_ACCOUNT,
+        '--order',
+        ORDER,
+        '--idempotency-key',
+        'k-1',
+      ])
+    ).rejects.toMatchObject({
+      status: 409,
+      reason: 'IDEMPOTENCY_KEY_REUSED',
+      message: expect.stringMatching(
+        /k-1 was used for a different order.*use a new idempotency key/
+      ),
+    });
+  });
+
   it('explains keys and idempotency keys in the help of both CLIs', async () => {
     const terminal = (await dispatchCli(client(), ['trading', '--help'])) as {
       text: string;
@@ -347,6 +380,10 @@ describe('alva trading keys', () => {
       text: string;
     };
     expect(tree.text).toMatch(/list -> describe -> orders preview/);
+    expect(tree.text).toMatch(/Copy describe's spellings\s+exactly/);
+    expect(tree.text).toContain('SIDE_BUY');
+    expect(terminal.text).toContain('"side":"SIDE_BUY"');
+    expect(terminal.text).not.toMatch(/"(buy|sell|limit|market)"/);
     const place = (await dispatchEmbedded(client(), [
       'trading',
       'keys',

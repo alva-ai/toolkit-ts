@@ -12,20 +12,24 @@ Releases before 1.0.0 are listed under the repository's tags.
   live keys), `keys describe` (limits, available USD, each account's order
   fields and values, and rules), and `keys orders preview|place|list|get|cancel`.
   `preview` and `place` take `--account-id <TradingAccount ID>` and one typed
-  order (`--order <json>`, or `--order-file` in the terminal), a JSON object
-  with one member such as `okxSpot`. `place` and `cancel` require
-  `--idempotency-key`: the same key retries the same intended order without
-  placing it twice; a new order takes a new key. Without `--key-id`, a
-  command uses the run's only key, or the only one covering `--account-id`;
-  otherwise it fails with the candidates (id, accounts, expiry) in
-  `details.candidates`. Refusals keep their `reason` and say what to do:
-  `TRADING_KEY_NOT_FOUND`, `TRADING_NOT_ALLOWED`, `ORDER_REFUSED`. Same paths
-  in the embedded agent CLI, without `--order-file`. SDK:
+  order (`--order <json>`, or `--order-file` in the terminal) in protojson, a
+  JSON object with one member such as `okxSpot`, spelled exactly as
+  `describe` lists it (`baseQty`, `SIDE_BUY`, `ORDER_TYPE_LIMIT`). `place`
+  and `cancel` require `--idempotency-key`: the same key retries the same
+  intended order without placing it twice; a new order takes a new key.
+  `orders list --limit` is sent as `pageSize` (default 100, at most 500;
+  the newest orders, no next page). Without `--key-id`, a command uses the
+  run's only key, or the only one covering `--account-id`; otherwise it
+  fails with the candidates (id, accounts, expiry) in `details.candidates`.
+  Refusals keep their `reason` and say what to do: `TRADING_KEY_NOT_FOUND`
+  (404), `TRADING_NOT_ALLOWED` (403), `ORDER_REFUSED`, and
+  `IDEMPOTENCY_KEY_REUSED` (409, the same key with a different order). Same
+  paths in the embedded agent CLI, without `--order-file`. SDK:
   `client.trading.keys` (`list`, `select`, `describe`, `previewOrder`,
   `placeOrder`, `orders`, `order`, `cancelOrder`) and `selectTradingKey`.
   Agent guide: `docs/agent-trading-keys.md`. Needs the gateway routes of
   alxd#19, which are not served yet; the types are written by hand from
-  alxd's proto until the gateway publishes them
+  #19 until the gateway publishes them
   (`docs/changelogs/2026-12-09-trading-keys.md`).
 
 ## 1.3.0 (2026-12-08)

@@ -19,8 +19,8 @@ export const TRADING_ORDER = 'trading_order_0a1';
 export const OKX_SPOT_ORDER: TradingTypedOrder = {
   okxSpot: {
     pair: 'OKX_SPOT_BTC_USDT',
-    side: 'buy',
-    type: 'limit',
+    side: 'SIDE_BUY',
+    type: 'ORDER_TYPE_LIMIT',
     baseQty: '0.001',
     price: '60000',
   },
@@ -30,17 +30,14 @@ export function tradingKey(overrides: Partial<TradingKey> = {}): TradingKey {
   return {
     id: KEY,
     version: 1,
-    holderType: 'alva_agent',
-    holderId: 'cronjob.42',
+    holder: { type: 'ALVA_AGENT', ref: 'cronjob.42' },
     accounts: [TRADING_ACCOUNT],
-    kinds: ['crypto_spot'],
+    kinds: ['CRYPTO_SPOT'],
     symbols: [],
-    direction: 'buy_sell',
-    allowShort: false,
+    direction: 'BUY_SELL',
     fundedUsd: '500',
     cash: '500',
-    reserved: '0',
-    sellQty: {},
+    reservedUsd: '0',
     expiresAt: '2026-12-31T00:00:00Z',
     revokedAt: null,
     positions: [],
@@ -77,7 +74,7 @@ export function description(): TradingKeyDescription {
               {
                 name: 'type',
                 type: 'enum',
-                values: ['market', 'limit'],
+                values: ['ORDER_TYPE_MARKET', 'ORDER_TYPE_LIMIT'],
                 required: true,
                 oneOf: '',
                 role: 'order',
@@ -88,7 +85,7 @@ export function description(): TradingKeyDescription {
         ],
       },
     ],
-    rules: ['limit and market orders only'],
+    rules: ['orders that open exposure are limit orders with a price'],
   };
 }
 

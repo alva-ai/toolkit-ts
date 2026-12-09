@@ -487,35 +487,40 @@ Subcommands:
 Workflow: list -> describe -> orders preview -> orders place (with a stable
 --idempotency-key) -> orders get. Build the order only from describe: one
 member named by the account's typedOrderField, holding only the fields and
-values describe lists (decimals as strings). Never add a field describe
-does not list.
+values describe lists (decimals as strings). Copy describe's spellings
+exactly: typedOrderField (okxSpot), field names (baseQty) and enum values
+(SIDE_BUY, ORDER_TYPE_LIMIT). Never add a field describe does not list.
 
 --key-id may be omitted when this run holds one key, or one key covers
 --account-id; otherwise the command fails and lists the candidates (id,
 accounts, expiry). Nothing is remembered between commands.
 
 Refusals (error.reason): TRADING_KEY_NOT_FOUND, no such live key: ask the
-user to authorize this task in the Alva web app; TRADING_NOT_ALLOWED, this
-run may not trade: tell the user; ORDER_REFUSED, alxd refused the order (its
-message says why): fit the order to describe and use a new idempotency key.`,
+user to authorize this task in the Alva web app or App; TRADING_NOT_ALLOWED,
+this run may not trade: tell the user; ORDER_REFUSED, alxd refused the order
+(its message says why): fit the order to describe and use a new idempotency
+key; IDEMPOTENCY_KEY_REUSED, the idempotency key was used for a different
+order: use a new key for a new or changed order.`,
 
   'trading keys orders': `Usage: alva trading keys orders <subcommand>
 
 Subcommands:
   preview   Run an order through admission; nothing is placed or recorded
   place     Place an order (--idempotency-key required)
-  list      The key's recent orders, newest first (--limit 1-500)
+  list      The key's newest orders, newest first (--limit 1-500)
   get       One order (--order-id)
   cancel    Cancel one order (--order-id, --idempotency-key required)
 
 preview and place take --account-id <TradingAccount ID> and --order <json>,
-one typed order such as {"okxSpot": {...}}. Every subcommand takes --key-id
-<id> when this run holds several keys.
+one typed order such as {"okxSpot": {"pair": "OKX_SPOT_BTC_USDT", "side":
+"SIDE_BUY", "type": "ORDER_TYPE_LIMIT", "baseQty": "0.001", "price":
+"60000"}}, spelled exactly as describe lists it. Every subcommand takes
+--key-id <id> when this run holds several keys.
 
 --idempotency-key: reuse the same key when retrying the same intended order
 (after a timeout or an unclear result): the retry returns that order and
 never places a second one. Use a new key for every new order; the same key
-with a different order is refused.`,
+with a different order is refused (IDEMPOTENCY_KEY_REUSED).`,
 
   'trading keys orders place': `Usage: alva trading keys orders place --account-id <id> --order <json> --idempotency-key <key> [--key-id <id>]
 
@@ -526,13 +531,15 @@ Options:
   --account-id <id>         The TradingAccount (a key's account in describe)
   --order <json>            One typed order: {"<typedOrderField>": {fields}},
                             only the fields and values describe lists,
-                            decimals as strings
+                            spelled exactly as describe lists them (such as
+                            SIDE_BUY), decimals as strings
   --idempotency-key <key>   Required. Reuse it when retrying the same intended
                             order: the retry returns that order and never
                             places a second one. Use a new key for every new
                             order; the same key with a different order is
-                            refused. Derive it from the decision (task, date,
-                            pair, side) or save it before placing.
+                            refused (IDEMPOTENCY_KEY_REUSED). Derive it from
+                            the decision (task, date, pair, side) or save it
+                            before placing.
   --key-id <id>             The key, when this run holds several
   --help`,
 

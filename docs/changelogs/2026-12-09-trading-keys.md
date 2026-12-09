@@ -5,7 +5,7 @@ Primary record: alva-ai/alxd#19 ("CLI（agent）：REST `/api/v2`").
 ## 1. Background and Current State
 
 - A user authorizes one scheduled task to trade by signing a trading key with
-  a passkey; alxd stores it with the task as holder (`alva_agent`,
+  a passkey; alxd stores it with the task as holder (`ALVA_AGENT`,
   `cronjob.<id>`) and checks every order against it. The gateway derives the
   holder from the run's execution token and forwards; it serves the CLI
   routes below once Jaxon implements them (not live yet).
@@ -28,35 +28,41 @@ Primary record: alva-ai/alxd#19 ("CLI（agent）：REST `/api/v2`").
   | `trading keys describe`       | `GET /me/trading-keys/{keyId}`                          |
   | `trading keys orders preview` | `POST /me/trading-keys/{keyId}/order-previews`          |
   | `trading keys orders place`   | `POST /me/trading-keys/{keyId}/orders`                  |
-  | `trading keys orders list`    | `GET /me/trading-keys/{keyId}/orders?limit=`            |
+  | `trading keys orders list`    | `GET /me/trading-keys/{keyId}/orders?pageSize=`         |
   | `trading keys orders get`     | `GET /me/trading-keys/{keyId}/orders/{orderId}`         |
   | `trading keys orders cancel`  | `POST /me/trading-keys/{keyId}/orders/{orderId}/cancel` |
 
   Flags follow the existing `--<noun>-id` style: `--key-id`, `--account-id`
   (a TradingAccount Node ID), `--order-id`, `--order <json>` /
   `--order-file <path>` (terminal only, like `--body-file`),
-  `--idempotency-key`, `--limit <1-500>`. Output is the route's JSON.
+  `--idempotency-key`, `--limit <1-500>` (sent as `pageSize`, like
+  `markets watchlist list --limit` and the trex `trading orders --limit`).
+  Output is the route's JSON.
 
 - D2 — Key selection without `--key-id` (#19): the run's only key; among
   several, the only one whose `accounts` include `--account-id`. Otherwise an
   AlvaError with `details.candidates` (`{id, accounts, expiresAt}`): no key
   is `NOT_FOUND`/`TRADING_KEY_NOT_FOUND`, no key of the account `NOT_FOUND`,
-  several `INVALID_ARGUMENT`. Every page of keys is read. No current-key
-  state.
+  several `INVALID_ARGUMENT`. The key list is one page; every page is read
+  anyway. No current-key state.
 - D3 — `place` and `cancel` require `--idempotency-key` (SDK: `idempotencyKey`
   required, `IDEMPOTENCY_KEY_REQUIRED` before sending). The transport's own
   retries (502/503/504, network, `IDEMPOTENCY_KEY_IN_USE`) reuse it. Help
   says: reuse the key to retry the same intended order, a new key for a new
-  order.
+  order. Preview sends the transport's generated key, which the gateway
+  ignores on a `Safe()` route.
 - D4 — The order is checked only for shape before sending: one JSON object
   with exactly one member whose value is an object, no number outside
   JavaScript's safe range. alxd checks the fields. Every flag is checked
-  before the first request.
+  before the first request. The order is protojson, and `describe` lists
+  exactly its spellings (`okxSpot`, `baseQty`, `SIDE_BUY`); help, README and
+  the agent guide tell the agent to copy them.
 - D5 — Refusals keep code, status and `reason`; the message says what to do
-  and keeps the gateway's detail: `TRADING_KEY_NOT_FOUND` (ask the user to
-  authorize this task in the Alva web app), `TRADING_NOT_ALLOWED` (only a
-  scheduled task running as its owner can trade), `ORDER_REFUSED` (alxd's
-  reason).
+  and keeps the gateway's detail: `TRADING_KEY_NOT_FOUND` (404, ask the user
+  to authorize this task in the Alva web app or App), `TRADING_NOT_ALLOWED`
+  (403, only a scheduled task running as its owner can trade),
+  `ORDER_REFUSED` (alxd's reason), `IDEMPOTENCY_KEY_REUSED` (409, a new or
+  changed order needs a new key). Only `reason` is matched.
 - D6 — SDK: `client.trading.keys` (`TradingKeysResource`, like
   `client.automation.delivery`) and `selectTradingKey`. Agent guide:
   `docs/agent-trading-keys.md`; embedded help has the workflow.
@@ -74,39 +80,43 @@ orders`: `trading orders` is trex's, and the repo wants noun groups.
   once the contract has any of them; `fakeV2(..., { unpublished: true })`
   serves them in tests.
 
-## 4. Gaps in #19 the gateway should settle
+## 4. Questions settled in #19
 
-1. Response shapes are not pinned. The CLI assumes `GET /me/trading-keys` is
-   an /api/v2 page (`{items, nextPageToken}`) and uses `items[].id`,
-   `items[].accounts` (TradingAccount Node IDs, the same IDs as describe's
-   `accountId` and the body's `accountId`) and `items[].expiresAt`. Other
-   members follow alxd's field names (`reserved`, `sellQty`, `filledQty`).
-2. Enum values: alxd's describe lists them lower-case (`buy`, `limit`), while
-   a protojson TypedOrder takes enum names (`SIDE_BUY`, `ORDER_TYPE_LIMIT`).
-   #19 renames describe's field names to lowerCamelCase but says nothing of
-   values or of `typedOrderField` (`okx_spot` vs `okxSpot`). Agents are told
-   to copy describe, so describe must list exactly what the body accepts.
-3. Times: alxd has Unix seconds (`expires_at`, `created_at`, `revoked_at`);
-   /api/v2 writes RFC 3339. The REST form is not stated.
-4. `GET .../orders?limit=` differs from the /api/v2 `pageSize`/`pageToken`
-   lists; the CLI sends `limit`.
-5. Cancel: #19 marks it `DedupedByBackend()`, but alxd's CancelOrderRequest
-   has no idempotency key, and only place is said to require the header.
-   The CLI requires it for both.
-6. The same key with a different order: is it the gateway's
-   `IDEMPOTENCY_KEY_REUSED`, or an alxd refusal (and which reason)?
-7. Preview is a `Safe()` POST; the SDK sends a fresh Idempotency-Key on every
-   POST, which the route should accept.
-8. Problem codes and statuses for the three reasons are not stated; the CLI
-   keys on `reason` only.
+The first draft of this PR listed eight gaps; #19's CLI section now decides
+them, and the code follows:
+
+1. Lists are `{items, nextPageToken}`. The key list is one page. A key has
+   the fields of GraphQL's `TradingKey` (`holder`, `reservedUsd`, ...);
+   `accounts` are TradingAccount Node IDs, the same IDs as describe's and
+   the body's `accountId`.
+2. `describe` and the order body share one spelling: `typedOrderField` in
+   lowerCamelCase (`okxSpot`), field names in lowerCamelCase, enum values as
+   protojson full names (`SIDE_BUY`). alxd adds them to DescribeTradingKey
+   and the gateway outputs only them.
+3. Times are RFC 3339 in REST.
+4. The order list takes `pageSize` (default 100, at most 500), newest first,
+   with no next page in v1.
+5. Cancel is `Trades()` + `Recomputable()` with `Idempotency-Key` required;
+   cancelling again returns the order's current state.
+6. The same Idempotency-Key with a different order is 409,
+   `IDEMPOTENCY_KEY_REUSED`.
+7. Preview is `Safe()`; the gateway ignores its Idempotency-Key.
+8. `TRADING_KEY_NOT_FOUND` 404, `TRADING_NOT_ALLOWED` 403, `ORDER_REFUSED`
+   by alxd's code mapping, `IDEMPOTENCY_KEY_REUSED` 409.
+
+Still assumed, as #19 names the members only: a key position carries
+`accountId`, `pair`, `quantity` and `averagePrice`; `holder` is
+`{type, ref}`; an order's `side`, `effect` and `status` keep alxd's
+spelling (#19: the other fields as alxd's `Order` has them).
 
 ## 5. Verification
 
 - `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`,
   `npm run build`.
-- test/resources/tradingKeys.test.ts: each route's method, path, query, body
-  and Idempotency-Key; a retry keeps the key; place/cancel without a key are
-  refused before sending; refusal messages; every selection case.
+- test/resources/tradingKeys.test.ts: each route's method, path, query
+  (`pageSize`), body and Idempotency-Key; a retry keeps the key;
+  place/cancel without a key are refused before sending; refusal messages
+  for all four reasons; every selection case.
 - test/cli/tradingKeys.test.ts: terminal and embedded dispatch, selection by
   `--account-id`, `--order-file` (terminal only), usage errors before any
   request, candidates in the error, help text.
