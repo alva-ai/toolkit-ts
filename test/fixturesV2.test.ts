@@ -4,12 +4,14 @@ import { BILLING_FIXTURES } from './billingV2.js';
 import { asset, MARKET_FIXTURES } from './marketV2.js';
 import { PORTFOLIO_FIXTURES } from './portfolioV2.js';
 import { RUNTIME_FIXTURES } from './runtimeV2.js';
+import { TRADING_FIXTURES } from './tradingKeysV2.js';
 
 const FIXTURES = [
   ...MARKET_FIXTURES,
   ...BILLING_FIXTURES,
   ...RUNTIME_FIXTURES,
   ...PORTFOLIO_FIXTURES,
+  ...TRADING_FIXTURES,
 ];
 
 // The fakes of the resource tests answer contract shapes.

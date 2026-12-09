@@ -97,12 +97,10 @@ expiresAt}`): no key is `NOT_FOUND`/`TRADING_KEY_NOT_FOUND`, no key of the
 orders`: `trading orders` is trex's, and the repo wants noun groups.
   `describe`, not `get`, because the route is alxd's DescribeTradingKey (what
   the key may trade), not the key record.
-- The types are written by hand (`src/resources/tradingKeys.ts`) from alxd's
-  proto with the /api/v2 rules #19 states, instead of hand-editing the
-  vendored contract: the gateway has not published these routes. The seven
-  routes are listed as `UNPUBLISHED` in test/openapi.test.ts, which fails
-  once the contract has any of them; `fakeV2(..., { unpublished: true })`
-  serves them in tests.
+- The types were first written by hand (`src/resources/tradingKeys.ts`) from
+  alxd's proto with the /api/v2 rules #19 states, because the gateway had
+  not published these routes. Since `2026-12-09-trading-contract-types.md`,
+  they are the contract's `Schema<...>`, except the typed order.
 
 ## 4. Questions settled in #19
 
@@ -144,8 +142,10 @@ them, and the code follows:
 - An order is `{id, keyId, accountId, pair, side, effect, quantity,
 filledQuantity, filledNotional, status, error, createdAt, request}`: `side`
   `BUY`/`SELL`, `effect` `OPEN`/`CLOSE`, and `status` an open enum
-  (`SUBMITTING` ... `UNKNOWN`). The type is `TradingOrderStatus | string`,
-  nothing validates it, and the CLI prints an unknown value as it comes.
+  (`SUBMITTING` ... `UNKNOWN`). The type was `TradingOrderStatus | string`,
+  nothing validates it, and the CLI prints the value as it comes. Since
+  `2026-12-09-trading-contract-types.md` the type is the contract's closed
+  enum: the gateway answers a status it does not know as `UNKNOWN`.
 
 Not named by #19, so assumed: a preview's `effect` is `OPEN`/`CLOSE` like
 an order's. The describe members that are not order spellings (`product`,
@@ -219,8 +219,8 @@ Round 3, on c82a52f (nothing blocking):
 
 ## 7. Follow-up
 
-- When the gateway ships the routes: `openapi:sync`/`openapi:gen`, switch the
-  types to `Schema<...>`, drop `UNPUBLISHED`, test on STG with a task the user
-  authorized (#19 "STG 验收").
+- Done (`2026-12-09-trading-contract-types.md`): `openapi:sync`/`openapi:gen`,
+  the types switched to `Schema<...>`, and `UNPUBLISHED` removed. Still open:
+  a test on STG with a task the user authorized (#19 "STG 验收").
 - Toolkit pin and Dispatch release in sdk-monorepo; the Alva skill's trading
   section points at `docs/agent-trading-keys.md`.

@@ -24,7 +24,6 @@ export function aVersion(
     changeKind: 'MATERIAL',
     publishedAt: '2026-11-01T10:00:00Z',
     editedAt: null,
-    title: 'Thesis',
     body: 'line one\r\nline two',
     summary: null,
     note: null,

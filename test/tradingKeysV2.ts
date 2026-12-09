@@ -5,10 +5,10 @@ import type {
   TradingOrderPreview,
   TradingTypedOrder,
 } from '../src/resources/tradingKeys.js';
+import { page } from './marketV2.js';
 
-// Fixtures of the trading-key routes (alva-ai/alxd#19). The contract does
-// not have these routes yet, so they are not in test/fixturesV2.test.ts;
-// fakes serve them with fakeV2(..., { unpublished: true }).
+// Fixtures of the trading-key routes (alva-ai/alxd#19); TRADING_FIXTURES is
+// checked against the contract by test/fixturesV2.test.ts.
 
 export const KEY = 'trading_key_0a1';
 export const OTHER_KEY = 'trading_key_0b2';
@@ -133,3 +133,11 @@ export function tradingOrder(
     ...overrides,
   };
 }
+
+export const TRADING_FIXTURES = [
+  ['TradingKeyList', page([tradingKey()])],
+  ['TradingKeyDescription', description()],
+  ['TradingOrderPreview', preview()],
+  ['TradingOrderList', page([tradingOrder()])],
+  ['TradingOrder', tradingOrder({ status: 'REJECTED', error: 'rejected' })],
+] as const;

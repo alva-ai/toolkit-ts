@@ -25,7 +25,7 @@ function client() {
 }
 
 function fake(routes: Parameters<typeof fakeV2>[0]) {
-  const f = fakeV2(routes, { unpublished: true });
+  const f = fakeV2(routes);
   restore = f.restore;
   return f;
 }

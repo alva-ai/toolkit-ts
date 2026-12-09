@@ -59,16 +59,13 @@ async function alva(args: string[]): Promise<void> {
 
 describe('alva trading keys orders place (entry point)', () => {
   it('writes a failed placement to stderr as one JSON document naming the key', async () => {
-    const f = fakeV2(
-      {
-        [`POST /me/trading-keys/${KEY}/orders`]: () =>
-          problem(409, 'CONFLICT', {
-            reason: 'ORDER_REFUSED',
-            detail: 'notional above the key funding',
-          }),
-      },
-      { unpublished: true }
-    );
+    const f = fakeV2({
+      [`POST /me/trading-keys/${KEY}/orders`]: () =>
+        problem(409, 'CONFLICT', {
+          reason: 'ORDER_REFUSED',
+          detail: 'notional above the key funding',
+        }),
+    });
     restoreFetch = f.restore;
 
     await alva([
@@ -100,7 +97,7 @@ describe('alva trading keys orders place (entry point)', () => {
   });
 
   it('writes a missing --key-id failure on place or cancel as JSON with zero requests', async () => {
-    const f = fakeV2({}, { unpublished: true });
+    const f = fakeV2({});
     restoreFetch = f.restore;
 
     for (const [leaf, args] of [

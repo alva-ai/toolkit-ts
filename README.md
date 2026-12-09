@@ -797,6 +797,7 @@ agent-facing workflow, order rules and refusals are in
 both the terminal and the embedded agent CLI (without `--order-file`); the
 embedded agent needs a Toolkit Dispatch artifact that includes them.
 
-The routes (alva-ai/alxd#19) are not served yet; until the gateway publishes
-them in its OpenAPI document, the SDK's trading-key types are written by hand
-from #19 and alxd's proto.
+The gateway serves the routes (alva-ai/alxd#19, alva-ai/alva-gateway#1632).
+The SDK's trading-key types come from its OpenAPI document. The typed order
+itself (`order`, `request`) is the exception: the contract types it as any JSON
+value, so its type is written from alxd's proto.

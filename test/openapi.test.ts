@@ -129,22 +129,6 @@ function answersJson(op: ContractOperation): boolean {
   );
 }
 
-/**
- * Routes src/ calls before the gateway publishes them in the contract: the
- * trading-key routes of alva-ai/alxd#19 (src/resources/tradingKeys.ts, typed
- * by hand). TODO(alxd#19): remove each once `npm run openapi:sync` brings it
- * in; the test below fails as soon as the contract has one.
- */
-const UNPUBLISHED = new Set([
-  'GET /me/trading-keys',
-  'GET /me/trading-keys/{}',
-  'POST /me/trading-keys/{}/order-previews',
-  'POST /me/trading-keys/{}/orders',
-  'GET /me/trading-keys/{}/orders',
-  'GET /me/trading-keys/{}/orders/{}',
-  'POST /me/trading-keys/{}/orders/{}/cancel',
-]);
-
 /** Why a call site does not match the contract, or undefined when it does. */
 function mismatch(
   site: CallSite,
@@ -154,11 +138,7 @@ function mismatch(
     return 'not literal';
   }
   const op = ops.get(`${site.method} ${site.path}`);
-  if (!op) {
-    return UNPUBLISHED.has(`${site.method} ${site.path}`)
-      ? undefined
-      : 'no such operation';
-  }
+  if (!op) return 'no such operation';
   if (site.fn !== '_v2Fetch' && !answersJson(op)) {
     return 'not a JSON route: use _v2Fetch';
   }
@@ -209,22 +189,6 @@ describe('the /api/v2 contract', () => {
       return why ? [`${site.file}: ${site.method} ${site.path} (${why})`] : [];
     });
     expect(failing.sort()).toEqual([]);
-  });
-
-  it('lists as unpublished only routes the contract lacks and src/ calls', () => {
-    const ops = contractOperations();
-    const called = new Set(
-      sourceFiles(path.join(ROOT, 'src'))
-        .flatMap((file) =>
-          callSites(path.relative(ROOT, file), fs.readFileSync(file, 'utf8'))
-        )
-        .map((site) => `${site.method} ${site.path}`)
-    );
-    expect(
-      [...UNPUBLISHED].filter((key) => ops.has(key)),
-      'the contract has these now: use their generated types'
-    ).toEqual([]);
-    expect([...UNPUBLISHED].filter((key) => !called.has(key))).toEqual([]);
   });
 });
 

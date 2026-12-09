@@ -545,6 +545,7 @@ describe('ThesesResource writes', () => {
         stances: [{ assetId: ASSET, stance: 'NONE' }],
         keptAssetIds: [],
         lastLegRemoved: false,
+        research: false,
       },
     });
     fake = fakeV2({
@@ -604,7 +605,11 @@ describe('ThesesResource trade mode and rebalance proposals', () => {
         closeReason: null,
         decision: null,
         triggeredAt: '2026-11-29T09:00:00Z',
+        observedBarAt: null,
+        evidence: null,
+        figures: [],
       },
+      review: null,
       changes: [
         {
           assetId: ASSET,

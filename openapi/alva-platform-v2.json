@@ -31,6 +31,20 @@
         ],
         "type": "string"
       },
+      "AddSignalSourcesResponse": {
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/SignalSourceAddResult"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      },
       "AgentQuestion": {
         "properties": {
           "header": {
@@ -1516,6 +1530,16 @@
               }
             ]
           },
+          "tradeDate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "volume": {
             "anyOf": [
               {
@@ -1533,6 +1557,7 @@
           "low",
           "open",
           "startsAt",
+          "tradeDate",
           "volume"
         ],
         "type": "object"
@@ -2125,6 +2150,125 @@
           "UNKNOWN"
         ],
         "type": "string"
+      },
+      "ConditionEvidence": {
+        "properties": {
+          "degree": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EvidenceDegree"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "quote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourcePublishedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sourcePublisher": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceSpeaker": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceTitle": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unconfirmed": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "degree",
+          "quote",
+          "sourcePublishedAt",
+          "sourcePublisher",
+          "sourceSpeaker",
+          "sourceTitle",
+          "sourceUrl",
+          "unconfirmed"
+        ],
+        "type": "object"
+      },
+      "ConditionFigure": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scale": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/FigureUnit"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "previous",
+          "scale",
+          "text",
+          "unit",
+          "value"
+        ],
+        "type": "object"
       },
       "ConditionKind": {
         "enum": [
@@ -3749,6 +3893,14 @@
         ],
         "type": "object"
       },
+      "EvidenceDegree": {
+        "enum": [
+          "MET",
+          "PARTLY_MET",
+          "UNKNOWN"
+        ],
+        "type": "string"
+      },
       "ExecutionOrigin": {
         "enum": [
           "EXTERNAL",
@@ -4405,6 +4557,16 @@
         ],
         "type": "string"
       },
+      "FigureUnit": {
+        "enum": [
+          "AMOUNT",
+          "PERCENT",
+          "MULTIPLE",
+          "COUNT",
+          "UNKNOWN"
+        ],
+        "type": "string"
+      },
       "FileInfo": {
         "properties": {
           "contentType": {
@@ -4816,9 +4978,6 @@
           },
           "summary": {
             "type": "string"
-          },
-          "title": {
-            "type": "string"
           }
         },
         "required": [
@@ -4826,8 +4985,7 @@
           "authorId",
           "id",
           "number",
-          "summary",
-          "title"
+          "summary"
         ],
         "type": "object"
       },
@@ -4957,9 +5115,6 @@
           },
           "thesisId": {
             "$ref": "#/components/schemas/ThesisID"
-          },
-          "title": {
-            "type": "string"
           }
         },
         "required": [
@@ -4980,8 +5135,7 @@
           "rebalance",
           "sources",
           "summary",
-          "thesisId",
-          "title"
+          "thesisId"
         ],
         "type": "object"
       },
@@ -6326,6 +6480,16 @@
               }
             ]
           },
+          "sources": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ThesisSourcesInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "tickers": {
             "items": {
               "type": "string"
@@ -6369,12 +6533,42 @@
         ],
         "type": "object"
       },
+      "NewTradingOrder": {
+        "additionalProperties": false,
+        "properties": {
+          "accountId": {
+            "$ref": "#/components/schemas/TradingAccountID"
+          },
+          "order": {
+            "description": "Any JSON value: a JSON object, which the request requires: one alxd TypedOrder (alxd.v1.TypedOrder in alva-ai/alxd api/proto/alxd/v1/alxd.proto) in protobuf JSON: exactly one member naming the venue and product (GET /me/trading-keys/{keyId} lists them per account as typedOrderField, such as okxSpot; okx_spot is accepted too), whose value is that venue's order (its fields and values are listed beside it, as the order spells them: baseQty, SIDE_BUY). account and clientOrderId are set by alxd. Requests are read strictly: an unknown member is refused."
+          }
+        },
+        "required": [
+          "accountId"
+        ],
+        "type": "object"
+      },
       "NewVisibility": {
         "enum": [
           "PUBLIC",
           "PRIVATE"
         ],
         "type": "string"
+      },
+      "NewVisual": {
+        "additionalProperties": false,
+        "properties": {
+          "points": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "visual": {
+            "description": "Any JSON value: the chart is the TodayVisual v1 contract, which Backend's validator owns and checks; it passes through as JSON."
+          }
+        },
+        "type": "object"
       },
       "NotificationAction": {
         "properties": {
@@ -7204,6 +7398,24 @@
         ],
         "type": "string"
       },
+      "OverviewRefreshOutcome": {
+        "enum": [
+          "UPDATED",
+          "NOTHING_NEW",
+          "FAILED",
+          "BUSY",
+          "UNKNOWN"
+        ],
+        "type": "string"
+      },
+      "OverviewRefreshState": {
+        "enum": [
+          "RUNNING",
+          "DONE",
+          "UNKNOWN"
+        ],
+        "type": "string"
+      },
       "PageLoadEvent": {
         "enum": [
           "LOAD",
@@ -7222,6 +7434,28 @@
           "ETF"
         ],
         "type": "string"
+      },
+      "PairQuantity": {
+        "properties": {
+          "pair": {
+            "type": "string"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "pair",
+          "quantity"
+        ],
+        "type": "object"
       },
       "PathRequest": {
         "additionalProperties": false,
@@ -7941,6 +8175,16 @@
         ],
         "type": "string"
       },
+      "PremiseEffect": {
+        "enum": [
+          "CONFIRMS",
+          "WEAKENS",
+          "MIXED",
+          "UNRELATED",
+          "UNKNOWN"
+        ],
+        "type": "string"
+      },
       "Problem": {
         "properties": {
           "code": {
@@ -7989,6 +8233,7 @@
                   "CONCURRENCY_LIMIT_EXCEEDED",
                   "CONTENT_PLAN_REQUIRED",
                   "CREDENTIAL_EXPIRED",
+                  "CREDENTIAL_PLACEHOLDER",
                   "DURABLE_USER_STORAGE_FORBIDDEN",
                   "EXECUTION_DEPTH_EXCEEDED",
                   "FEATURED_MEDIA_NOT_FOUND",
@@ -8006,6 +8251,7 @@
                   "IDEMPOTENCY_RESULT_UNAVAILABLE",
                   "INSUFFICIENT_CREDITS",
                   "MODEL_TIER_REQUIRED",
+                  "ORDER_REFUSED",
                   "PAGE_TOKEN_INVALID",
                   "PAID_RENEWALS_END_CONFIRMATION_REQUIRED",
                   "PLAYBOOK_QUOTA_EXCEEDED",
@@ -8017,6 +8263,8 @@
                   "TASK_LIMIT_EXCEEDED",
                   "THESIS_ACTIVE_LIMIT_EXCEEDED",
                   "THESIS_ARCHIVED",
+                  "THESIS_OVERVIEW_REFRESH_BUSY",
+                  "THESIS_OVERVIEW_REFRESH_UNAVAILABLE",
                   "THESIS_REMIX_OWN",
                   "THESIS_REMIX_PERSON_AUTHOR",
                   "THESIS_REMIX_SOURCE_NOT_FOUND",
@@ -8024,7 +8272,10 @@
                   "THESIS_RETURN_SWITCH_FINAL",
                   "THESIS_WEIGHTS_INCOMPLETE",
                   "TOPIC_MATERIALS_CLAIMED",
+                  "TRADING_KEY_NOT_FOUND",
+                  "TRADING_NOT_ALLOWED",
                   "UNSUPPORTED_MEDIA_TYPE",
+                  "VISUAL_REJECTED",
                   "X_SCOPE_REVOKED",
                   "X_TOKEN_REVOKED"
                 ],
@@ -8570,6 +8821,16 @@
           "reasoning": {
             "type": "string"
           },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RebalanceReview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "state": {
             "$ref": "#/components/schemas/RebalanceProposalState"
           },
@@ -8598,6 +8859,7 @@
           "importance",
           "mode",
           "reasoning",
+          "review",
           "state",
           "thesisId",
           "versionId"
@@ -8638,6 +8900,49 @@
           "UNKNOWN"
         ],
         "type": "string"
+      },
+      "RebalanceReview": {
+        "properties": {
+          "next": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewStep"
+            },
+            "type": "array"
+          },
+          "premise": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewPremise"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "view": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "watchpoints": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewWatchpoint"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "next",
+          "premise",
+          "view",
+          "watchpoints"
+        ],
+        "type": "object"
       },
       "RegisterFunctionBody": {
         "additionalProperties": false,
@@ -8909,7 +9214,8 @@
       "ResearchReadTool": {
         "enum": [
           "READ_UPDATES",
-          "SAVE_RECALL_PLAN"
+          "SAVE_RECALL_PLAN",
+          "SAVE_RELATED_PICKS"
         ],
         "type": "string"
       },
@@ -9015,6 +9321,9 @@
           "lastLegRemoved": {
             "type": "boolean"
           },
+          "research": {
+            "type": "boolean"
+          },
           "stances": {
             "items": {
               "$ref": "#/components/schemas/AssetStance"
@@ -9029,6 +9338,7 @@
           "askSwitch",
           "keptAssetIds",
           "lastLegRemoved",
+          "research",
           "stances",
           "tracking"
         ],
@@ -9042,6 +9352,175 @@
           "UNKNOWN"
         ],
         "type": "string"
+      },
+      "ReviewCondition": {
+        "properties": {
+          "assetId": {
+            "$ref": "#/components/schemas/AssetID"
+          },
+          "comparison": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConditionComparison"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "direction": {
+            "$ref": "#/components/schemas/Stance"
+          },
+          "event": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "metric": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConditionMetric"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "symbol": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weight": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "assetId",
+          "comparison",
+          "direction",
+          "event",
+          "metric",
+          "symbol",
+          "threshold",
+          "weight"
+        ],
+        "type": "object"
+      },
+      "ReviewPremise": {
+        "properties": {
+          "effect": {
+            "$ref": "#/components/schemas/PremiseEffect"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "effect",
+          "text"
+        ],
+        "type": "object"
+      },
+      "ReviewStep": {
+        "properties": {
+          "condition": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewCondition"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ReviewStepKind"
+          },
+          "text": {
+            "type": "string"
+          },
+          "watchpoint": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "condition",
+          "kind",
+          "text",
+          "watchpoint"
+        ],
+        "type": "object"
+      },
+      "ReviewStepKind": {
+        "enum": [
+          "UPDATE_TEXT",
+          "CHANGE_STANCE",
+          "SET_CONDITION",
+          "REVIEW_WATCHPOINT",
+          "WAIT",
+          "NEXT_PREMISE",
+          "INVALIDATION",
+          "NONE",
+          "UNKNOWN"
+        ],
+        "type": "string"
+      },
+      "ReviewView": {
+        "properties": {
+          "holds": {
+            "$ref": "#/components/schemas/ViewHolds"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "holds",
+          "text"
+        ],
+        "type": "object"
+      },
+      "ReviewWatchpoint": {
+        "properties": {
+          "effect": {
+            "$ref": "#/components/schemas/WatchpointEffect"
+          },
+          "label": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "effect",
+          "label",
+          "text"
+        ],
+        "type": "object"
       },
       "Rewrite": {
         "properties": {
@@ -9606,6 +10085,20 @@
         "pattern": "^sdk_partition_0[0-9a-hjkmnp-tv-z]+$",
         "type": "string",
         "x-alva-id-type": "SdkPartition"
+      },
+      "SearchSignalSourcesResponse": {
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/SignalSourceCandidate"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "candidates"
+        ],
+        "type": "object"
       },
       "SearchWarning": {
         "properties": {
@@ -10317,6 +10810,143 @@
         ],
         "type": "object"
       },
+      "SignalSourceAddOutcome": {
+        "enum": [
+          "WILL_ADD",
+          "ADDED",
+          "ALREADY_MINE",
+          "IN_ALVA",
+          "NOT_ACCEPTED",
+          "PROTECTED",
+          "UNAVAILABLE",
+          "NOT_FOUND",
+          "INVALID",
+          "OVER_LIMIT"
+        ],
+        "type": "string"
+      },
+      "SignalSourceAddResult": {
+        "properties": {
+          "account": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SignalSourceCandidate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "input": {
+            "type": "string"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/SignalSourceAddOutcome"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SignalSourceReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourcePoolEntry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "account",
+          "input",
+          "outcome",
+          "reason",
+          "source"
+        ],
+        "type": "object"
+      },
+      "SignalSourceCandidate": {
+        "properties": {
+          "avatarUrl": {
+            "type": "string"
+          },
+          "bio": {
+            "type": "string"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/XAccountID"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SignalSourceCandidateStatus"
+          }
+        },
+        "required": [
+          "avatarUrl",
+          "bio",
+          "handle",
+          "id",
+          "name",
+          "status"
+        ],
+        "type": "object"
+      },
+      "SignalSourceCandidateStatus": {
+        "enum": [
+          "NEW",
+          "IN_MY_POOL_SELECTED",
+          "IN_MY_POOL_PENDING",
+          "NOT_ACCEPTED",
+          "SELECTED_ELSEWHERE",
+          "IN_ALVA"
+        ],
+        "type": "string"
+      },
+      "SignalSourceFollowCounts": {
+        "properties": {
+          "added": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "inAlva": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "notAboutMarkets": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "screened": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "added",
+          "inAlva",
+          "notAboutMarkets",
+          "screened",
+          "total"
+        ],
+        "type": "object"
+      },
       "SignalSourcePublisher": {
         "properties": {
           "domain": {
@@ -10332,11 +10962,124 @@
         ],
         "type": "object"
       },
+      "SignalSourceReason": {
+        "enum": [
+          "NOT_INVESTING",
+          "LOW_QUALITY",
+          "UNAVAILABLE",
+          "OTHER"
+        ],
+        "type": "string"
+      },
+      "SignalSourceStatus": {
+        "enum": [
+          "SELECTED",
+          "PENDING",
+          "NOT_ACCEPTED"
+        ],
+        "type": "string"
+      },
+      "SignalSourceSummary": {
+        "properties": {
+          "follows": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SignalSourceFollowCounts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pendingCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "selectedCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "sync": {
+            "$ref": "#/components/schemas/SignalSourceSync"
+          },
+          "syncedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "totalCount": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "follows",
+          "pendingCount",
+          "selectedCount",
+          "sync",
+          "syncedAt",
+          "totalCount"
+        ],
+        "type": "object"
+      },
+      "SignalSourceSync": {
+        "enum": [
+          "NONE",
+          "QUEUED",
+          "OK",
+          "FAILED",
+          "UNAUTHORIZED"
+        ],
+        "type": "string"
+      },
+      "SignalSourceToAdd": {
+        "additionalProperties": false,
+        "properties": {
+          "handle": {
+            "type": "string"
+          },
+          "xAccountId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/XAccountID"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "SignalSourcesToAdd": {
+        "additionalProperties": false,
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/SignalSourceToAdd"
+            },
+            "type": "array"
+          },
+          "text": {
+            "type": "string"
+          },
+          "validateOnly": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "SignalStance": {
         "enum": [
           "SUPPORTS",
           "REFUTES",
           "MIXED",
+          "NONE",
           "UNKNOWN"
         ],
         "type": "string"
@@ -10679,6 +11422,73 @@
         "required": [
           "kind",
           "ref"
+        ],
+        "type": "object"
+      },
+      "SourcePoolEntry": {
+        "properties": {
+          "avatarUrl": {
+            "type": "string"
+          },
+          "fromFollow": {
+            "type": "boolean"
+          },
+          "fromManual": {
+            "type": "boolean"
+          },
+          "handle": {
+            "type": "string"
+          },
+          "id": {
+            "$ref": "#/components/schemas/XAccountID"
+          },
+          "name": {
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SignalSourceReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/SignalSourceStatus"
+          }
+        },
+        "required": [
+          "avatarUrl",
+          "fromFollow",
+          "fromManual",
+          "handle",
+          "id",
+          "name",
+          "reason",
+          "status"
+        ],
+        "type": "object"
+      },
+      "SourcePoolEntryList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SourcePoolEntry"
+            },
+            "type": "array"
+          },
+          "nextPageToken": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextPageToken"
         ],
         "type": "object"
       },
@@ -11509,6 +12319,17 @@
         "required": [
           "linkPath",
           "targetPath"
+        ],
+        "type": "object"
+      },
+      "SyncSignalSourcesResponse": {
+        "properties": {
+          "sync": {
+            "$ref": "#/components/schemas/SignalSourceSync"
+          }
+        },
+        "required": [
+          "sync"
         ],
         "type": "object"
       },
@@ -12450,6 +13271,19 @@
             },
             "type": "array"
           },
+          "provisional": {
+            "type": "boolean"
+          },
+          "refresh": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ThesisOverviewRefresh"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "supports": {
             "items": {
               "$ref": "#/components/schemas/ThesisOverviewItem"
@@ -12470,6 +13304,8 @@
         "required": [
           "challenges",
           "days",
+          "provisional",
+          "refresh",
           "supports",
           "updatedDate"
         ],
@@ -12495,12 +13331,16 @@
           },
           "headline": {
             "type": "string"
+          },
+          "provisional": {
+            "type": "boolean"
           }
         },
         "required": [
           "bullets",
           "date",
-          "headline"
+          "headline",
+          "provisional"
         ],
         "type": "object"
       },
@@ -12519,6 +13359,50 @@
         "required": [
           "signals",
           "text"
+        ],
+        "type": "object"
+      },
+      "ThesisOverviewRefresh": {
+        "properties": {
+          "finishedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OverviewRefreshOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requestedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/OverviewRefreshState"
+          }
+        },
+        "required": [
+          "finishedAt",
+          "outcome",
+          "requestedAt",
+          "state"
         ],
         "type": "object"
       },
@@ -12800,6 +13684,24 @@
         ],
         "type": "object"
       },
+      "ThesisSourcesInput": {
+        "additionalProperties": false,
+        "properties": {
+          "alva": {
+            "items": {
+              "$ref": "#/components/schemas/AlvaSource"
+            },
+            "type": "array"
+          },
+          "mine": {
+            "items": {
+              "$ref": "#/components/schemas/MySource"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "ThesisSourcesPatch": {
         "additionalProperties": false,
         "properties": {
@@ -12826,6 +13728,71 @@
           }
         },
         "required": [
+          "thesisId"
+        ],
+        "type": "object"
+      },
+      "ThesisTrader": {
+        "properties": {
+          "agentCwd": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dashboard": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TraderDashboard"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "dashboardError": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabledAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "feedPath": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastDecisionJson": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/TraderState"
+          },
+          "thesisId": {
+            "$ref": "#/components/schemas/ThesisID"
+          }
+        },
+        "required": [
+          "agentCwd",
+          "dashboard",
+          "dashboardError",
+          "enabledAt",
+          "feedPath",
+          "lastDecisionJson",
+          "state",
           "thesisId"
         ],
         "type": "object"
@@ -13052,9 +14019,6 @@
           },
           "thesisId": {
             "$ref": "#/components/schemas/ThesisID"
-          },
-          "title": {
-            "type": "string"
           }
         },
         "required": [
@@ -13074,8 +14038,7 @@
           "rebalance",
           "sources",
           "summary",
-          "thesisId",
-          "title"
+          "thesisId"
         ],
         "type": "object"
       },
@@ -13186,6 +14149,16 @@
       "TodayAnchorInput": {
         "additionalProperties": false,
         "properties": {
+          "hotspot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TodayHotspotContextInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "kind": {
             "$ref": "#/components/schemas/TodayAnchorKind"
           },
@@ -13243,7 +14216,8 @@
         "enum": [
           "THESIS",
           "TICKER",
-          "TOPIC"
+          "TOPIC",
+          "HOTSPOT"
         ],
         "type": "string"
       },
@@ -13467,6 +14441,35 @@
         ],
         "type": "object"
       },
+      "TodayHotspotContextInput": {
+        "additionalProperties": false,
+        "properties": {
+          "itemId": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TodayHotspotKind"
+          },
+          "tickers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "itemId",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "TodayHotspotKind": {
+        "enum": [
+          "THEME",
+          "EVENT"
+        ],
+        "type": "string"
+      },
       "TodayRelation": {
         "enum": [
           "AUTHORED",
@@ -13670,6 +14673,38 @@
         ],
         "type": "object"
       },
+      "TopicCard": {
+        "properties": {
+          "headline": {
+            "type": "string"
+          },
+          "tickers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "headline",
+          "tickers"
+        ],
+        "type": "object"
+      },
+      "TopicCards": {
+        "properties": {
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/TopicCard"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "topics"
+        ],
+        "type": "object"
+      },
       "TradeSubscription": {
         "properties": {
           "accountId": {
@@ -13783,10 +14818,608 @@
         ],
         "type": "string"
       },
+      "TraderDashboard": {
+        "properties": {
+          "playbookId": {
+            "$ref": "#/components/schemas/PlaybookID"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "playbookId",
+          "url"
+        ],
+        "type": "object"
+      },
+      "TraderState": {
+        "enum": [
+          "DISABLED",
+          "ACTIVE",
+          "PAUSED"
+        ],
+        "type": "string"
+      },
+      "TradingAccountID": {
+        "description": "The ID of a TradingAccount.",
+        "maxLength": 4096,
+        "pattern": "^trading_account_0[0-9a-hjkmnp-tv-z]+$",
+        "type": "string",
+        "x-alva-id-type": "TradingAccount"
+      },
+      "TradingDirection": {
+        "enum": [
+          "BUY_SELL",
+          "SELL_ONLY"
+        ],
+        "type": "string"
+      },
+      "TradingHolder": {
+        "properties": {
+          "automationId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutomationID"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "$ref": "#/components/schemas/TradingHolderType"
+          }
+        },
+        "required": [
+          "automationId",
+          "ref",
+          "type"
+        ],
+        "type": "object"
+      },
+      "TradingHolderType": {
+        "enum": [
+          "USER",
+          "ALVA_AGENT",
+          "CONVERSATION",
+          "EXTERNAL",
+          "UNKNOWN"
+        ],
+        "type": "string"
+      },
       "TradingHours": {
         "enum": [
           "REGULAR",
-          "EXTENDED"
+          "EXTENDED",
+          "ALL"
+        ],
+        "type": "string"
+      },
+      "TradingInstrumentKind": {
+        "enum": [
+          "EQUITY",
+          "CRYPTO_SPOT",
+          "CONTRACT",
+          "OPTION"
+        ],
+        "type": "string"
+      },
+      "TradingKey": {
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/TradingAccountID"
+            },
+            "type": "array"
+          },
+          "cash": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "direction": {
+            "$ref": "#/components/schemas/TradingDirection"
+          },
+          "expiresAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fundedUsd": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "holder": {
+            "$ref": "#/components/schemas/TradingHolder"
+          },
+          "id": {
+            "$ref": "#/components/schemas/TradingKeyID"
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/TradingInstrumentKind"
+            },
+            "type": "array"
+          },
+          "positions": {
+            "items": {
+              "$ref": "#/components/schemas/TradingKeyPosition"
+            },
+            "type": "array"
+          },
+          "reservedUsd": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revokedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sellQuantities": {
+            "items": {
+              "$ref": "#/components/schemas/PairQuantity"
+            },
+            "type": "array"
+          },
+          "symbols": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accounts",
+          "cash",
+          "direction",
+          "expiresAt",
+          "fundedUsd",
+          "holder",
+          "id",
+          "kinds",
+          "positions",
+          "reservedUsd",
+          "revokedAt",
+          "sellQuantities",
+          "symbols",
+          "version"
+        ],
+        "type": "object"
+      },
+      "TradingKeyAccount": {
+        "properties": {
+          "accountId": {
+            "$ref": "#/components/schemas/TradingAccountID"
+          },
+          "externalAccount": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/TradingOrderSchema"
+            },
+            "type": "array"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tradable": {
+            "type": "boolean"
+          },
+          "venue": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "accountId",
+          "externalAccount",
+          "orders",
+          "reason",
+          "tradable",
+          "venue"
+        ],
+        "type": "object"
+      },
+      "TradingKeyDescription": {
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/TradingKeyAccount"
+            },
+            "type": "array"
+          },
+          "availableUsd": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "$ref": "#/components/schemas/TradingKeyID"
+          },
+          "key": {
+            "$ref": "#/components/schemas/TradingKey"
+          },
+          "rules": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "accounts",
+          "availableUsd",
+          "id",
+          "key",
+          "rules"
+        ],
+        "type": "object"
+      },
+      "TradingKeyID": {
+        "description": "The ID of a TradingKey.",
+        "maxLength": 4096,
+        "pattern": "^trading_key_0[0-9a-hjkmnp-tv-z]+$",
+        "type": "string",
+        "x-alva-id-type": "TradingKey"
+      },
+      "TradingKeyList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TradingKey"
+            },
+            "type": "array"
+          },
+          "nextPageToken": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextPageToken"
+        ],
+        "type": "object"
+      },
+      "TradingKeyPosition": {
+        "properties": {
+          "accountId": {
+            "$ref": "#/components/schemas/TradingAccountID"
+          },
+          "averagePrice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pair": {
+            "type": "string"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "accountId",
+          "averagePrice",
+          "pair",
+          "quantity"
+        ],
+        "type": "object"
+      },
+      "TradingOrder": {
+        "properties": {
+          "accountId": {
+            "$ref": "#/components/schemas/TradingAccountID"
+          },
+          "createdAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "effect": {
+            "$ref": "#/components/schemas/TradingOrderEffect"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "filledNotional": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "filledQuantity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "$ref": "#/components/schemas/TradingOrderID"
+          },
+          "keyId": {
+            "$ref": "#/components/schemas/TradingKeyID"
+          },
+          "pair": {
+            "type": "string"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "request": {
+            "description": "Any JSON value: a JSON object: one alxd TypedOrder (alxd.v1.TypedOrder in alva-ai/alxd api/proto/alxd/v1/alxd.proto) in protobuf JSON: exactly one member naming the venue and product (GET /me/trading-keys/{keyId} lists them per account as typedOrderField, such as okxSpot; okx_spot is accepted too), whose value is that venue's order (its fields and values are listed beside it, as the order spells them: baseQty, SIDE_BUY). account and clientOrderId are set by alxd. Requests are read strictly: an unknown member is refused."
+          },
+          "side": {
+            "$ref": "#/components/schemas/OrderSide"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TradingOrderStatus"
+          }
+        },
+        "required": [
+          "accountId",
+          "createdAt",
+          "effect",
+          "error",
+          "filledNotional",
+          "filledQuantity",
+          "id",
+          "keyId",
+          "pair",
+          "quantity",
+          "request",
+          "side",
+          "status"
+        ],
+        "type": "object"
+      },
+      "TradingOrderEffect": {
+        "enum": [
+          "OPEN",
+          "CLOSE"
+        ],
+        "type": "string"
+      },
+      "TradingOrderField": {
+        "properties": {
+          "help": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "oneOf": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "role": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "values": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "help",
+          "name",
+          "oneOf",
+          "required",
+          "role",
+          "type",
+          "values"
+        ],
+        "type": "object"
+      },
+      "TradingOrderID": {
+        "description": "The ID of a TradingOrder.",
+        "maxLength": 4096,
+        "pattern": "^trading_order_0[0-9a-hjkmnp-tv-z]+$",
+        "type": "string",
+        "x-alva-id-type": "TradingOrder"
+      },
+      "TradingOrderList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TradingOrder"
+            },
+            "type": "array"
+          },
+          "nextPageToken": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextPageToken"
+        ],
+        "type": "object"
+      },
+      "TradingOrderPreview": {
+        "properties": {
+          "availableUsd": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "effect": {
+            "$ref": "#/components/schemas/TradingOrderEffect"
+          },
+          "order": {
+            "description": "Any JSON value: a JSON object: one alxd TypedOrder (alxd.v1.TypedOrder in alva-ai/alxd api/proto/alxd/v1/alxd.proto) in protobuf JSON: exactly one member naming the venue and product (GET /me/trading-keys/{keyId} lists them per account as typedOrderField, such as okxSpot; okx_spot is accepted too), whose value is that venue's order (its fields and values are listed beside it, as the order spells them: baseQty, SIDE_BUY). account and clientOrderId are set by alxd. Requests are read strictly: an unknown member is refused."
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reserveUsd": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "availableUsd",
+          "effect",
+          "order",
+          "quantity",
+          "reserveUsd"
+        ],
+        "type": "object"
+      },
+      "TradingOrderSchema": {
+        "properties": {
+          "fields": {
+            "items": {
+              "$ref": "#/components/schemas/TradingOrderField"
+            },
+            "type": "array"
+          },
+          "message": {
+            "type": "string"
+          },
+          "product": {
+            "type": "string"
+          },
+          "typedOrderField": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "fields",
+          "message",
+          "product",
+          "typedOrderField"
+        ],
+        "type": "object"
+      },
+      "TradingOrderStatus": {
+        "enum": [
+          "SUBMITTING",
+          "OPEN",
+          "PARTIALLY_FILLED",
+          "FILLED",
+          "CANCELED",
+          "REJECTED",
+          "EXPIRED",
+          "UNKNOWN"
         ],
         "type": "string"
       },
@@ -14035,6 +15668,15 @@
         ],
         "type": "string"
       },
+      "ViewHolds": {
+        "enum": [
+          "YES",
+          "WEAKER",
+          "NO",
+          "UNKNOWN"
+        ],
+        "type": "string"
+      },
       "Visibility": {
         "enum": [
           "PUBLIC",
@@ -14042,6 +15684,21 @@
           "PAID"
         ],
         "type": "string"
+      },
+      "Visual": {
+        "properties": {
+          "priceSummary": {
+            "description": "Any JSON value: the frozen chart host owns this symbol-keyed object; each entry has base and end [Unix seconds, price] pairs and numeric changePct; null for charts without price comparisons."
+          },
+          "tag": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "priceSummary",
+          "tag"
+        ],
+        "type": "object"
       },
       "Wallet": {
         "properties": {
@@ -14157,6 +15814,22 @@
               "null"
             ]
           },
+          "evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConditionEvidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "figures": {
+            "items": {
+              "$ref": "#/components/schemas/ConditionFigure"
+            },
+            "type": "array"
+          },
           "id": {
             "$ref": "#/components/schemas/ThesisWatchpointConditionID"
           },
@@ -14170,6 +15843,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/ConditionMetric"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "observedBarAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
               },
               {
                 "type": "null"
@@ -14222,10 +15905,13 @@
           "comparison",
           "decision",
           "event",
+          "evidence",
+          "figures",
           "id",
           "kind",
           "label",
           "metric",
+          "observedBarAt",
           "observedValue",
           "state",
           "symbol",
@@ -14233,6 +15919,15 @@
           "triggeredAt"
         ],
         "type": "object"
+      },
+      "WatchpointEffect": {
+        "enum": [
+          "CLOSER",
+          "FURTHER",
+          "MOOT",
+          "UNKNOWN"
+        ],
+        "type": "string"
       },
       "WatchpointOrigin": {
         "enum": [
@@ -19309,6 +21004,45 @@
         }
       }
     },
+    "/me/origin-session/topic-cards": {
+      "post": {
+        "description": "Requires channel:write.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Alva-Origin-Session-Id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "A unique key of this request, the same on every retry: a retry runs again without repeating the effect, and the key is refused for any other request for 1 hour. Send a UUIDv4 as an RFC 9651 string.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "pattern": "^(\"[!#-\\[\\]-~]{1,255}\"|[!#-\\[\\]-~]{1,255})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopicCards"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/me/playbooks": {
       "get": {
         "description": "Requires content:read.",
@@ -19477,6 +21211,36 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Secret"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/me/secrets/by-name/{name}/value": {
+      "get": {
+        "description": "Requires credentials:read from an execution token; sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecretValue"
                 }
               }
             },
@@ -19741,6 +21505,193 @@
         }
       }
     },
+    "/me/signal-sources": {
+      "get": {
+        "description": "Requires social:read.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "pageSize",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageToken",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourcePoolEntryList"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "post": {
+        "description": "Requires social:write.",
+        "parameters": [
+          {
+            "description": "A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "pattern": "^(\"[!#-\\[\\]-~]{1,255}\"|[!#-\\[\\]-~]{1,255})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignalSourcesToAdd"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddSignalSourcesResponse"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/me/signal-sources/search": {
+      "get": {
+        "description": "Requires social:read.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchSignalSourcesResponse"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/me/signal-sources/summary": {
+      "get": {
+        "description": "Requires social:read.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignalSourceSummary"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/me/signal-sources/sync": {
+      "post": {
+        "description": "Requires social:write.",
+        "parameters": [
+          {
+            "description": "A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "pattern": "^(\"[!#-\\[\\]-~]{1,255}\"|[!#-\\[\\]-~]{1,255})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncSignalSourcesResponse"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/me/signal-sources/{xAccountId}": {
+      "delete": {
+        "description": "Requires social:write.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "xAccountId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/XAccountID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/me/tasks": {
       "get": {
         "description": "Requires automation:read.",
@@ -19877,6 +21828,292 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TodayDeck"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/me/trading-keys": {
+      "get": {
+        "description": "Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "pageSize",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageToken",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradingKeyList"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/me/trading-keys/{keyId}": {
+      "get": {
+        "description": "Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "keyId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TradingKeyID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradingKeyDescription"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/me/trading-keys/{keyId}/order-previews": {
+      "post": {
+        "description": "Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "keyId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TradingKeyID"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewTradingOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradingOrderPreview"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/me/trading-keys/{keyId}/orders": {
+      "get": {
+        "description": "Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "keyId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TradingKeyID"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageToken",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradingOrderList"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "post": {
+        "description": "Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "keyId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TradingKeyID"
+            }
+          },
+          {
+            "description": "A unique key of this request, the same on every retry: a retry runs again without repeating the effect, and the key is refused for any other request for 1 hour. Send a UUIDv4 as an RFC 9651 string.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "pattern": "^(\"[!#-\\[\\]-~]{1,255}\"|[!#-\\[\\]-~]{1,255})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewTradingOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradingOrder"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/me/trading-keys/{keyId}/orders/{orderId}": {
+      "get": {
+        "description": "Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "keyId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TradingKeyID"
+            }
+          },
+          {
+            "in": "path",
+            "name": "orderId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TradingOrderID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradingOrder"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/me/trading-keys/{keyId}/orders/{orderId}/cancel": {
+      "post": {
+        "description": "Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "keyId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TradingKeyID"
+            }
+          },
+          {
+            "in": "path",
+            "name": "orderId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TradingOrderID"
+            }
+          },
+          {
+            "description": "A unique key of this request, the same on every retry: a retry runs again without repeating the effect, and the key is refused for any other request for 1 hour. Send a UUIDv4 as an RFC 9651 string.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "pattern": "^(\"[!#-\\[\\]-~]{1,255}\"|[!#-\\[\\]-~]{1,255})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradingOrder"
                 }
               }
             },
@@ -22291,6 +24528,55 @@
         }
       }
     },
+    "/theses/{thesisId}/overview/refresh": {
+      "post": {
+        "description": "Requires content:read.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thesisId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThesisID"
+            }
+          },
+          {
+            "description": "A unique key of this request, the same on every retry: a retry runs again without repeating the effect, and the key is refused for any other request for 1 hour. Send a UUIDv4 as an RFC 9651 string.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "pattern": "^(\"[!#-\\[\\]-~]{1,255}\"|[!#-\\[\\]-~]{1,255})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThesisOverviewRefresh"
+                }
+              }
+            },
+            "description": "Accepted: poll the operation the Location header names.",
+            "headers": {
+              "Location": {
+                "required": true,
+                "schema": {
+                  "format": "uri-reference",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/theses/{thesisId}/rebalance-proposals": {
       "get": {
         "description": "Requires content:read.",
@@ -22789,6 +25075,228 @@
         }
       }
     },
+    "/theses/{thesisId}/trader": {
+      "delete": {
+        "description": "Requires content:write.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thesisId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThesisID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThesisTrader"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "get": {
+        "description": "Requires content:read.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thesisId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThesisID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThesisTrader"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "post": {
+        "description": "Requires content:write.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thesisId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThesisID"
+            }
+          },
+          {
+            "description": "A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "pattern": "^(\"[!#-\\[\\]-~]{1,255}\"|[!#-\\[\\]-~]{1,255})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThesisTrader"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/theses/{thesisId}/trader/engine-runs": {
+      "post": {
+        "description": "Requires content:write.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thesisId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThesisID"
+            }
+          },
+          {
+            "description": "A unique key of this request, the same on every retry: a retry runs again without repeating the effect, and the key is refused for any other request for 1 hour. Send a UUIDv4 as an RFC 9651 string.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "pattern": "^(\"[!#-\\[\\]-~]{1,255}\"|[!#-\\[\\]-~]{1,255})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Accepted: poll the operation the Location header names.",
+            "headers": {
+              "Location": {
+                "required": true,
+                "schema": {
+                  "format": "uri-reference",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/theses/{thesisId}/trader/pause": {
+      "post": {
+        "description": "Requires content:write.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thesisId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThesisID"
+            }
+          },
+          {
+            "description": "A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "pattern": "^(\"[!#-\\[\\]-~]{1,255}\"|[!#-\\[\\]-~]{1,255})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThesisTrader"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/theses/{thesisId}/trader/resume": {
+      "post": {
+        "description": "Requires content:write.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thesisId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThesisID"
+            }
+          },
+          {
+            "description": "A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "pattern": "^(\"[!#-\\[\\]-~]{1,255}\"|[!#-\\[\\]-~]{1,255})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThesisTrader"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/theses/{thesisId}/unarchive": {
       "post": {
         "description": "Requires content:write.",
@@ -23005,18 +25513,6 @@
     "/thesis-research/reads": {
       "post": {
         "description": "Requires research:read.",
-        "parameters": [
-          {
-            "description": "A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string.",
-            "in": "header",
-            "name": "Idempotency-Key",
-            "required": true,
-            "schema": {
-              "pattern": "^(\"[!#-\\[\\]-~]{1,255}\"|[!#-\\[\\]-~]{1,255})$",
-              "type": "string"
-            }
-          }
-        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -23049,7 +25545,7 @@
         "description": "Requires content:write.",
         "parameters": [
           {
-            "description": "A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string.",
+            "description": "A unique key of this request, the same on every retry: a retry runs again without repeating the effect, and the key is refused for any other request for 1 hour. Send a UUIDv4 as an RFC 9651 string.",
             "in": "header",
             "name": "Idempotency-Key",
             "required": true,
@@ -23314,6 +25810,48 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Upload"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/visuals": {
+      "post": {
+        "description": "Requires research:read.",
+        "parameters": [
+          {
+            "description": "A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "pattern": "^(\"[!#-\\[\\]-~]{1,255}\"|[!#-\\[\\]-~]{1,255})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewVisual"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Visual"
                 }
               }
             },
