@@ -26,7 +26,7 @@ Commands:
   x             Read your connected X status, following, and authored Posts
   for-you       Read your For You publications (list, theses)
   portfolio     Read connected accounts, assets, activity, and history
-  trading       Inspect controls and use Signal or Broker execution
+  trading       Inspect controls; trade via Signal, Broker or a trading key
 
 Run 'alva <command> --help' for a command tree.`;
 
@@ -475,9 +475,110 @@ Subcommands:
   risk-rules  Read the admission limits enforced by Broker and Signal
   signals     Legacy Signal subscriptions and execution
   broker      Venue-native reads and order execution
+  keys        Trade with the key the user authorized for this scheduled task
 
-Every account flag, broker --account-id included, takes the BrokerAccount ID
-'trading accounts' lists.`,
+Every account flag of accounts, signals and broker (broker --account-id
+included) takes the BrokerAccount ID 'trading accounts' lists; trading keys
+take the TradingAccount IDs 'trading keys describe' lists.`,
+
+  'trading keys': `Usage: alva trading keys <subcommand>
+
+Trade in alxd with a trading key: what the user authorized with a passkey for
+this scheduled task (accounts, instruments, direction, funding, expiry). alxd
+enforces it on every order. Only a scheduled task running as its owner can
+trade; run-as tasks and other runs get TRADING_NOT_ALLOWED.
+
+Subcommands:
+  list       The live keys this run holds
+  describe   What a key may trade: limits, availableUsd, each account's
+             order fields and values (orders[].fields), and rules
+  orders     preview|place|list|get|cancel
+
+Workflow: list -> describe -> orders preview -> orders place -> orders get.
+Run describe (it may pick the key) and save its key.id as keyId, together
+with the idempotency key, before placing. place and cancel require --key-id
+<keyId>; pass the same keyId and idempotency key on every retry: alxd
+dedupes an order per key, so a retry on another key could place it twice.
+
+Build the order only from describe: one member named by the account's
+typedOrderField, holding only the fields and values describe lists, each
+once (decimals as strings). Copy describe's spellings exactly:
+typedOrderField (okxSpot), field names (baseQty) and enum values (SIDE_BUY,
+ORDER_TYPE_LIMIT). Never add a field describe does not list.
+
+describe, preview and the reads may omit --key-id: they use this run's only
+key, or the one key covering --account-id; otherwise they fail and list the
+candidates (id, accounts, expiry). place and cancel without --key-id are
+refused before any request. Nothing is remembered between commands.
+
+Refusals (error.reason; the message says what to do for that command):
+TRADING_KEY_NOT_FOUND, no such live key: ask the user to authorize this task
+in the Alva web app or App; TRADING_NOT_ALLOWED, this run may not trade: tell
+the user; IDEMPOTENCY_KEY_REUSED, the idempotency key was used for a
+different order: use a new key for a new or changed order. ORDER_REFUSED by
+command: place, fix the order from describe and place it with a new
+idempotency key; preview, fix the order and preview again (do not place);
+cancel, read the order (orders get) and never place a new order to replace
+it.`,
+
+  'trading keys orders': `Usage: alva trading keys orders <subcommand>
+
+Subcommands:
+  preview   Run an order through admission; nothing is placed or recorded
+  place     Place an order (--key-id, --idempotency-key required)
+  list      The key's newest orders, newest first (--limit 1-500)
+  get       One order (--order-id)
+  cancel    Cancel one order (--key-id, --order-id, --idempotency-key
+            required)
+
+preview and place take --account-id <TradingAccount ID> and --order <json>,
+one typed order such as {"okxSpot": {"pair": "OKX_SPOT_BTC_USDT", "side":
+"SIDE_BUY", "type": "ORDER_TYPE_LIMIT", "baseQty": "0.001", "price":
+"60000"}}, spelled exactly as describe lists it, each field once. place and
+cancel require --key-id <keyId>, the key.id describe gave; pass it to
+preview too.
+
+--idempotency-key: a decision ID you generate (a UUID) and save with the
+keyId before placing, or this run's ID plus the order's index in the run;
+never task, date, pair and side alone (two orders of one day would share
+it). Reuse it only when retrying that exact order (after a timeout or an
+unclear result), with the same --key-id: the retry returns that order and
+never places a second one. Use a new key for every new order; the same key
+with a different order is refused (IDEMPOTENCY_KEY_REUSED). A cancel takes
+its own key.
+
+An order reads back as {id, keyId, accountId, pair, side (BUY|SELL), effect
+(OPEN|CLOSE), quantity, filledQuantity, filledNotional, status, error,
+createdAt, request}. status is SUBMITTING, OPEN, PARTIALLY_FILLED, FILLED,
+CANCELED, REJECTED, EXPIRED or UNKNOWN, and may take new values: a status
+you do not know is not final. Only request (the order as sent) is spelled
+like --order (SIDE_BUY).`,
+
+  'trading keys orders place': `Usage: alva trading keys orders place --key-id <id> --account-id <id> --order <json> --idempotency-key <key>
+
+Places one typed order with the trading key; alxd admits it against the key's
+limits and sends it once per key and idempotency key. Preview it first. The
+output is the order, with the keyId it was placed on.
+
+Options:
+  --account-id <id>         The TradingAccount (a key's account in describe)
+  --key-id <id>             Required. The key.id 'trading keys describe'
+                            gave, saved with the idempotency key before
+                            placing. Pass the same one on every retry: a
+                            retry on another key could place the order twice.
+  --order <json>            One typed order: {"<typedOrderField>": {fields}},
+                            only the fields and values describe lists, each
+                            once, spelled exactly as describe lists them
+                            (such as SIDE_BUY), decimals as strings
+  --idempotency-key <key>   Required. A decision ID you generate (a UUID) and
+                            save with the key ID before placing, or this
+                            run's ID plus the order's index in the run. Reuse
+                            it only when retrying that exact order, with the
+                            same --key-id: the retry returns that order and
+                            never places a second one. Use a new key for
+                            every new order; the same key with a different
+                            order is refused (IDEMPOTENCY_KEY_REUSED).
+  --help`,
 
   'trading signals': `Usage: alva trading signals <subcommand>
 

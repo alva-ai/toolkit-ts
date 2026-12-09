@@ -25,7 +25,20 @@ describe('Slim Alva Agent command profile', () => {
   });
 
   it('publishes a unique leaf inventory for exhaustive safety smokes', () => {
-    expect(embeddedDispatch.ALPI_ALVA_COMMAND_PATHS).toHaveLength(146);
+    expect(embeddedDispatch.ALPI_ALVA_COMMAND_PATHS).toHaveLength(153);
+    for (const leaf of [
+      'list',
+      'describe',
+      'orders preview',
+      'orders place',
+      'orders list',
+      'orders get',
+      'orders cancel',
+    ]) {
+      expect(embeddedDispatch.ALPI_ALVA_COMMAND_PATHS).toContain(
+        `trading keys ${leaf}`
+      );
+    }
     for (const leaf of [
       'markets watchlist list',
       'markets watchlist add',

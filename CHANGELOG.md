@@ -2,6 +2,53 @@
 
 Releases before 1.0.0 are listed under the repository's tags.
 
+## Unreleased
+
+### Added
+
+- `alva trading keys`: an agent in a scheduled task trades in alxd with the
+  trading key the user authorized for that task with a passkey
+  (alva-ai/alxd#19). `keys list` (`GET /api/v2/me/trading-keys`, the run's
+  live keys), `keys describe` (limits, available USD, each account's order
+  fields and values, and rules), and `keys orders preview|place|list|get|cancel`.
+  `preview` and `place` take `--account-id <TradingAccount ID>` and one typed
+  order (`--order <json>`, or `--order-file` in the terminal) in protojson, a
+  JSON object with one member such as `okxSpot`, spelled exactly as
+  `describe` lists it (`baseQty`, `SIDE_BUY`, `ORDER_TYPE_LIMIT`); an order
+  naming a member twice, at any depth, is refused before sending. `place`
+  and `cancel` require `--idempotency-key`: a decision ID the agent
+  generates and saves before placing (or the run's ID plus the order's
+  index), reused only to retry that exact order; a new order takes a new
+  key. `place` and `cancel` also require `--key-id` and never pick a key
+  (alxd dedupes per key, so a retry on another key could place an order
+  twice): the agent takes the key ID from `describe` (`key.id`), saves it
+  with the idempotency key, and passes both on every retry; without it they
+  are refused before any request. `describe`, preview and the order reads
+  may leave `--key-id` out: they use the run's only key, or the only one
+  covering `--account-id`; otherwise they fail with the candidates (id,
+  accounts, expiry) in `details.candidates`. Preview, place and cancel
+  print the `keyId` they used, and errors from the request (or the SDK's
+  own checks) carry it in `details.keyId`; a flag refused before any
+  request does not. A missing `--key-id` on `place` or `cancel` is a JSON
+  `INVALID_ARGUMENT` error like any other (`invalidParams` names
+  `--key-id`). `orders list --limit` is sent as `pageSize` (default
+  100, at most 500; the newest orders, no next page). Keys and orders read
+  back as the GraphQL types write them (`side` `BUY`, `status` `FILLED`, an
+  unknown `status` passed through); only the order payload is protojson.
+  Refusals keep their `reason` and say what to do for the command that
+  failed: `TRADING_KEY_NOT_FOUND` (404), `TRADING_NOT_ALLOWED` (403),
+  `ORDER_REFUSED` (409), and `IDEMPOTENCY_KEY_REUSED` (422, the same key with a
+  different order). Only a refused place is told to place again (with a
+  new key); a refused preview is told to preview again, and a failed
+  cancel to read the order and never place a new one in its place. Same
+  paths in the embedded agent CLI, without `--order-file`. SDK:
+  `client.trading.keys` (`list`, `select`, `describe`, `previewOrder`,
+  `placeOrder` and `cancelOrder`, which require the key ID, `orders`,
+  `order`) and `selectTradingKey`. Agent guide:
+  `docs/agent-trading-keys.md`. Needs the gateway routes of alxd#19, which
+  are not served yet; the types are written by hand from #19 until the
+  gateway publishes them (`docs/changelogs/2026-12-09-trading-keys.md`).
+
 ## 1.3.0 (2026-12-08)
 
 ### Added
