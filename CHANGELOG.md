@@ -2,9 +2,13 @@
 
 Releases before 1.0.0 are listed under the repository's tags.
 
-## Unreleased
+## 1.4.0 (2026-12-09)
 
 ### Added
+
+- Agent help for research Theses (`#248`): documents `--track-return` /
+  `returnPreview.research` and stance `NONE` in CLI agent help and dispatch
+  guidance (`docs/changelogs/2026-12-08-research-thesis.md`).
 
 - `alva trading keys`: an agent in a scheduled task trades in alxd with the
   trading key the user authorized for that task with a passkey
