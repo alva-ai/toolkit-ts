@@ -117,7 +117,7 @@ run.
      already placed and never places a second one.
    - Use a **new idempotency key for every new order**, including an order
      you changed after a refusal. The same key with a different order is
-     refused with 409, reason `IDEMPOTENCY_KEY_REUSED`.
+     refused with 422, reason `IDEMPOTENCY_KEY_REUSED`.
    - The output is the order, with the `keyId` it was placed on. Without
      `--key-id`, `place` is refused before anything is sent.
 
@@ -174,13 +174,14 @@ again with the flag fixed.
 | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `TRADING_KEY_NOT_FOUND` (404)               | This run holds no such live key: the task was never authorized, or the key was revoked, expired or is another task's. | Stop trading. Ask the user to authorize this scheduled task in the Alva web app or App.                                       |
 | `TRADING_NOT_ALLOWED` (403)                 | This run may not trade: it is not a scheduled task running as its owner (a chat, another run, or a run-as task).      | Stop; retrying does not help. Tell the user that only scheduled tasks running as their owner can trade.                       |
-| `ORDER_REFUSED` on `orders place`           | alxd refused the order: outside the key's instruments, direction, funding or expiry, or against a rule.               | Fix the order from `describe`, preview it, and place it with a new idempotency key. Do not loop retrying.                     |
-| `ORDER_REFUSED` on `orders preview`         | alxd would refuse the order. Nothing was placed.                                                                      | Fix the order from `describe` and preview again. Do not place.                                                                |
-| `ORDER_REFUSED` on `orders cancel`          | alxd refused the cancel.                                                                                              | Read the order (`orders get`): it may still be open, or already filled. Never place a new order to replace it.                |
-| `IDEMPOTENCY_KEY_REUSED` (409) on placement | The idempotency key was already used for a different order.                                                           | If you meant to retry, send the same order unchanged with that key and `--key-id`. For a new or changed order, use a new key. |
-| `IDEMPOTENCY_KEY_REUSED` (409) on cancel    | The idempotency key was already used for a different request.                                                         | Cancel with a new key (cancelling twice never takes effect twice), and read the order. Never place a new order.               |
+| `ORDER_REFUSED` (409) on `orders place`     | alxd refused the order: outside the key's instruments, direction, funding or expiry, or against a rule.               | Fix the order from `describe`, preview it, and place it with a new idempotency key. Do not loop retrying.                     |
+| `ORDER_REFUSED` (409) on `orders preview`   | alxd would refuse the order. Nothing was placed.                                                                      | Fix the order from `describe` and preview again. Do not place.                                                                |
+| `ORDER_REFUSED` (409) on `orders cancel`    | alxd refused the cancel.                                                                                              | Read the order (`orders get`): it may still be open, or already filled. Never place a new order to replace it.                |
+| `IDEMPOTENCY_KEY_REUSED` (422) on placement | The idempotency key was already used for a different order.                                                           | If you meant to retry, send the same order unchanged with that key and `--key-id`. For a new or changed order, use a new key. |
+| `IDEMPOTENCY_KEY_REUSED` (422) on cancel    | The idempotency key was already used for a different request.                                                         | Cancel with a new key (cancelling twice never takes effect twice), and read the order. Never place a new order.               |
 
-`ORDER_REFUSED` takes the HTTP status of alxd's code.
+`ORDER_REFUSED` is 409 for alxd's `PermissionDenied` and `FailedPrecondition`
+(while alxd's `InvalidArgument` is a plain 400 without a reason).
 
 Act on `reason`, not on the status. The message says what to do for the
 command that failed: after any failed cancel it says to read the order and

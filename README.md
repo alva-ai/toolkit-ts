@@ -761,7 +761,7 @@ are. `place` and `cancel` require `--idempotency-key`, best a decision ID
 the agent generates and saves before placing (or the run's ID plus the
 order's index): reuse it only to retry that exact order (the retry returns
 that order and never places a second one), and use a new key for every new
-order; the same key with a different order is refused (409,
+order; the same key with a different order is refused (422,
 `IDEMPOTENCY_KEY_REUSED`). alxd dedupes per trading key, so `place` and
 `cancel` also require `--key-id` and never pick a key: the agent takes the
 key ID from `describe` (`key.id`), saves it with the idempotency key, and
@@ -785,7 +785,7 @@ failed: `TRADING_KEY_NOT_FOUND` (404: ask the user to authorize this task in
 the Alva web app or App), `TRADING_NOT_ALLOWED` (403: this run may not
 trade), `ORDER_REFUSED` (place: fix the order and place it with a new key;
 preview: fix it and preview again, do not place; cancel: read the order and
-never place a new one in its place), `IDEMPOTENCY_KEY_REUSED` (409: a new
+never place a new one in its place), `IDEMPOTENCY_KEY_REUSED` (422: a new
 order needs a new key).
 
 The SDK equivalents are on `client.trading.keys`: `list()`, `select()`,

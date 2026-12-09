@@ -81,7 +81,7 @@ expiresAt}`): no key is `NOT_FOUND`/`TRADING_KEY_NOT_FOUND`, no key of the
   running as its owner can trade), `ORDER_REFUSED` (place: fix the order
   and place it with a new key; preview: fix it and preview again, do not
   place; cancel: see below; a read: nothing changed),
-  `IDEMPOTENCY_KEY_REUSED` (409, place: a new or changed order needs a new
+  `IDEMPOTENCY_KEY_REUSED` (422, place: a new or changed order needs a new
   key; cancel: cancel with a new key). Only place is ever told to place;
   the guide's refusal table has one row per command for `ORDER_REFUSED`.
   Every refusal of a cancel, whatever the reason, adds: never place a new
@@ -124,11 +124,17 @@ them, and the code follows:
    with no next page in v1.
 5. Cancel is `Trades()` + `Recomputable()` with `Idempotency-Key` required;
    cancelling again returns the order's current state.
-6. The same Idempotency-Key with a different order is 409,
-   `IDEMPOTENCY_KEY_REUSED`.
+6. The same Idempotency-Key with a different order is 422,
+   `IDEMPOTENCY_KEY_REUSED` (matched by `reason`, not status).
 7. Preview is `Safe()`; the gateway ignores its Idempotency-Key.
 8. `TRADING_KEY_NOT_FOUND` 404, `TRADING_NOT_ALLOWED` 403, `ORDER_REFUSED`
-   by alxd's code mapping, `IDEMPOTENCY_KEY_REUSED` 409.
+   409 (`PermissionDenied`/`FailedPrecondition`; `InvalidArgument` is plain
+   400), `IDEMPOTENCY_KEY_REUSED` 422.
+9. Aligned to `alva-gateway#1632` `openapi.json`: `TradingKeyDescription`
+   carries top-level `id` (equals `key.id`), `TradingKey` carries
+   `sellQuantities`, `TradingHolderType` includes `UNKNOWN`, and nullable
+   fields (`externalAccount`, `reason`, `oneOf`, decimals/timestamps) are
+   typed `| null`.
 
 #19 then settled the shapes the second commit still assumed:
 

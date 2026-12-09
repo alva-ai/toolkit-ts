@@ -639,7 +639,7 @@ describe('alva trading keys', () => {
   it('says a reused idempotency key needs a new key for a new order', async () => {
     fake({
       [`POST /me/trading-keys/${KEY}/orders`]: () =>
-        problem(409, 'CONFLICT', {
+        problem(422, 'UNPROCESSABLE_CONTENT', {
           reason: 'IDEMPOTENCY_KEY_REUSED',
           detail: 'idempotency_key k-1 was used for a different order',
         }),
@@ -661,7 +661,7 @@ describe('alva trading keys', () => {
         'k-1',
       ])
     ).rejects.toMatchObject({
-      status: 409,
+      status: 422,
       reason: 'IDEMPOTENCY_KEY_REUSED',
       message: expect.stringMatching(
         /k-1 was used for a different order.*use a new idempotency key/

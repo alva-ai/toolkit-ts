@@ -218,6 +218,7 @@ export {
   type TradingOrderSchema,
   type TradingOrderSide,
   type TradingOrderStatus,
+  type TradingPairQuantity,
   type TradingTypedOrder,
   type TradingTypedOrderCase,
 } from './resources/tradingKeys.js';

@@ -43,6 +43,7 @@ export function tradingKey(overrides: Partial<TradingKey> = {}): TradingKey {
     fundedUsd: '500',
     cash: '500',
     reservedUsd: '0',
+    sellQuantities: [],
     expiresAt: '2026-12-31T00:00:00Z',
     revokedAt: null,
     positions: [
@@ -59,6 +60,7 @@ export function tradingKey(overrides: Partial<TradingKey> = {}): TradingKey {
 
 export function description(): TradingKeyDescription {
   return {
+    id: KEY,
     key: tradingKey(),
     availableUsd: '500',
     accounts: [
@@ -67,7 +69,7 @@ export function description(): TradingKeyDescription {
         venue: 'okx',
         externalAccount: 'main',
         tradable: true,
-        reason: '',
+        reason: null,
         orders: [
           {
             product: 'spot',
@@ -79,7 +81,7 @@ export function description(): TradingKeyDescription {
                 type: 'string',
                 values: [],
                 required: true,
-                oneOf: '',
+                oneOf: null,
                 role: 'order',
                 help: 'canonical pair to trade',
               },
@@ -88,7 +90,7 @@ export function description(): TradingKeyDescription {
                 type: 'enum',
                 values: ['ORDER_TYPE_MARKET', 'ORDER_TYPE_LIMIT'],
                 required: true,
-                oneOf: '',
+                oneOf: null,
                 role: 'order',
                 help: 'order type',
               },

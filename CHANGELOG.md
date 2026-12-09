@@ -37,7 +37,7 @@ Releases before 1.0.0 are listed under the repository's tags.
   unknown `status` passed through); only the order payload is protojson.
   Refusals keep their `reason` and say what to do for the command that
   failed: `TRADING_KEY_NOT_FOUND` (404), `TRADING_NOT_ALLOWED` (403),
-  `ORDER_REFUSED`, and `IDEMPOTENCY_KEY_REUSED` (409, the same key with a
+  `ORDER_REFUSED` (409), and `IDEMPOTENCY_KEY_REUSED` (422, the same key with a
   different order). Only a refused place is told to place again (with a
   new key); a refused preview is told to preview again, and a failed
   cancel to read the order and never place a new one in its place. Same

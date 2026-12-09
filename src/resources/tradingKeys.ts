@@ -43,17 +43,27 @@ export interface TradingKey {
   /** BUY_SELL, or SELL_ONLY (it may only sell what it holds). */
   direction: TradingDirection;
   /** Cumulative funding, USD (a decimal string). */
-  fundedUsd: string;
+  fundedUsd: string | null;
   /** The key's virtual cash, USD. */
-  cash: string;
+  cash: string | null;
   /** Cash held by open orders, USD. */
-  reservedUsd: string;
+  reservedUsd: string | null;
+  /** Remaining sell quantities per pair for sell-only keys. */
+  sellQuantities: TradingPairQuantity[];
   /** When the key stops working (RFC 3339). */
-  expiresAt: string;
+  expiresAt: string | null;
   /** When the user revoked the key (RFC 3339); a run only sees live keys. */
   revokedAt?: string | null;
   /** What the key holds. */
   positions: TradingKeyPosition[];
+}
+
+/** A pair and its decimal quantity (OpenAPI's PairQuantity). */
+export interface TradingPairQuantity {
+  /** Alva canonical pair. */
+  pair: string;
+  /** Quantity (a decimal string). */
+  quantity: string | null;
 }
 
 /** An instrument kind a key may trade (GraphQL's TradingInstrumentKind). */
@@ -72,6 +82,7 @@ export type TradingHolderType =
   | 'ALVA_AGENT'
   | 'CONVERSATION'
   | 'EXTERNAL'
+  | 'UNKNOWN'
   | (string & {});
 
 /** Who holds a trading key (GraphQL's TradingHolder). */
@@ -79,9 +90,9 @@ export interface TradingHolder {
   /** ALVA_AGENT for a scheduled task. */
   type: TradingHolderType;
   /** The holder as signed documents name it, such as cronjob.42; null for EXTERNAL. */
-  ref?: string | null;
+  ref: string | null;
   /** The Automation's Node ID, when the holder is an automation (a scheduled task). */
-  automationId?: string | null;
+  automationId: string | null;
 }
 
 /** What a key holds in one pair of one account (GraphQL's TradingKeyPosition). */
@@ -91,9 +102,9 @@ export interface TradingKeyPosition {
   /** Alva canonical pair. */
   pair: string;
   /** Signed quantity (a decimal string). */
-  quantity: string;
+  quantity: string | null;
   /** Average entry price. */
-  averagePrice: string;
+  averagePrice: string | null;
 }
 
 /** The live keys this run holds: one page (`nextPageToken` is always empty). */
@@ -105,9 +116,11 @@ export type TradingKeyList = Page<TradingKey>;
  * accepts there, with the fields and values its policy leaves.
  */
 export interface TradingKeyDescription {
+  /** The key's Node ID (equals `key.id`). */
+  id: string;
   key: TradingKey;
   /** USD the key can spend now (cash less reservedUsd). */
-  availableUsd: string;
+  availableUsd: string | null;
   accounts: TradingKeyAccount[];
   /** Rules every order follows, in words. */
   rules: string[];
@@ -119,12 +132,12 @@ export interface TradingKeyAccount {
   accountId: string;
   /** The account's venue, such as okx or alpaca. */
   venue: string;
-  /** The account at the venue. */
-  externalAccount: string;
+  /** The account at the venue, or null when unset. */
+  externalAccount: string | null;
   /** Whether the account can trade now. */
   tradable: boolean;
-  /** Why it cannot, when it cannot. */
-  reason: string;
+  /** Why it cannot, when it cannot; null when tradable. */
+  reason: string | null;
   /** The typed orders the key may place here, by product. */
   orders: TradingOrderSchema[];
 }
@@ -154,8 +167,8 @@ export interface TradingOrderField {
   values: string[];
   /** The order is refused without it. */
   required: boolean;
-  /** Fields of one group exclude each other; one of them is required. */
-  oneOf: string;
+  /** Fields of one group exclude each other; one of them is required. Null when not in a group. */
+  oneOf: string | null;
   /** order, size, effect or execution. */
   role: string;
   /** One line of help. */
@@ -202,11 +215,11 @@ export interface TradingOrderPreview {
   /** Whether the order would open or close exposure. */
   effect: TradingOrderEffect;
   /** Quantity in instrument units ("0" for money-sized orders). */
-  quantity: string;
+  quantity: string | null;
   /** USD the order would hold while it can open exposure. */
-  reserveUsd: string;
+  reserveUsd: string | null;
   /** USD the key has available now. */
-  availableUsd: string;
+  availableUsd: string | null;
   /** The order as alxd would send it (sales made reduce-only, the account set). */
   order: TradingTypedOrder;
 }
@@ -248,17 +261,17 @@ export interface TradingOrder {
   side: TradingOrderSide;
   effect: TradingOrderEffect;
   /** Quantity in instrument units ("0" for money-sized orders). */
-  quantity: string;
+  quantity: string | null;
   /** Quantity filled so far. */
-  filledQuantity: string;
+  filledQuantity: string | null;
   /** Filled notional in price units. */
-  filledNotional: string;
+  filledNotional: string | null;
   /** Where the order is; may be a value TradingOrderStatus does not list. */
   status: TradingOrderStatus;
   /** Why the order failed, if it did. */
   error?: string | null;
   /** When alxd recorded the order (RFC 3339). */
-  createdAt: string;
+  createdAt: string | null;
   /** The order as alxd sent it (with its account set), in protojson. */
   request: TradingTypedOrder;
 }
@@ -276,7 +289,7 @@ export interface TradingKeyWriteOptions {
    * Idempotency-Key of the placement or cancellation (required). Reuse it to
    * retry the same intended order: a retry returns the same order and never
    * places a second one. Use a new key for each new order; the same key with
-   * a different order is refused (409, reason IDEMPOTENCY_KEY_REUSED).
+   * a different order is refused (422, reason IDEMPOTENCY_KEY_REUSED).
    */
   idempotencyKey: string;
 }
@@ -443,7 +456,7 @@ function requireKeyId(keyId: unknown, what: string): string {
 function candidate(key: TradingKey): {
   id: string;
   accounts: string[];
-  expiresAt: string;
+  expiresAt: string | null;
 } {
   return { id: key.id, accounts: key.accounts, expiresAt: key.expiresAt };
 }
@@ -452,7 +465,7 @@ function candidateText(keys: readonly TradingKey[]): string {
   return keys
     .map(
       (k) =>
-        `${k.id} (accounts ${k.accounts.join(', ') || 'none'}; expires ${k.expiresAt})`
+        `${k.id} (accounts ${k.accounts.join(', ') || 'none'}; expires ${k.expiresAt ?? 'unknown'})`
     )
     .join('; ');
 }
@@ -512,8 +525,8 @@ export function selectTradingKey(
  * these: any other caller is refused with TRADING_NOT_ALLOWED. alxd checks
  * every order against the key's accounts, instruments, direction, funding
  * and expiry; describe() says what the key may trade. Errors with reason
- * TRADING_KEY_NOT_FOUND (404), TRADING_NOT_ALLOWED (403), ORDER_REFUSED and
- * IDEMPOTENCY_KEY_REUSED (409) say what they mean for the call that failed
+ * TRADING_KEY_NOT_FOUND (404), TRADING_NOT_ALLOWED (403), ORDER_REFUSED (409)
+ * and IDEMPOTENCY_KEY_REUSED (422) say what they mean for the call that failed
  * (a failed cancel says to read the order, never to place a new one) and
  * keep the gateway's detail. Every error of a call given a key, its own
  * checks included, carries the key in `details.keyId`. placeOrder and
