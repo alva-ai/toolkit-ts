@@ -26,7 +26,7 @@ Commands:
   x             Read your connected X status, following, and authored Posts
   for-you       Read your For You publications (list, theses)
   portfolio     Read connected accounts, assets, activity, and history
-  trading       Inspect controls and use Signal or Broker execution
+  trading       Inspect controls; trade via Signal, Broker or a trading key
 
 Run 'alva <command> --help' for a command tree.`;
 
@@ -465,9 +465,76 @@ Subcommands:
   risk-rules  Read the admission limits enforced by Broker and Signal
   signals     Legacy Signal subscriptions and execution
   broker      Venue-native reads and order execution
+  keys        Trade with the key the user authorized for this scheduled task
 
-Every account flag, broker --account-id included, takes the BrokerAccount ID
-'trading accounts' lists.`,
+Every account flag of accounts, signals and broker (broker --account-id
+included) takes the BrokerAccount ID 'trading accounts' lists; trading keys
+take the TradingAccount IDs 'trading keys describe' lists.`,
+
+  'trading keys': `Usage: alva trading keys <subcommand>
+
+Trade in alxd with a trading key: what the user authorized with a passkey for
+this scheduled task (accounts, instruments, direction, funding, expiry). alxd
+enforces it on every order. Only a scheduled task running as its owner can
+trade; run-as tasks and other runs get TRADING_NOT_ALLOWED.
+
+Subcommands:
+  list       The live keys this run holds
+  describe   What a key may trade: limits, availableUsd, each account's
+             order fields and values (orders[].fields), and rules
+  orders     preview|place|list|get|cancel
+
+Workflow: list -> describe -> orders preview -> orders place (with a stable
+--idempotency-key) -> orders get. Build the order only from describe: one
+member named by the account's typedOrderField, holding only the fields and
+values describe lists (decimals as strings). Never add a field describe
+does not list.
+
+--key-id may be omitted when this run holds one key, or one key covers
+--account-id; otherwise the command fails and lists the candidates (id,
+accounts, expiry). Nothing is remembered between commands.
+
+Refusals (error.reason): TRADING_KEY_NOT_FOUND, no such live key: ask the
+user to authorize this task in the Alva web app; TRADING_NOT_ALLOWED, this
+run may not trade: tell the user; ORDER_REFUSED, alxd refused the order (its
+message says why): fit the order to describe and use a new idempotency key.`,
+
+  'trading keys orders': `Usage: alva trading keys orders <subcommand>
+
+Subcommands:
+  preview   Run an order through admission; nothing is placed or recorded
+  place     Place an order (--idempotency-key required)
+  list      The key's recent orders, newest first (--limit 1-500)
+  get       One order (--order-id)
+  cancel    Cancel one order (--order-id, --idempotency-key required)
+
+preview and place take --account-id <TradingAccount ID> and --order <json>,
+one typed order such as {"okxSpot": {...}}. Every subcommand takes --key-id
+<id> when this run holds several keys.
+
+--idempotency-key: reuse the same key when retrying the same intended order
+(after a timeout or an unclear result): the retry returns that order and
+never places a second one. Use a new key for every new order; the same key
+with a different order is refused.`,
+
+  'trading keys orders place': `Usage: alva trading keys orders place --account-id <id> --order <json> --idempotency-key <key> [--key-id <id>]
+
+Places one typed order with the trading key; alxd admits it against the key's
+limits and sends it once per idempotency key. Preview it first.
+
+Options:
+  --account-id <id>         The TradingAccount (a key's account in describe)
+  --order <json>            One typed order: {"<typedOrderField>": {fields}},
+                            only the fields and values describe lists,
+                            decimals as strings
+  --idempotency-key <key>   Required. Reuse it when retrying the same intended
+                            order: the retry returns that order and never
+                            places a second one. Use a new key for every new
+                            order; the same key with a different order is
+                            refused. Derive it from the decision (task, date,
+                            pair, side) or save it before placing.
+  --key-id <id>             The key, when this run holds several
+  --help`,
 
   'trading signals': `Usage: alva trading signals <subcommand>
 

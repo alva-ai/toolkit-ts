@@ -4130,6 +4130,7 @@ describe('help-text drift guard', () => {
       'unsubscribe',
       'execute',
       'update-risk-rules',
+      'keys',
     ],
     auth: ['login'],
   };

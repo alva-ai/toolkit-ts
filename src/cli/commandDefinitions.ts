@@ -676,6 +676,27 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
       'max-daily-orders-enabled',
     ],
   }),
+  // Hosted trading in alxd with a key the user authorized for a scheduled
+  // task (alva-ai/alxd#19). The embedded catalog has the same paths.
+  command('trading keys'),
+  command('trading keys list'),
+  command('trading keys describe', { values: ['key-id', 'account-id'] }),
+  command('trading keys orders'),
+  command('trading keys orders preview', {
+    values: ['key-id', 'account-id', 'order', 'order-file'],
+  }),
+  command('trading keys orders place', {
+    values: ['key-id', 'account-id', 'order', 'order-file', 'idempotency-key'],
+  }),
+  command('trading keys orders list', {
+    values: ['key-id', 'account-id', 'limit'],
+  }),
+  command('trading keys orders get', {
+    values: ['key-id', 'account-id', 'order-id'],
+  }),
+  command('trading keys orders cancel', {
+    values: ['key-id', 'account-id', 'order-id', 'idempotency-key'],
+  }),
 
   command('broker', { passthrough: true }),
 ];

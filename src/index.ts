@@ -194,6 +194,27 @@ export { XResource } from './resources/x.js';
 
 export type { TradeOptions } from './resources/trading.js';
 export {
+  selectTradingKey,
+  TradingKeysResource,
+  type TradingKey,
+  type TradingKeyAccount,
+  type TradingKeyDescription,
+  type TradingKeyList,
+  type TradingKeyPosition,
+  type TradingKeySelection,
+  type TradingKeyWriteOptions,
+  type TradingOrder,
+  type TradingOrderField,
+  type TradingOrderFields,
+  type TradingOrderList,
+  type TradingOrderListQuery,
+  type TradingOrderPreview,
+  type TradingOrderRequest,
+  type TradingOrderSchema,
+  type TradingTypedOrder,
+  type TradingTypedOrderCase,
+} from './resources/tradingKeys.js';
+export {
   V1TradingResource,
   type SubscribeExecutingLatestParams,
   type TradingSubscription,

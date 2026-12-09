@@ -1,5 +1,6 @@
 import type { AlvaClient } from '../client.js';
 import { v2Path, type Schema, type V2Query } from '../platformApi.js';
+import { TradingKeysResource } from './tradingKeys.js';
 
 export interface TradeOptions {
   /**
@@ -11,10 +12,16 @@ export interface TradeOptions {
 
 /**
  * Orders, copy trading and risk rules of the caller's trex trading accounts.
- * Accounts and holdings are client.portfolio's.
+ * Accounts and holdings are client.portfolio's. `keys` trades in alxd with
+ * a key the user authorized for a scheduled task.
  */
 export class TradingResource {
-  constructor(private client: AlvaClient) {}
+  /** Trading with a key the user authorized for this scheduled task (alxd). */
+  readonly keys: TradingKeysResource;
+
+  constructor(private client: AlvaClient) {
+    this.keys = new TradingKeysResource(client);
+  }
 
   async orders(
     accountId: string,

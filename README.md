@@ -502,7 +502,7 @@ const response = await udf.call('analyze', { ticker: 'AAPL' });
 | `client.notificationPreferences`   | `get()`, `update()`                                                                                                                                                                                                                                                                                     |
 | `client.channelGroupSubscriptions` | `groupChat()`, `subscribe()`, `unsubscribe()`, `getGroupChatHistory()`                                                                                                                                                                                                                                  |
 | `client.portfolio`                 | `accounts()`, `snapshot()`, `activities()`                                                                                                                                                                                                                                                              |
-| `client.trading`                   | `orders()`, `placeOrders()`, `subscriptions()`, `subscribe()`, `unsubscribe()`, `equity()`, `riskRules()`, `updateRiskRules()`                                                                                                                                                                          |
+| `client.trading`                   | `orders()`, `placeOrders()`, `subscriptions()`, `subscribe()`, `unsubscribe()`, `equity()`, `riskRules()`, `updateRiskRules()`, `keys.list()`, `keys.select()`, `keys.describe()`, `keys.previewOrder()`, `keys.placeOrder()`, `keys.orders()`, `keys.order()`, `keys.cancelOrder()`                    |
 | `client.credits`                   | `wallet()`, `entries()`                                                                                                                                                                                                                                                                                 |
 | `client.functions`                 | `register()`, `list()`, `delete()`, `invoke()`, `getAllowance()`, `listAllowances()`, `createAllowance()`, `revokeAllowance()`                                                                                                                                                                          |
 | `client.arraysJwt`                 | `ensure()`, `status()`                                                                                                                                                                                                                                                                                  |
@@ -636,6 +636,9 @@ alva trading-pairs search --symbol <ticker> [--market <market>] [--instrument-ty
 alva trading-pairs resolve --pair <trading-pair> [--json]
 alva trading-pairs resolve --symbol <ticker> [--market <market>] [--instrument-type <type>] [--underlying-type <type>] [--quote <quote>] [--json]
 alva trading <accounts|portfolio|orders|subscriptions|equity-history|risk-rules|subscribe|unsubscribe|execute|update-risk-rules>
+alva trading keys <list|describe> [--key-id <id>] [--account-id <TradingAccount ID>]   # in a scheduled task
+alva trading keys orders <preview|place> --account-id <TradingAccount ID> (--order <json> | --order-file <path>) [--idempotency-key <key>] [--key-id <id>]
+alva trading keys orders <list|get|cancel> [--limit <1-500>] [--order-id <id>] [--idempotency-key <key>] [--key-id <id>]
 alva markets watchlist <add|remove> --tickers <A,B:crypto> [--kind <stock|etf|crypto>]
 alva markets watchlist list [--limit <1-100>] [--cursor <nextPageToken>]
 alva people search --query <text> [--kind <user|person>] [--limit <1-50>]
@@ -721,3 +724,52 @@ the user removed earlier. Profiles are `USER` (Alva user) or `PERSON`
 terminal CLI and the embedded agent use the same `alva markets watchlist ...`
 and `alva people ...` paths; the embedded agent needs a Toolkit Dispatch
 artifact that includes these commands.
+
+### Trading with a trading key (scheduled tasks)
+
+An Alva agent running in a scheduled task can trade with a trading key: what
+the user authorized with a passkey for that task in the Alva web app (its
+accounts, instruments, direction, funding and expiry). Orders go to alxd,
+Alva's secure trading zone, which holds the exchange credentials and checks
+every order against the key; the gateway only authenticates the run and
+forwards. Only a scheduled task that runs as its owner can trade: other runs
+and run-as tasks are refused with `TRADING_NOT_ALLOWED`.
+
+```sh
+alva trading keys list
+alva trading keys describe
+alva trading keys orders preview --account-id <TradingAccount ID> --order '{"okxSpot":{...}}'
+alva trading keys orders place --account-id <TradingAccount ID> --order '{"okxSpot":{...}}' --idempotency-key <key>
+alva trading keys orders get --order-id <order ID>
+alva trading keys orders list --limit 20
+alva trading keys orders cancel --order-id <order ID> --idempotency-key <key>
+```
+
+`describe` says what the key may trade: its limits and `availableUsd`, and
+for each account the typed orders alxd accepts, with their fields, the enum
+values allowed and which are required. An order (`--order` JSON, or
+`--order-file` in the terminal) is one typed order, a JSON object with one
+member named by the account's `typedOrderField`, holding only fields
+`describe` lists. `place` and `cancel` require `--idempotency-key`: reuse the
+same key to retry the same intended order (the retry returns that order and
+never places a second one), and use a new key for every new order.
+
+Without `--key-id`, a command uses the run's only key, or among several the
+only one covering `--account-id`; otherwise it fails and lists the
+candidates (`details.candidates`: id, accounts, expiry). Nothing is
+remembered between commands. Errors keep the gateway's `reason`, and the
+message says what to do: `TRADING_KEY_NOT_FOUND` (ask the user to authorize
+this task in the Alva web app), `TRADING_NOT_ALLOWED` (this run may not
+trade), `ORDER_REFUSED` (alxd's reason for refusing the order).
+
+The SDK equivalents are on `client.trading.keys`: `list()`, `select()`,
+`describe()`, `previewOrder()`, `placeOrder()` (`idempotencyKey` required),
+`orders()`, `order()` and `cancelOrder()`. IDs are opaque Node IDs. The
+agent-facing workflow, order rules and refusals are in
+[docs/agent-trading-keys.md](docs/agent-trading-keys.md). The commands are in
+both the terminal and the embedded agent CLI (without `--order-file`); the
+embedded agent needs a Toolkit Dispatch artifact that includes them.
+
+The routes (alva-ai/alxd#19) are not served yet; until the gateway publishes
+them in its OpenAPI document, the SDK's trading-key types are written by hand
+from alxd's proto.

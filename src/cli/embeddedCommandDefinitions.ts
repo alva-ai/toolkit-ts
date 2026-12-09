@@ -630,4 +630,25 @@ export const EMBEDDED_COMMAND_DEFINITIONS: readonly EmbeddedCommandDefinition[] 
       'signal-execute'
     ),
     route('trading broker', 'broker', { passthrough: true }),
+    // Hosted trading in alxd with a key the user authorized for a scheduled
+    // task (alva-ai/alxd#19); the terminal paths, without --order-file.
+    route('trading keys list', 'trading keys list'),
+    route('trading keys describe', 'trading keys describe', {
+      values: ['key-id', 'account-id'],
+    }),
+    route('trading keys orders preview', 'trading keys orders preview', {
+      values: ['key-id', 'account-id', 'order'],
+    }),
+    route('trading keys orders place', 'trading keys orders place', {
+      values: ['key-id', 'account-id', 'order', 'idempotency-key'],
+    }),
+    route('trading keys orders list', 'trading keys orders list', {
+      values: ['key-id', 'account-id', 'limit'],
+    }),
+    route('trading keys orders get', 'trading keys orders get', {
+      values: ['key-id', 'account-id', 'order-id'],
+    }),
+    route('trading keys orders cancel', 'trading keys orders cancel', {
+      values: ['key-id', 'account-id', 'order-id', 'idempotency-key'],
+    }),
   ];

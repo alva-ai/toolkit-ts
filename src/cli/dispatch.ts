@@ -2,7 +2,16 @@ import type { FeedDeliveryQuery } from '../resources/notifications.js';
 import type { ListThesesParams } from '../resources/theses.js';
 import { AlvaClient, DEFAULT_ARRAYS_BASE_URL } from '../client.js';
 import { AlvaError, CliUsageError } from '../error.js';
-import { DECIMAL_PATTERN, type Schema, type V2Query } from '../platformApi.js';
+import {
+  DECIMAL_PATTERN,
+  idempotencyKeyHeader,
+  type Schema,
+  type V2Query,
+} from '../platformApi.js';
+import type {
+  TradingOrderRequest,
+  TradingTypedOrder,
+} from '../resources/tradingKeys.js';
 import { allPages } from './pages.js';
 import { parseTickers, resolveTickers } from './watchlist.js';
 import { optionalRfc3339Flag } from './timeFlags.js';
@@ -138,7 +147,7 @@ Commands:
   markets     Company context and the ticker watchlist (narrative, earnings, watchlist list|add|remove)
   people      Search, follow, and unfollow Alva users and curated people (search, follows list|follow|unfollow)
   trading-pairs  Discover and strictly verify canonical trading pairs (search, resolve)
-  trading     Trading operations (accounts, portfolio, orders, subscriptions, equity-history, risk-rules, subscribe, unsubscribe, execute, update-risk-rules)
+  trading     Trading operations (accounts, portfolio, orders, subscriptions, equity-history, risk-rules, subscribe, unsubscribe, execute, update-risk-rules, keys)
   broker      Agentic order execution — venue-native passthrough to trex (quote, order, balance, positions, ...; --account-id names the account; run 'alva broker describe')
   auth        Authentication (login)
   arrays      Arrays backend operations (token ensure, token status)
@@ -1635,8 +1644,9 @@ must keep their stored full pair symbol instead of being resolved again.`,
   trading: `Usage: alva trading <subcommand> [options]
 
 Manage trading accounts, orders, subscriptions, and risk rules. Results are
-the /api/v2 shapes; every account flag takes the BrokerAccount ID
-'alva trading accounts' lists (broker_account_0…).
+the /api/v2 shapes; the account flag of these subcommands takes the
+BrokerAccount ID 'alva trading accounts' lists (broker_account_0…). 'keys'
+trades in alxd with a key the user authorized for a scheduled task (below).
 
 Subcommands:
   accounts             List the accounts that trade (not read-only; a page)
@@ -1649,6 +1659,7 @@ Subcommands:
   unsubscribe          Stop a trade subscription
   execute              Place an order instruction on an account
   update-risk-rules    Replace the risk rules it names
+  keys                 Trade with a trading key (list, describe, orders)
 
 Portfolio/Orders/Subscriptions/Equity-history flags:
   --account-id <id>    Account ID from 'alva trading accounts' (required)
@@ -1713,7 +1724,59 @@ Examples:
   alva trading unsubscribe --subscription-id trade_subscription_0abc
   alva trading execute --account-id broker_account_0abc --instruction '{"type":"ALLOCATE","weights":[{"symbol":"BINANCE_PERP_BTC_USDT","weight":"0.1"}]}' --dry-run
   alva trading update-risk-rules --max-single-order-value 10000 --max-single-order-enabled true --max-daily-turnover-value 50000 --max-daily-turnover-enabled true --max-daily-orders-value 100 --max-daily-orders-enabled true
-  alva trading update-risk-rules --max-daily-orders-value 50 --max-daily-orders-enabled true`,
+  alva trading update-risk-rules --max-daily-orders-value 50 --max-daily-orders-enabled true
+
+Trading keys (hosted trading in alxd):
+  A key is what the user authorized with a passkey for one scheduled task:
+  its accounts, instruments, direction, funding and expiry. alxd enforces it
+  on every order. Only a scheduled task that runs as its owner can use one
+  (TRADING_NOT_ALLOWED otherwise; run-as tasks cannot trade). IDs are opaque
+  Node IDs; --account-id here takes the TradingAccount ID 'keys describe'
+  lists, not a BrokerAccount ID.
+
+  keys list                 The live keys this run holds (a page)
+  keys describe             What a key may trade: limits, availableUsd, each
+                            account's order fields and values, and rules
+  keys orders preview       Run an order through admission; nothing is placed
+  keys orders place         Place an order
+  keys orders list          The key's recent orders, newest first
+  keys orders get           One order of the key
+  keys orders cancel        Cancel one of the key's orders
+
+  --key-id <id>             The key; may be omitted when this run holds one
+                            key, or when one key covers --account-id. Else
+                            the command fails and lists the candidates (id,
+                            accounts, expiry). Nothing is remembered.
+  --account-id <id>         The TradingAccount to trade (required by preview
+                            and place); elsewhere it only picks the key
+  --order <json>            One typed order: a JSON object with one member,
+                            the typedOrderField describe lists for the account
+                            (for example {"okxSpot": {...}}), holding only the
+                            fields describe lists, decimals as strings
+  --order-file <path>       Read the order JSON from a local file instead
+  --idempotency-key <key>   Required by place and cancel. Reuse the same key
+                            when retrying the same intended order (after a
+                            timeout or an unclear result): the retry returns
+                            that order and never places a second one. Use a
+                            new key for every new order; the same key with a
+                            different order is refused. 1-255 printable ASCII
+                            characters; derive it from the decision (task,
+                            date, pair, side), or save it before placing.
+  --order-id <id>           get, cancel: the order's ID
+  --limit <1-500>           list: at most this many orders (default 100)
+
+  Refusals (error.reason): TRADING_KEY_NOT_FOUND, this run holds no such live
+  key (ask the user to authorize this task in the Alva web app);
+  TRADING_NOT_ALLOWED, this run may not trade; ORDER_REFUSED, alxd refused
+  the order (its message says why: fit the order to describe and use a new
+  --idempotency-key).
+
+  alva trading keys list
+  alva trading keys describe
+  alva trading keys orders preview --account-id <TradingAccount ID> --order '{"okxSpot":{"pair":"OKX_SPOT_BTC_USDT","side":"buy","type":"limit","baseQty":"0.001","price":"60000"}}'
+  alva trading keys orders place --account-id <TradingAccount ID> --order-file order.json --idempotency-key btc-dca-2026-12-09
+  alva trading keys orders get --order-id <order ID>
+  alva trading keys orders cancel --order-id <order ID> --idempotency-key cancel-btc-dca-2026-12-09`,
 
   arrays: `Usage: alva arrays token <subcommand>
 
@@ -3364,6 +3427,146 @@ const TRADING_MODES: Schema<'BrokerAccountMode'>[] = [
   'LIVE_TRADING',
   'BROKER_CONFIRMATION',
 ];
+
+/** An optional opaque ID flag: absent, or present and not blank. */
+function optionalIdFlag(
+  flags: Record<string, string>,
+  name: string,
+  command: string
+): string | undefined {
+  return flags[name] === undefined
+    ? undefined
+    : requireIdFlag(flags, name, command);
+}
+
+function isJsonObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * The typed order of --order or --order-file: a JSON object with exactly one
+ * member, alxd's TypedOrder case (okxSpot, alpacaEquity, ...), whose value is
+ * an object. Only this shape (and that numbers are safe) is checked here;
+ * alxd checks the fields against the key.
+ */
+function tradingOrderFlag(
+  flags: Record<string, string>,
+  command: string,
+  deps?: DispatchRuntimeDeps
+): TradingTypedOrder {
+  const given = (['order', 'order-file'] as const).filter(
+    (name) => flags[name] !== undefined
+  );
+  if (given.length !== 1) {
+    throw new CliUsageError(
+      `'${command}' takes exactly one of --order or --order-file`,
+      'trading'
+    );
+  }
+  const flag = given[0]!;
+  const raw =
+    flag === 'order'
+      ? flags.order!
+      : readLocalTextFile(flags['order-file']!, command, '--order-file', deps);
+  let order: unknown;
+  try {
+    order = JSON.parse(raw);
+  } catch {
+    throw new CliUsageError(
+      `--${flag} must be valid JSON for '${command}'`,
+      'trading'
+    );
+  }
+  const cases = isJsonObject(order) ? Object.keys(order) : [];
+  if (
+    !isJsonObject(order) ||
+    cases.length !== 1 ||
+    !isJsonObject(order[cases[0]!])
+  ) {
+    throw new CliUsageError(
+      `--${flag} must be one typed order for '${command}': a JSON object with one member, the typedOrderField 'alva trading keys describe' lists for the account, holding the order's fields, such as {"okxSpot": {"pair": "OKX_SPOT_BTC_USDT", ...}}`,
+      'trading'
+    );
+  }
+  try {
+    validateSerializedArgs(raw);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new CliUsageError(
+      `--${flag} for '${command}': ${message.replace(/^args /, 'the order ')}`,
+      'trading'
+    );
+  }
+  return order as TradingTypedOrder;
+}
+
+/**
+ * `trading keys ...`: hosted trading in alxd with a key the user authorized
+ * for a scheduled task (alva-ai/alxd#19). Every flag is checked before the
+ * first request; then a command without --key-id picks the key
+ * (client.trading.keys.select): the run's only key, or the only one covering
+ * --account-id. Nothing is remembered between commands.
+ */
+async function dispatchTradingKeys(
+  client: AlvaClient,
+  path: readonly string[],
+  flags: Record<string, string>,
+  deps?: DispatchRuntimeDeps
+): Promise<unknown> {
+  const [noun, leaf] = path;
+  if (noun === undefined || (noun === 'orders' && leaf === undefined)) {
+    return { _help: true, text: COMMAND_HELP.trading };
+  }
+  const command = ['trading', 'keys', ...path].join(' ');
+  const keys = client.trading.keys;
+  const selection = {
+    keyId: optionalIdFlag(flags, 'key-id', command),
+    accountId: optionalIdFlag(flags, 'account-id', command),
+  };
+  const order = (): TradingOrderRequest => ({
+    accountId: requireIdFlag(flags, 'account-id', command),
+    order: tradingOrderFlag(flags, command, deps),
+  });
+  const idempotencyKey = (): string => {
+    const key = requireIdFlag(flags, 'idempotency-key', command);
+    idempotencyKeyHeader(key); // refuses a key the gateway would, before any request
+    return key;
+  };
+  switch (path.join(' ')) {
+    case 'list':
+      return keys.list();
+    case 'describe':
+      return keys.describe(await keys.select(selection));
+    case 'orders preview': {
+      const body = order();
+      return keys.previewOrder(await keys.select(selection), body);
+    }
+    case 'orders place': {
+      const body = order();
+      const key = idempotencyKey();
+      return keys.placeOrder(await keys.select(selection), body, {
+        idempotencyKey: key,
+      });
+    }
+    case 'orders list': {
+      const limit = optionalBoundedIntegerFlag(flags, 'limit', command, 1, 500);
+      return keys.orders(await keys.select(selection), { limit });
+    }
+    case 'orders get': {
+      const orderId = requireIdFlag(flags, 'order-id', command);
+      return keys.order(await keys.select(selection), orderId);
+    }
+    case 'orders cancel': {
+      const orderId = requireIdFlag(flags, 'order-id', command);
+      const key = idempotencyKey();
+      return keys.cancelOrder(await keys.select(selection), orderId, {
+        idempotencyKey: key,
+      });
+    }
+    default:
+      throw new CliUsageError(`Unknown subcommand: ${command}`, 'trading');
+  }
+}
 
 /** Refuses flags 1.0 removed, naming what replaces each. */
 function retiredFlags(
@@ -6518,6 +6721,13 @@ export async function executeParsedCommand(
         }
         case 'update-risk-rules':
           return client.trading.updateRiskRules(riskRulesPatch(flags));
+        case 'keys':
+          return dispatchTradingKeys(
+            client,
+            parsedCommand.path.slice(2),
+            flags,
+            deps
+          );
         default:
           throw new CliUsageError(
             `Unknown subcommand: trading ${subcommand}`,
