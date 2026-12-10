@@ -1947,10 +1947,14 @@ Other flags:
        oldest first: {items: [{thesisId, kind, automationId, cronjobId, name,
        status, pausedReason, attachedAt}], nextPageToken}. kind is AUTOMATION
        or CRONJOB; attach a cronjob that produces an automation through the
-       automation. Archiving the Thesis pauses the active ones
-       (pausedReason THESIS_ARCHIVED) and unarchiving resumes exactly those.
-       attach returns the attachment, also when it is already attached;
-       detach leaves its state as it is. At most 50. Author only.
+       automation. Archiving the Thesis pauses the running ones (pausedReason
+       THESIS_ARCHIVED), and so does pausing or deleting its Trader
+       (TRADER_PAUSED); unarchiving, or resuming or enabling the Trader,
+       resumes only the ones its own kind of pause took, and the latest
+       pause sets the reason. attach returns the attachment, also when it is
+       already attached; a target another Thesis holds is CONFLICT. detach
+       leaves it running or paused, but no longer resumed by the Thesis. At
+       most 50. Author only.
   proposals list --id <thesis-id> [--first <n>] [--cursor <nextPageToken>]
   proposals accept|decline --id <thesis-id> --proposal <proposal-id>
        Rebalance proposals, newest first: {items: [{id, state, condition,

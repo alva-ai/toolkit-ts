@@ -12214,7 +12214,7 @@ export interface components {
             nextPageToken: string | null;
         };
         /** @enum {string} */
-        ThesisAutomationPausedReason: "THESIS_ARCHIVED";
+        ThesisAutomationPausedReason: "THESIS_ARCHIVED" | "TRADER_PAUSED";
         /** @enum {string} */
         ThesisAutomationStatus: "ACTIVE" | "PAUSED" | "COMPLETED" | "UNKNOWN";
         ThesisBackfill: {

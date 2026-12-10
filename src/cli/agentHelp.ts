@@ -226,14 +226,20 @@ every time, auto trades a confident rebalance and asks for the rest, yolo
 trades every rebalance without asking. A trade publishes no Update. Setting
 manual again reverts nothing; only an Update that changes a traded position
 moves it. Author only; ask the author before changing it.
-automations list|attach|detach --id <thesis-id> [--automation <id> | --cronjob
-<id>] manages the monitors attached to the author's Thesis: automations
-(feeds) and standalone cronjobs the author owns, at most 50. Archiving the
-Thesis pauses the active ones (pausedReason THESIS_ARCHIVED) and unarchiving
-resumes exactly those; a cronjob paused by hand stays paused. Attach a
-cronjob that produces an automation through the automation. Attaching twice
-returns the same attachment; detaching leaves the target running or paused
-as it is. Author only.
+automations list --id <thesis-id> [--first <n>] [--cursor <nextPageToken>]
+lists the monitors attached to the author's Thesis, oldest first: {items,
+nextPageToken}. automations attach --id <thesis-id> (--automation <id> |
+--cronjob <id>) attaches one automation (feed) or standalone cronjob the
+author owns; automations detach takes the same flags. Exactly one target, at
+most 50 per Thesis, and one Thesis per target (another Thesis's target is
+CONFLICT). Attach a cronjob that produces an automation through the
+automation. Archiving the Thesis pauses the attached ones that are running
+(pausedReason THESIS_ARCHIVED); pausing or deleting its Trader does too
+(TRADER_PAUSED). Unarchiving resumes only THESIS_ARCHIVED ones and resuming
+or enabling the Trader only TRADER_PAUSED ones; the latest pause sets the
+reason. A cronjob paused by hand stays paused. Attaching twice returns the
+same attachment; detaching leaves the target running or paused, but no
+longer resumed by the Thesis. Author only.
 proposals list --id <thesis-id> [--first <n>] [--cursor <nextPageToken>] lists
 rebalance proposals newest first: {items, nextPageToken}. proposals
 accept|decline --id <thesis-id> --proposal <proposal-id> answers a waiting one

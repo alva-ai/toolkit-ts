@@ -181,7 +181,10 @@ export class ThesesResource {
 
   /**
    * Attaches one of the caller's automations or standalone cronjobs to one of
-   * their Theses: archiving the Thesis pauses it and unarchiving resumes it.
+   * their Theses. Archiving the Thesis, or pausing or deleting its Trader,
+   * pauses it if it is running; unarchiving, or resuming or enabling the
+   * Trader, resumes it only if the latest such pause was of that kind. A
+   * target belongs to one Thesis: another Thesis's target is CONFLICT.
    * Attaching an attached one returns the existing attachment. Author only.
    */
   async attachAutomation(
@@ -196,7 +199,8 @@ export class ThesesResource {
   }
 
   /**
-   * Detaches an automation or standalone cronjob; its state stays as it is.
+   * Detaches an automation or standalone cronjob. It stays running or
+   * paused, but the Thesis no longer resumes it.
    * Detaching one that is not attached succeeds. Author only.
    */
   async detachAutomation(

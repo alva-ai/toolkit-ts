@@ -14,11 +14,15 @@ pauses them, unarchive resumes them).
 ## 2. Behavior
 
 - **B1** `alva thesis automations list --id <thesis-id> [--first]
-  [--cursor]` prints `{items, nextPageToken}`, oldest first.
+[--cursor]` prints `{items, nextPageToken}`, oldest first.
 - **B2** `alva thesis automations attach|detach --id <thesis-id>
-  (--automation <id> | --cronjob <id>)`. Attach prints the attachment;
+(--automation <id> | --cronjob <id>)`. Attach prints the attachment;
   detach prints `{ok: true}`. Exactly one target, or a usage error before
   any request.
+- **B4** The help names the pause rule: archive, or Trader pause/delete,
+  pauses running targets (THESIS_ARCHIVED, TRADER_PAUSED); unarchive, or
+  Trader resume/enable, resumes only its own kind, and the latest pause
+  sets the reason. A target another Thesis holds is CONFLICT.
 - **B3** The commands share one path in the terminal and embedded
   catalogs (AGENTS.md); the trader's ALPI CLI gets them through the
   embedded catalog.

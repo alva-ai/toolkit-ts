@@ -13043,7 +13043,8 @@
       },
       "ThesisAutomationPausedReason": {
         "enum": [
-          "THESIS_ARCHIVED"
+          "THESIS_ARCHIVED",
+          "TRADER_PAUSED"
         ],
         "type": "string"
       },
