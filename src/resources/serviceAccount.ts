@@ -9,8 +9,9 @@ export interface ServiceAccountWriteOptions {
 /**
  * Service-account lifecycle: create a restricted run-as identity, list/delete
  * the ones you own, and grant/revoke its ALFS paths. Pass its Account ID as
- * `--run-as-service-account` on a UDF or cronjob to run it under that scoped
- * identity (billing/audit stay with you). See the service-accounts skill
+ * `--run-as-service-account` on a cronjob to run it under that scoped
+ * identity (billing/audit stay with you). Functions (UDFs) run as their
+ * caller and take no run-as account. See the service-accounts skill
  * reference. Owner-gated by the backend — an SA cannot manage SAs.
  */
 export class ServiceAccountResource {

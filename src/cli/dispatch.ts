@@ -713,10 +713,11 @@ Examples:
 
   'service-account': `Usage: alva service-account <subcommand> [options]
 
-Manage restricted run-as identities. A service account executes a UDF or
-cronjob with only the ALFS paths you grant it; billing/audit stay with you.
-Set the resulting id as --run-as-service-account on a UDF/cronjob. Opt-in:
-no run-as = run as owner. See the service-accounts skill reference.
+Manage restricted run-as identities. A service account executes a cronjob
+with only the ALFS paths you grant it; billing/audit stay with you. Set the
+resulting id as --run-as-service-account on a cronjob. Opt-in: no run-as = run
+as owner. Functions (UDFs) always run as their caller and take no run-as
+account. See the service-accounts skill reference.
 
 Subcommands:
   create     Create a service account (--name <label>)
@@ -1038,12 +1039,11 @@ Register flags:
   --params-schema-file <path> Read JSON Schema from a local file
   --allow-charges             Allow this function to charge viewer allowance
   --no-allow-charges          Explicitly register as no-charge
-  --run-as-service-account <id>  Run invocations under a service-account identity
-                              (id from "alva service-account create"); scopes file
-                              access to the SA's grants. Omit on re-register ⇒
-                              unchanged (#602)
-  --clear-run-as              Not available for functions: the platform API keeps
-                              the identity; omit both flags to leave it unchanged
+
+A function runs as its caller, never as its author or a service account:
+--run-as-service-account and --clear-run-as are retired for functions and
+refused. Keep the entry script in your playbooks/<name>/ or feeds/<feed>/
+directory.
 
 List flags:
   --playbook-id <id>          Playbook ID (required)
@@ -3377,8 +3377,6 @@ function jsonSchemaStringFlag(
   return raw;
 }
 
-// The service account a function runs as: an Account ID, passed unchanged.
-// /api/v2 cannot clear it, so --clear-run-as is refused rather than ignored.
 /** The ID of the Playbook function --playbook-id and --function-name name. */
 async function functionIdByName(
   client: AlvaClient,
@@ -3415,17 +3413,21 @@ function jsonObjectTextFlag(
   return flags[name];
 }
 
-function functionRunAsFlag(
+// A function runs as its caller (the UDF permission redesign), so the platform
+// refuses a run-as account at registration. The flags stay declared so the
+// refusal names why instead of reporting an unknown flag.
+function refuseFunctionRunAs(
   flags: Record<string, string>,
   command: string
-): string | undefined {
-  if (boolFlag(flags['clear-run-as'])) {
-    throw new CliUsageError(
-      `--clear-run-as is not available for '${command}'; omit --run-as-service-account to keep the current identity`,
-      command.split(' ')[0]
-    );
+): void {
+  for (const name of ['run-as-service-account', 'clear-run-as']) {
+    if (flags[name] !== undefined) {
+      throw new CliUsageError(
+        `--${name} is retired for '${command}': a function runs as its caller, never as a service account`,
+        command.split(' ')[0]
+      );
+    }
   }
-  return optionalServiceAccountIdFlag(flags, command);
 }
 
 // An optional /api/v2 enum flag of the trading commands, upper-cased.
@@ -5766,6 +5768,7 @@ export async function executeParsedCommand(
           }
         }
         case 'register':
+          refuseFunctionRunAs(flags, 'functions register');
           return client.functions.register(
             requireFlag(flags, 'playbook-id', 'functions register'),
             {
@@ -5781,7 +5784,6 @@ export async function executeParsedCommand(
                 deps
               ),
               allowCharges: boolFlag(flags['allow-charges']),
-              runAsAccountId: functionRunAsFlag(flags, 'functions register'),
             }
           );
         case 'list':

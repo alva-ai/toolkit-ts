@@ -286,8 +286,11 @@ alva playbooks trending --tag btc --cursor <nextPageToken>
 
 Register creator-owned functions for released playbooks to invoke through
 `window.alva.udf`. Function entry scripts must live at an absolute ALFS `.js`
-path under the creator's home directory. Viewer credit allowance is managed
-through the gateway REST session-user surface.
+path under the creator's home directory, inside the Playbook's
+`playbooks/<name>/` or a feed's `feeds/<feed>/` directory. A function runs as
+its caller, so `functions register` refuses the retired
+`--run-as-service-account` and `--clear-run-as` flags. Viewer credit allowance
+is managed through the gateway REST session-user surface.
 
 ```bash
 alva functions register --playbook-id playbook_0abc --function-name analyze --entry-script-path /alva/home/alice/playbooks/my-playbook/udf/analyze.js --params-schema-file ./schema.json --no-allow-charges

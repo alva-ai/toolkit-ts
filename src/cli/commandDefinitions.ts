@@ -392,6 +392,7 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
       'entry-script-path',
       'params-schema',
       'params-schema-file',
+      // Retained so the handler can say run-as is retired for functions.
       'run-as-service-account',
     ],
     booleans: ['allow-charges', 'clear-run-as'],
