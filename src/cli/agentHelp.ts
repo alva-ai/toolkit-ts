@@ -139,7 +139,7 @@ Examples:
   alva for-you theses --cursor '<nextPageToken>'`,
   thesis: `Usage: alva thesis <subcommand> [options]
 
-Subcommands: list, related, asset-candidates, create, get, version get, signals, watchpoints, trade-mode get|set, proposals list|accept|decline, return, set-visibility, archive, star, unstar, set-signal-enabled, signal-preferences get|set, sources get|set, update, rewrite.
+Subcommands: list, related, asset-candidates, create, get, version get, signals, watchpoints, trade-mode get|set, automations list|attach|detach, proposals list|accept|decline, return, set-visibility, archive, star, unstar, set-signal-enabled, signal-preferences get|set, sources get|set, update, rewrite.
 
 Every subcommand prints the /api/v2 JSON: a Thesis {id, number, visibility,
 archived, author, research, currentVersion}, a ThesisVersion {id, number,
@@ -226,6 +226,14 @@ every time, auto trades a confident rebalance and asks for the rest, yolo
 trades every rebalance without asking. A trade publishes no Update. Setting
 manual again reverts nothing; only an Update that changes a traded position
 moves it. Author only; ask the author before changing it.
+automations list|attach|detach --id <thesis-id> [--automation <id> | --cronjob
+<id>] manages the monitors attached to the author's Thesis: automations
+(feeds) and standalone cronjobs the author owns, at most 50. Archiving the
+Thesis pauses the active ones (pausedReason THESIS_ARCHIVED) and unarchiving
+resumes exactly those; a cronjob paused by hand stays paused. Attach a
+cronjob that produces an automation through the automation. Attaching twice
+returns the same attachment; detaching leaves the target running or paused
+as it is. Author only.
 proposals list --id <thesis-id> [--first <n>] [--cursor <nextPageToken>] lists
 rebalance proposals newest first: {items, nextPageToken}. proposals
 accept|decline --id <thesis-id> --proposal <proposal-id> answers a waiting one

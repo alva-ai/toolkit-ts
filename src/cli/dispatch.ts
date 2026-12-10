@@ -1836,6 +1836,7 @@ Subcommands:
   signals  Read published Signal history
   watchpoints  List a Thesis's current watchpoints
   trade-mode get|set  Read or set who decides a rebalance (author only)
+  automations list|attach|detach  Monitors that end and return with the Thesis (author only)
   proposals list|accept|decline  List or answer rebalance proposals (author only)
   return   Read the Thesis return
   set-visibility  Change current access without publishing a version
@@ -1940,6 +1941,16 @@ Other flags:
        trade publishes no Update. Setting manual again stops that for later
        proposals but reverts nothing; only an Update that changes a traded
        position moves it. Author only.
+  automations list --id <thesis-id> [--first <n>] [--cursor <nextPageToken>]
+  automations attach|detach --id <thesis-id> (--automation <automation-id> | --cronjob <cronjob-id>)
+       The automations and standalone cronjobs attached to your Thesis,
+       oldest first: {items: [{thesisId, kind, automationId, cronjobId, name,
+       status, pausedReason, attachedAt}], nextPageToken}. kind is AUTOMATION
+       or CRONJOB; attach a cronjob that produces an automation through the
+       automation. Archiving the Thesis pauses the active ones
+       (pausedReason THESIS_ARCHIVED) and unarchiving resumes exactly those.
+       attach returns the attachment, also when it is already attached;
+       detach leaves its state as it is. At most 50. Author only.
   proposals list --id <thesis-id> [--first <n>] [--cursor <nextPageToken>]
   proposals accept|decline --id <thesis-id> --proposal <proposal-id>
        Rebalance proposals, newest first: {items: [{id, state, condition,
@@ -5138,6 +5149,39 @@ export async function executeParsedCommand(
               command
             ),
           });
+        }
+        case 'automations': {
+          const command = 'thesis automations ' + parsedCommand.path[2];
+          const id = requireFlag(flags, 'id', command);
+          if (parsedCommand.path[2] === 'list') {
+            return client.theses.listAutomations(
+              id,
+              thesisPage(flags, command)
+            );
+          }
+          const automation = flags.automation;
+          const cronjob = flags.cronjob;
+          if ((automation === undefined) === (cronjob === undefined)) {
+            throw new CliUsageError(
+              `'${command}' requires exactly one of --automation and --cronjob`,
+              'thesis'
+            );
+          }
+          if (parsedCommand.path[2] === 'attach') {
+            return client.theses.attachAutomation(
+              id,
+              automation !== undefined
+                ? { automationId: automation }
+                : { cronjobId: cronjob as string }
+            );
+          }
+          await client.theses.detachAutomation(
+            id,
+            automation !== undefined
+              ? { automationId: automation }
+              : { cronjobId: cronjob as string }
+          );
+          return { ok: true };
         }
         case 'proposals': {
           const command = 'thesis proposals ' + parsedCommand.path[2];
