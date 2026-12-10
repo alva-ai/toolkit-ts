@@ -1951,8 +1951,8 @@ Other flags:
        THESIS_ARCHIVED), and so does pausing or deleting its Trader
        (TRADER_PAUSED). They run again only when the Thesis is unarchived
        and its Trader, if it has one, is running: unarchiving with the Trader
-       off leaves them TRADER_PAUSED, and a target attached while the Trader
-       is off starts TRADER_PAUSED. attach returns the attachment, also when it is
+       off leaves them TRADER_PAUSED, and a running target attached while the
+       Trader is off is paused as TRADER_PAUSED. attach returns the attachment, also when it is
        already attached; a target another Thesis holds is CONFLICT. detach
        leaves it running or paused, but no longer resumed by the Thesis. At
        most 50. Author only.

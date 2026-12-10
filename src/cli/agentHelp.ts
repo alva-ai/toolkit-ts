@@ -237,8 +237,8 @@ automation. Archiving the Thesis pauses the attached ones that are running
 (pausedReason THESIS_ARCHIVED); pausing or deleting its Trader does too
 (TRADER_PAUSED). They run again only when the Thesis is unarchived and its
 Trader, if it has one, is running: unarchiving with the Trader off leaves them
-TRADER_PAUSED for resuming or enabling the Trader, and a target attached while
-the Trader is off starts TRADER_PAUSED. A cronjob paused by hand stays paused. Attaching twice returns the
+TRADER_PAUSED for resuming or enabling the Trader, and a running target
+attached while the Trader is off is paused as TRADER_PAUSED. A cronjob paused by hand stays paused. Attaching twice returns the
 same attachment; detaching leaves the target running or paused, but no
 longer resumed by the Thesis. Author only.
 proposals list --id <thesis-id> [--first <n>] [--cursor <nextPageToken>] lists
