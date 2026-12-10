@@ -1220,6 +1220,86 @@ describe('thesis watchpoint conditions: trade mode and proposals', () => {
       expect(request).not.toHaveBeenCalled();
     });
 
+    it(`${name}: automations list, attach and detach call the REST resource`, async () => {
+      const value = client();
+      const list = vi
+        .spyOn(value.theses, 'listAutomations')
+        .mockResolvedValue({ items: [], nextPageToken: null });
+      const attach = vi
+        .spyOn(value.theses, 'attachAutomation')
+        .mockResolvedValue({} as never);
+      const detach = vi
+        .spyOn(value.theses, 'detachAutomation')
+        .mockResolvedValue(undefined);
+
+      await run(value, [
+        'thesis',
+        'automations',
+        'list',
+        '--id',
+        'thesis_0ab3c',
+        '--first',
+        '5',
+        '--cursor',
+        'p2',
+      ]);
+      expect(list).toHaveBeenLastCalledWith('thesis_0ab3c', {
+        pageSize: 5,
+        pageToken: 'p2',
+      });
+      await run(value, [
+        'thesis',
+        'automations',
+        'attach',
+        '--id',
+        '9451',
+        '--automation',
+        '40918',
+      ]);
+      expect(attach).toHaveBeenLastCalledWith('9451', {
+        automationId: '40918',
+      });
+      await expect(
+        run(value, [
+          'thesis',
+          'automations',
+          'detach',
+          '--id',
+          '9451',
+          '--cronjob',
+          'cronjob_003ffp0g',
+        ])
+      ).resolves.toEqual({ ok: true });
+      expect(detach).toHaveBeenLastCalledWith('9451', {
+        cronjobId: 'cronjob_003ffp0g',
+      });
+
+      for (const flags of [[], ['--automation', '1', '--cronjob', '2']])
+        await expect(
+          run(value, [
+            'thesis',
+            'automations',
+            'attach',
+            '--id',
+            '9451',
+            ...flags,
+          ])
+        ).rejects.toBeInstanceOf(CliUsageError);
+      await expect(
+        run(value, [
+          'thesis',
+          'automations',
+          'list',
+          '--id',
+          '9451',
+          '--first',
+          '0',
+        ])
+      ).rejects.toBeInstanceOf(CliUsageError);
+      expect(attach).toHaveBeenCalledTimes(1);
+      expect(list).toHaveBeenCalledTimes(1);
+    });
+
     it(`${name}: proposals list, accept and decline call the REST resource`, async () => {
       const value = client();
       const list = vi
