@@ -11,12 +11,22 @@ import type { AlvaClient } from '../client.js';
 import { AlvaError } from '../error.js';
 import { webOriginFromApiBase } from './webOrigin.js';
 import {
+  V2_THESIS_ID,
   V2_REBALANCE_PROPOSAL_ID,
   tradeModeOf,
   proposalOf,
   proposalPageOf,
   resolveV2ThesisID,
 } from './thesisRebalanceV2.js';
+import {
+  v2IntID,
+  type ThesisAutomation,
+  type ThesisAutomationList,
+} from './thesisAutomationsV2.js';
+export type {
+  ThesisAutomation,
+  ThesisAutomationList,
+} from './thesisAutomationsV2.js';
 
 /** Thesis IDs are signed int64 values represented losslessly as decimal strings. */
 export type ThesisID = string;
@@ -978,6 +988,68 @@ export class ThesesResource {
     return { proposal: value };
   }
 
+  /**
+   * One page of the automations and standalone cronjobs attached to one of
+   * the caller's Theses, oldest first (at most 50). Author only. `id` is the
+   * Thesis's v2 id (thesis_0...) or, on this line, its number.
+   */
+  async listAutomations(
+    id: string,
+    query: ThesisAutomationPageQuery = {}
+  ): Promise<ThesisAutomationList> {
+    this.client._requireAuth();
+    const v2ID = await thesisV2ID(this.client, id);
+    return (await this.client._request(
+      'GET',
+      `/api/v2/theses/${v2ID}/automations`,
+      { query: { ...query } }
+    )) as ThesisAutomationList;
+  }
+
+  /**
+   * Attaches one of the caller's automations or standalone cronjobs to one of
+   * their Theses. Archiving the Thesis, or pausing or deleting its Trader,
+   * pauses it if it is running. It runs again only when the Thesis is
+   * unarchived and its Trader, if it has one, is running; a running target
+   * attached while the Trader is off is paused (TRADER_PAUSED). A target
+   * belongs to one Thesis: another Thesis's target is CONFLICT. Attaching an
+   * attached one returns the existing attachment. Author only. Ids are v2 ids
+   * or, on this line, decimal ids.
+   */
+  async attachAutomation(
+    id: string,
+    body: ThesisAutomationTarget
+  ): Promise<ThesisAutomation> {
+    this.client._requireAuth();
+    const target = automationTargetBody(body);
+    const v2ID = await thesisV2ID(this.client, id);
+    return (await this.client._request(
+      'POST',
+      `/api/v2/theses/${v2ID}/automations`,
+      { body: target }
+    )) as ThesisAutomation;
+  }
+
+  /**
+   * Detaches an automation or standalone cronjob. It stays running or
+   * paused, but the Thesis no longer resumes it. Detaching one that is not
+   * attached succeeds. Author only.
+   */
+  async detachAutomation(
+    id: string,
+    target: ThesisAutomationTarget
+  ): Promise<void> {
+    this.client._requireAuth();
+    const body = automationTargetBody(target);
+    const v2ID = await thesisV2ID(this.client, id);
+    await this.client._request(
+      'DELETE',
+      body.automationId !== null
+        ? `/api/v2/theses/${v2ID}/automations/${body.automationId}`
+        : `/api/v2/theses/${v2ID}/cronjobs/${body.cronjobId}`
+    );
+  }
+
   async setSignalEnabled(
     id: ThesisID,
     enabled: boolean
@@ -1705,6 +1777,49 @@ function requireRequestID(value: string): string {
     throw invalidArgument('request_id must be a non-zero RFC 4122 UUID');
   }
   return value;
+}
+
+/** Exactly one of automationId and cronjobId: a v2 id or a decimal id. */
+export type ThesisAutomationTarget =
+  | { automationId: string; cronjobId?: null }
+  | { cronjobId: string; automationId?: null };
+
+/** v2 paging, as on main. */
+export interface ThesisAutomationPageQuery {
+  pageSize?: number;
+  pageToken?: string;
+}
+
+async function thesisV2ID(client: AlvaClient, id: unknown): Promise<string> {
+  if (typeof id === 'string' && V2_THESIS_ID.test(id)) return id;
+  return resolveV2ThesisID(client, requireID(id, 'id'));
+}
+
+function automationTargetBody(target: unknown): {
+  automationId: string | null;
+  cronjobId: string | null;
+} {
+  if (!isRecord(target)) throw invalidArgument('target must be an object');
+  const automation = target.automationId ?? undefined;
+  const cronjob = target.cronjobId ?? undefined;
+  if ((automation === undefined) === (cronjob === undefined))
+    throw invalidArgument(
+      'target needs exactly one of automationId and cronjobId'
+    );
+  if (automation !== undefined) {
+    if (typeof automation !== 'string')
+      throw invalidArgument('automationId must be a string');
+    return {
+      automationId: v2IntID('automation', automation, 'automationId'),
+      cronjobId: null,
+    };
+  }
+  if (typeof cronjob !== 'string')
+    throw invalidArgument('cronjobId must be a string');
+  return {
+    automationId: null,
+    cronjobId: v2IntID('cronjob', cronjob, 'cronjobId'),
+  };
 }
 
 function requireID(value: unknown, field: string): ThesisID {

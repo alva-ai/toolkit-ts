@@ -252,6 +252,13 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
   command('thesis proposals list', { values: ['id', 'first', 'cursor'] }),
   command('thesis proposals accept', { values: ['id', 'proposal'] }),
   command('thesis proposals decline', { values: ['id', 'proposal'] }),
+  command('thesis automations list', { values: ['id', 'first', 'cursor'] }),
+  command('thesis automations attach', {
+    values: ['id', 'automation', 'cronjob'],
+  }),
+  command('thesis automations detach', {
+    values: ['id', 'automation', 'cronjob'],
+  }),
   command('thesis update', {
     values: [
       'id',
