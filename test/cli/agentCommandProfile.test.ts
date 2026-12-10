@@ -402,11 +402,16 @@ describe('Slim Alva Agent command profile', () => {
 
   it('passes automation create --end-at and --max-runs to the producer', async () => {
     const client = new AlvaClient({ apiKey: 'key' });
-    client.deploy.create = vi.fn().mockResolvedValue({ id: 'cronjob_0a' });
+    const producer = {
+      id: 'cronjob_0a',
+      endsAt: '2026-12-31T00:00:00Z',
+      maxRuns: 48,
+    };
+    client.deploy.create = vi.fn().mockResolvedValue(producer);
     client.automation.publish = vi
       .fn()
       .mockResolvedValue({ id: 'automation_0b' });
-    await embeddedDispatch.dispatch(client, [
+    const result = await embeddedDispatch.dispatch(client, [
       'automation',
       'create',
       '--name',
@@ -428,6 +433,7 @@ describe('Slim Alva Agent command profile', () => {
         maxRuns: 48,
       })
     );
+    expect(result).toMatchObject({ producer });
   });
 
   it('routes data-skills discover with its query and context', async () => {

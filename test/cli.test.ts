@@ -2964,7 +2964,13 @@ components: {}
 
   it('dispatches deploy create with --end-at and --max-runs', async () => {
     const client = makeClient();
-    await dispatch(client, [
+    const created = {
+      id: 'cronjob_003ffp0g',
+      endsAt: '2026-12-31T00:00:00Z',
+      maxRuns: 48,
+    };
+    vi.mocked(client.deploy.create).mockResolvedValueOnce(created as never);
+    const result = await dispatch(client, [
       'deploy',
       'create',
       '--name',
@@ -2984,6 +2990,7 @@ components: {}
         maxRuns: 48,
       })
     );
+    expect(result).toEqual(created);
   });
 
   it.each([
