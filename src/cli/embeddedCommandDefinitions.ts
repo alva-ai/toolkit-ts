@@ -217,6 +217,15 @@ export const EMBEDDED_COMMAND_DEFINITIONS: readonly EmbeddedCommandDefinition[] 
     route('thesis proposals decline', 'thesis proposals decline', {
       values: ['id', 'proposal'],
     }),
+    route('thesis automations list', 'thesis automations list', {
+      values: ['id', 'first', 'cursor'],
+    }),
+    route('thesis automations attach', 'thesis automations attach', {
+      values: ['id', 'automation', 'cronjob'],
+    }),
+    route('thesis automations detach', 'thesis automations detach', {
+      values: ['id', 'automation', 'cronjob'],
+    }),
     route('thesis update', 'thesis update', {
       values: [
         'id',

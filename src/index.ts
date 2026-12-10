@@ -60,6 +60,10 @@ export {
   type ListThesisRebalanceProposalsParams,
   type ThesisRebalanceProposalsResponse,
   type ThesisRebalanceProposalResponse,
+  type ThesisAutomation,
+  type ThesisAutomationList,
+  type ThesisAutomationTarget,
+  type ThesisAutomationPageQuery,
 } from './resources/theses.js';
 export {
   ForYouResource,

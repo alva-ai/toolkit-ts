@@ -1612,6 +1612,7 @@ Subcommands:
   signal-preferences get|set  Read or change which Signals your Thesis shows
   trade-mode get|set  Read or change who decides a rebalance of your Thesis
   proposals list|accept|decline  Read or answer your Thesis's rebalance proposals
+  automations list|attach|detach  Monitors that end and return with the Thesis (author only)
   update   Publish a new Update replacing body, title, entities, visibility (all sent in full);
            with --archived false it also unarchives the Thesis
   rewrite  Explicitly request a candidate body rewrite; never called by another command
@@ -1717,6 +1718,23 @@ Other flags:
        Changes nothing. {proposal}. An answer to a proposal that is not
        waiting fails with its state (expired, void, already answered); the
        same answer again returns the first result.
+  automations list --id <thesis-id> [--first <n>] [--cursor <nextPageToken>]
+  automations attach|detach --id <thesis-id> (--automation <automation-id> | --cronjob <cronjob-id>)
+       The automations and standalone cronjobs attached to your Thesis,
+       oldest first: {items: [{thesisId, kind, automationId, cronjobId, name,
+       status, pausedReason, attachedAt}], nextPageToken}. kind is AUTOMATION
+       or CRONJOB; attach a cronjob that produces an automation through the
+       automation. Archiving the Thesis pauses the running ones (pausedReason
+       THESIS_ARCHIVED), and so does pausing or deleting its Trader
+       (TRADER_PAUSED). They run again only when the Thesis is unarchived
+       and its Trader, if it has one, is running: unarchiving with the Trader
+       off leaves them TRADER_PAUSED, and a running target attached while the
+       Trader is off is paused as TRADER_PAUSED. attach returns the attachment, also when it is
+       already attached; a target another Thesis holds is CONFLICT. detach
+       leaves it running or paused, but no longer resumed by the Thesis. At
+       most 50. Author only. On this line --id also takes the Thesis number,
+       and --automation and --cronjob also take the decimal ids deploy and
+       feed commands print; output ids are always v2 ids.
 
 Maintenance behavior:
   archive reads the current Thesis first, preserves its body, title,
@@ -3982,6 +4000,43 @@ export async function executeParsedCommand(
               'thesis trade-mode set'
             ) as ThesisTradeMode
           );
+        }
+        case 'automations': {
+          // Same command, flags and output as main (toolkit-ts#252).
+          const command = 'thesis automations ' + parsedCommand.path[2];
+          const id = requireFlag(flags, 'id', command);
+          if (parsedCommand.path[2] === 'list') {
+            if (
+              flags.first !== undefined &&
+              (!/^[1-9]\d*$/.test(flags.first) ||
+                !Number.isSafeInteger(Number(flags.first)))
+            )
+              throw new CliUsageError(
+                `--first must be a positive integer for '${command}', got '${flags.first}'`,
+                'thesis'
+              );
+            return client.theses.listAutomations(id, {
+              pageSize:
+                flags.first === undefined ? undefined : Number(flags.first),
+              pageToken: flags.cursor || undefined,
+            });
+          }
+          const automation = flags.automation;
+          const cronjob = flags.cronjob;
+          if ((automation === undefined) === (cronjob === undefined)) {
+            throw new CliUsageError(
+              `'${command}' requires exactly one of --automation and --cronjob`,
+              'thesis'
+            );
+          }
+          const target =
+            automation !== undefined
+              ? { automationId: automation }
+              : { cronjobId: cronjob as string };
+          if (parsedCommand.path[2] === 'attach')
+            return client.theses.attachAutomation(id, target);
+          await client.theses.detachAutomation(id, target);
+          return { ok: true };
         }
         case 'proposals': {
           const action = parsedCommand.path[2];
