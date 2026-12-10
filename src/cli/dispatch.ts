@@ -1949,9 +1949,10 @@ Other flags:
        or CRONJOB; attach a cronjob that produces an automation through the
        automation. Archiving the Thesis pauses the running ones (pausedReason
        THESIS_ARCHIVED), and so does pausing or deleting its Trader
-       (TRADER_PAUSED); unarchiving, or resuming or enabling the Trader,
-       resumes only the ones its own kind of pause took, and the latest
-       pause sets the reason. attach returns the attachment, also when it is
+       (TRADER_PAUSED). They run again only when the Thesis is unarchived
+       and its Trader, if it has one, is running: unarchiving with the Trader
+       off leaves them TRADER_PAUSED, and a target attached while the Trader
+       is off starts TRADER_PAUSED. attach returns the attachment, also when it is
        already attached; a target another Thesis holds is CONFLICT. detach
        leaves it running or paused, but no longer resumed by the Thesis. At
        most 50. Author only.

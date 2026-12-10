@@ -182,8 +182,9 @@ export class ThesesResource {
   /**
    * Attaches one of the caller's automations or standalone cronjobs to one of
    * their Theses. Archiving the Thesis, or pausing or deleting its Trader,
-   * pauses it if it is running; unarchiving, or resuming or enabling the
-   * Trader, resumes it only if the latest such pause was of that kind. A
+   * pauses it if it is running. It runs again only when the Thesis is
+   * unarchived and its Trader, if it has one, is running; attached while the
+   * Trader is off, it starts paused (TRADER_PAUSED). A
    * target belongs to one Thesis: another Thesis's target is CONFLICT.
    * Attaching an attached one returns the existing attachment. Author only.
    */
