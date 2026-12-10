@@ -391,6 +391,8 @@ export const EMBEDDED_COMMAND_DEFINITIONS: readonly EmbeddedCommandDefinition[] 
           'max-heap-size-mb',
           'execution-timeout-seconds',
           'run-as-service-account',
+          'end-at',
+          'max-runs',
         ],
         booleans: ['push-notify', 'skip-auto-trigger'],
       },
