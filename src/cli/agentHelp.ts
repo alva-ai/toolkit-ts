@@ -410,7 +410,10 @@ Subcommands:
   resume          Resume product delivery and its producer
   trigger         Trigger the effective producer once
   set-visibility  Set automation visibility
-  runs            Run history, status, and logs`,
+  runs            Run history, status, and logs
+
+create also takes --end-at <RFC 3339 time> and --max-runs <n>: the producer
+starts no run at or after that time, or after n runs, and then completes.`,
 
   'automation delivery': `Usage: alva automation delivery <subcommand> --id <automation-id>
 
