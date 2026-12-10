@@ -14,6 +14,13 @@ lines.
 - **B2** The agent `alva automation create` passes both flags to the producer
   it creates.
 - **B3** `deploy update` does not take them, as on main.
+- **B4** Output stays this line's: `deploy create` returns the v1 cronjob
+  (`id` a number, `end_at`, `max_runs`) and agent `automation create` returns
+  `{automation, producer}` with that producer; main returns v2 (`id`
+  `cronjob_0…`, `endsAt`, `maxRuns`). This is the existing difference of the
+  whole deploy and automation family on the two lines, kept on purpose:
+  ALPI's current prompts read this line's output. A prompt that passes the
+  returned id on to the next command works on both.
 
 ## Verification
 

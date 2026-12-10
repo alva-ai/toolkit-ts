@@ -2743,7 +2743,13 @@ components: {}
 
   it('dispatches deploy create with --end-at and --max-runs', async () => {
     const client = makeClient();
-    await dispatch(client, [
+    const created = {
+      id: 48606,
+      end_at: '2026-12-31T00:00:00Z',
+      max_runs: 48,
+    };
+    vi.mocked(client.deploy.create).mockResolvedValueOnce(created as never);
+    const result = await dispatch(client, [
       'deploy',
       'create',
       '--name',
@@ -2763,6 +2769,8 @@ components: {}
         max_runs: 48,
       })
     );
+    // The 0.39 line returns the v1 cronjob as before (main returns v2).
+    expect(result).toEqual(created);
   });
 
   it.each([
@@ -5338,7 +5346,9 @@ describe('CLI dispatch — Slim Agent profile', () => {
 
   it('passes automation create --end-at and --max-runs to the producer', async () => {
     const client = makeClient();
-    await dispatchEmbedded(
+    const producer = { id: 1, end_at: '2026-12-31T00:00:00Z', max_runs: 48 };
+    vi.mocked(client.deploy.create).mockResolvedValueOnce(producer as never);
+    const result = await dispatchEmbedded(
       client,
       [
         'automation',
@@ -5365,6 +5375,7 @@ describe('CLI dispatch — Slim Agent profile', () => {
         max_runs: 48,
       })
     );
+    expect(result).toMatchObject({ producer });
   });
 
   it('validates automation registration fields before creating a producer', async () => {
