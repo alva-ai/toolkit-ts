@@ -121,6 +121,8 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
       'max-heap-size-mb',
       'execution-timeout-seconds',
       'run-as-service-account',
+      'end-at',
+      'max-runs',
     ],
     booleans: ['push-notify'],
   }),

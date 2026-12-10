@@ -2741,6 +2741,62 @@ components: {}
     );
   });
 
+  it('dispatches deploy create with --end-at and --max-runs', async () => {
+    const client = makeClient();
+    const created = {
+      id: 48606,
+      end_at: '2026-12-31T00:00:00Z',
+      max_runs: 48,
+    };
+    vi.mocked(client.deploy.create).mockResolvedValueOnce(created as never);
+    const result = await dispatch(client, [
+      'deploy',
+      'create',
+      '--name',
+      'j',
+      '--path',
+      '~/j.js',
+      '--cron',
+      '0 * * * *',
+      '--end-at',
+      '2026-12-31T08:00:00+08:00',
+      '--max-runs',
+      '48',
+    ]);
+    expect(client.deploy.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        end_at: '2026-12-31T00:00:00.000Z',
+        max_runs: 48,
+      })
+    );
+    // The 0.39 line returns the v1 cronjob as before (main returns v2).
+    expect(result).toEqual(created);
+  });
+
+  it.each([
+    ['--end-at', '1767139200'],
+    ['--end-at', '2026-12-31'],
+    ['--max-runs', '0'],
+    ['--max-runs', '1.5'],
+  ])('rejects deploy create %s %s before any request', async (flag, value) => {
+    const client = makeClient();
+    await expect(
+      dispatch(client, [
+        'deploy',
+        'create',
+        '--name',
+        'j',
+        '--path',
+        '~/j.js',
+        '--cron',
+        '0 * * * *',
+        flag,
+        value,
+      ])
+    ).rejects.toThrow(flag);
+    expect(client.deploy.create).not.toHaveBeenCalled();
+  });
+
   it('dispatches deploy update with --execution-timeout-seconds', async () => {
     const client = makeClient();
     await dispatch(client, [
@@ -5286,6 +5342,40 @@ describe('CLI dispatch — Slim Agent profile', () => {
       })
     );
     expect(result).toEqual({ automation: { feed_id: 1 }, producer: { id: 1 } });
+  });
+
+  it('passes automation create --end-at and --max-runs to the producer', async () => {
+    const client = makeClient();
+    const producer = { id: 1, end_at: '2026-12-31T00:00:00Z', max_runs: 48 };
+    vi.mocked(client.deploy.create).mockResolvedValueOnce(producer as never);
+    const result = await dispatchEmbedded(
+      client,
+      [
+        'automation',
+        'create',
+        '--name',
+        'nvda-watch',
+        '--path',
+        '~/feeds/nvda/v1/src/index.js',
+        '--cron',
+        '0 * * * *',
+        '--version',
+        '1',
+        '--end-at',
+        '2026-12-31T00:00:00Z',
+        '--max-runs',
+        '48',
+      ],
+      undefined,
+      agentDeps
+    );
+    expect(client.deploy.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        end_at: '2026-12-31T00:00:00.000Z',
+        max_runs: 48,
+      })
+    );
+    expect(result).toMatchObject({ producer });
   });
 
   it('validates automation registration fields before creating a producer', async () => {
