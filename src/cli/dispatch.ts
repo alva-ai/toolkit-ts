@@ -1,3 +1,4 @@
+import { optionalRfc3339Flag } from './timeFlags.js';
 import { validateXReadParams } from '../resources/x.js';
 import {
   normalizeWatchlistTickersParams,
@@ -575,6 +576,9 @@ Create/Update flags:
                          access to the SA's grants. Omit on update ⇒ unchanged (#602)
   --clear-run-as         Clear run_as on update — run the cronjob as yourself
                          again (mutually exclusive with --run-as-service-account)
+  --end-at <time>        Create only: no run starts at or after this RFC 3339 time
+                         (e.g. 2026-12-31T00:00:00Z); the cronjob then completes
+  --max-runs <n>         Create only: the cronjob completes after n runs (n >= 1)
 
 List flags:
   --limit <n>            Max results per page (default: 20)
@@ -609,6 +613,7 @@ Recommended cron schedules:
 Examples:
   alva deploy create --name btc-ema --path "~/feeds/btc-ema/v1/src/index.js" --cron "0 */4 * * *"
   alva deploy create --name alert --path "~/feeds/alert/v1/src/index.js" --cron "*/5 * * * *" --push-notify --args '{"threshold":100}'
+  alva deploy create --name earnings-watch --path "~/feeds/ew/v1/src/index.js" --cron "0 * * * *" --end-at 2026-12-31T00:00:00Z --max-runs 48
   alva deploy list
   alva deploy list --limit 10
   alva deploy get --id 42
@@ -3519,6 +3524,14 @@ export async function executeParsedCommand(
             run_as_user_id: optionalServiceAccountIdFlag(
               flags,
               'deploy create'
+            ),
+            end_at: optionalRfc3339Flag(flags, 'end-at', 'deploy create'),
+            max_runs: optionalBoundedIntegerFlag(
+              flags,
+              'max-runs',
+              'deploy create',
+              1,
+              2147483647
             ),
           };
           const serializedArgs = serializedJSONFlag(

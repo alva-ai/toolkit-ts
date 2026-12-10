@@ -150,6 +150,8 @@ async function dispatchEmbeddedAutomation(
             'execution-timeout-seconds',
             'run-as-service-account',
             'push-notify',
+            'end-at',
+            'max-runs',
           ])
         ),
         meta,
