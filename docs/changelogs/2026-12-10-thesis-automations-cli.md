@@ -20,12 +20,14 @@ pauses them, unarchive resumes them).
   detach prints `{ok: true}`. Exactly one target, or a usage error before
   any request.
 - **B4** The help names the pause rule: archive, or Trader pause/delete,
-  pauses running targets (THESIS_ARCHIVED, TRADER_PAUSED); unarchive, or
-  Trader resume/enable, resumes only its own kind, and the latest pause
-  sets the reason. A target another Thesis holds is CONFLICT.
+  pauses running targets (THESIS_ARCHIVED, TRADER_PAUSED); they run again
+  only when the Thesis is unarchived and its Trader, if any, is running. A
+  target another Thesis holds is CONFLICT.
 - **B3** The commands share one path in the terminal and embedded
-  catalogs (AGENTS.md); the trader's ALPI CLI gets them through the
-  embedded catalog.
+  catalogs (AGENTS.md). ALPI's alva tool gets them only from a dispatch
+  built from this toolkit line. As of 2026-12-10, ALPI (pi 1.0.47) loads
+  toolkit-dispatch 1.1.13, which is toolkit v0.39.0, so it does not have
+  them yet.
 
 ## 3. Decisions
 

@@ -235,9 +235,10 @@ most 50 per Thesis, and one Thesis per target (another Thesis's target is
 CONFLICT). Attach a cronjob that produces an automation through the
 automation. Archiving the Thesis pauses the attached ones that are running
 (pausedReason THESIS_ARCHIVED); pausing or deleting its Trader does too
-(TRADER_PAUSED). Unarchiving resumes only THESIS_ARCHIVED ones and resuming
-or enabling the Trader only TRADER_PAUSED ones; the latest pause sets the
-reason. A cronjob paused by hand stays paused. Attaching twice returns the
+(TRADER_PAUSED). They run again only when the Thesis is unarchived and its
+Trader, if it has one, is running: unarchiving with the Trader off leaves them
+TRADER_PAUSED for resuming or enabling the Trader. A cronjob paused by hand
+stays paused. Attaching twice returns the
 same attachment; detaching leaves the target running or paused, but no
 longer resumed by the Thesis. Author only.
 proposals list --id <thesis-id> [--first <n>] [--cursor <nextPageToken>] lists
