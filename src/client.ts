@@ -422,10 +422,17 @@ export class AlvaClient {
       }, timeoutMs);
     }
 
+    // A POST, PUT or PATCH without a body says Content-Length: 0 itself.
+    // The jagent runtime's fetch (ALPI's alva tool, alva run) sends no
+    // length for an empty body, also for '', and the load balancer answers
+    // 411 Length Required. Node sends the same header on its own; browsers
+    // drop it as a forbidden header.
+    const empty =
+      fetchBody === undefined && BODY_METHODS.has(method.toUpperCase());
     const fetchInit: RequestInit & { timeout?: number } = {
       method,
-      headers,
-      body: fetchBody,
+      headers: empty ? { ...headers, 'Content-Length': '0' } : headers,
+      body: empty ? '' : fetchBody,
       signal: controller?.signal ?? externalSignal,
     };
     if (timeoutMs !== undefined) {
@@ -563,3 +570,6 @@ export class AlvaClient {
     return response.arrayBuffer();
   }
 }
+
+/** Methods whose request carries a body, an empty one when there is none. */
+const BODY_METHODS = new Set(['POST', 'PUT', 'PATCH']);

@@ -369,8 +369,11 @@ describe('Thesis rebalance proposals over /api/v2', () => {
         )
       );
       expect(init.method).toBe('POST');
-      expect(init.body).toBeUndefined();
-      expect(init.headers).toMatchObject({ 'X-Alva-Api-Key': 'key' });
+      expect(init.body).toBe('');
+      expect(init.headers).toMatchObject({
+        'X-Alva-Api-Key': 'key',
+        'Content-Length': '0',
+      });
     } finally {
       globalThis.fetch = original;
     }
