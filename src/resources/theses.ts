@@ -141,9 +141,9 @@ export class ThesesResource {
   /**
    * Who decides a rebalance of one of the caller's Theses after a watchpoint
    * condition triggers: the trade mode, which `/api/v2` calls the decision
-   * mode. MANUAL asks the author every time, AUTO publishes a confident
-   * rebalance and asks for the rest, YOLO publishes every rebalance without
-   * asking. Author only.
+   * mode. MANUAL asks the author every time, AUTO trades a confident
+   * rebalance and asks for the rest, YOLO trades every rebalance without
+   * asking. A trade publishes no Update. Author only.
    */
   async getTradeMode(id: string): Promise<Schema<'DecisionModeSetting'>> {
     return this.client._v2Request('GET', v2Path`/theses/${id}/decision-mode`);
