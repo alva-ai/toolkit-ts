@@ -1959,17 +1959,19 @@ Other flags:
        your latest published version, carries to new versions, and shows with
        the Thesis's automations to everyone who can read it. A
        platform-managed automation is INVALID_ARGUMENT. CONFLICT: the Thesis
-       is unpublished or archived, the default major is not live, the Thesis
-       already has 50, or another of your Theses holds the automation.
-       Archiving the Thesis pauses the running producers (pausedReason
-       THESIS_ARCHIVED), and so does pausing or deleting its Trader
-       (TRADER_PAUSED) or deleting the Thesis. Unarchiving resumes only those
+       is unpublished or archived; or, for a new attachment only, the default
+       major is not live, the Thesis already has 50 live attachments, or
+       another of your Theses holds the automation.
+       Archiving or deleting the Thesis pauses the running producers
+       (pausedReason THESIS_ARCHIVED), and so does pausing or deleting its
+       Trader (TRADER_PAUSED). Unarchiving resumes only those
        marked THESIS_ARCHIVED, and only when the Trader, if there is one, is
        running; otherwise they become TRADER_PAUSED. Starting the Trader
        resumes those marked TRADER_PAUSED. A running automation attached while
        the Trader is off is paused as TRADER_PAUSED. One paused by hand stays
        paused; resuming one by hand clears its mark. attach returns the
-       existing attachment when it is already attached. detach, also on an
+       existing attachment when it is already attached, without the
+       new-attachment checks. detach, also on an
        archived Thesis, leaves it running or paused, but no longer resumed by
        the Thesis; detaching one that is not attached succeeds. Author only.
   proposals list --id <thesis-id> [--first <n>] [--cursor <nextPageToken>]

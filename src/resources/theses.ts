@@ -187,15 +187,21 @@ export class ThesesResource {
    * latest published version, carries to its new versions and shows with its
    * automations to everyone who can read the Thesis. A platform-managed
    * automation is INVALID_ARGUMENT. CONFLICT: the Thesis is unpublished or
-   * archived, the default major is not live, the Thesis already has 50, or
-   * another of the caller's Theses holds the automation. Archiving or
-   * deleting the Thesis, or pausing or deleting its Trader, pauses the
-   * producer if it is running. Unarchiving resumes it (THESIS_ARCHIVED) only
-   * when the Trader, if there is one, is running; starting the Trader resumes
-   * it (TRADER_PAUSED). One attached running while the Trader is off is
-   * paused (TRADER_PAUSED). `cronjobId` and `status` in the result are the
-   * pinned major's producer's, null when it has none. Attaching an attached
-   * one returns the existing attachment. Author only.
+   * archived; or, for a new attachment only, the default major is not live,
+   * the Thesis already has 50 live attachments, or another of the caller's
+   * Theses holds the automation. Attaching an attached one returns the
+   * existing attachment without these new-attachment checks.
+   *
+   * Archiving or deleting the Thesis pauses the running producer and marks
+   * it THESIS_ARCHIVED; pausing or deleting its Trader pauses it and marks it
+   * TRADER_PAUSED. Unarchiving resumes only a producer
+   * marked THESIS_ARCHIVED, and only when the Trader, if there is one, is
+   * running; when the Trader is off it relabels the mark TRADER_PAUSED
+   * instead. Resuming or enabling the Trader resumes only producers marked
+   * TRADER_PAUSED. One attached running while the Trader is off is paused and
+   * marked TRADER_PAUSED. A producer paused by hand stays paused; resuming
+   * one by hand clears its mark. `cronjobId` and `status` in the result are
+   * the pinned major's producer's, null when it has none. Author only.
    */
   async attachAutomation(
     id: string,
