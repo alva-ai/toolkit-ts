@@ -621,9 +621,9 @@ alva thesis related --id <thesis-id>
 alva thesis watchpoints --id <thesis-id>  # list the Thesis's current watchpoints: [{label, text, origin, condition}]
 alva thesis trade-mode get --id <thesis-id>  # who decides a rebalance: {mode}
 alva thesis trade-mode set --id <thesis-id> --mode manual|auto|yolo
-alva thesis automations list --id <thesis-id>  # attached monitors, oldest first
-alva thesis automations attach --id <thesis-id> --automation <automation-id>  # or --cronjob <cronjob-id>
-alva thesis automations detach --id <thesis-id> --automation <automation-id>  # or --cronjob <cronjob-id>
+alva thesis automations list --id <thesis-id>  # attached automations, oldest first
+alva thesis automations attach --id <thesis-id> --automation <automation-id>  # automations only; --cronjob is refused
+alva thesis automations detach --id <thesis-id> --automation <automation-id>
 alva thesis proposals list --id <thesis-id>  # rebalance proposals, newest first
 alva thesis proposals accept --id <thesis-id> --proposal <proposal-id>  # or decline
 alva functions <register|list|delete|invoke|allowance>

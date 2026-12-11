@@ -167,8 +167,8 @@ export class ThesesResource {
   }
 
   /**
-   * One page of the automations and standalone cronjobs attached to one of
-   * the caller's Theses, oldest first (at most 50). Author only.
+   * One page of the automations attached to one of the caller's Theses,
+   * oldest first (at most 50). Author only.
    */
   async listAutomations(
     id: string,
@@ -180,13 +180,28 @@ export class ThesesResource {
   }
 
   /**
-   * Attaches one of the caller's automations or standalone cronjobs to one of
-   * their Theses. Archiving the Thesis, or pausing or deleting its Trader,
-   * pauses it if it is running. It runs again only when the Thesis is
-   * unarchived and its Trader, if it has one, is running; a running target
-   * attached while the Trader is off is paused (TRADER_PAUSED). A
-   * target belongs to one Thesis: another Thesis's target is CONFLICT.
-   * Attaching an attached one returns the existing attachment. Author only.
+   * Attaches one of the caller's automations to one of their published,
+   * unarchived Theses, pinning its live default major. Only automations
+   * attach: a `cronjobId` is INVALID_ARGUMENT, so release a standalone
+   * cronjob as an automation first. The attachment belongs to the Thesis's
+   * latest published version, carries to its new versions and shows with its
+   * automations to everyone who can read the Thesis. A platform-managed
+   * automation is INVALID_ARGUMENT. CONFLICT: the Thesis is unpublished or
+   * archived; or, for a new attachment only, the default major is not live,
+   * the Thesis already has 50 live attachments, or another of the caller's
+   * Theses holds the automation. Attaching an attached one returns the
+   * existing attachment without these new-attachment checks.
+   *
+   * Archiving or deleting the Thesis pauses the running producer and marks
+   * it THESIS_ARCHIVED; pausing or deleting its Trader pauses it and marks it
+   * TRADER_PAUSED. Unarchiving resumes only a producer
+   * marked THESIS_ARCHIVED, and only when the Trader, if there is one, is
+   * running; when the Trader is off it relabels the mark TRADER_PAUSED
+   * instead. Resuming or enabling the Trader resumes only producers marked
+   * TRADER_PAUSED. One attached running while the Trader is off is paused and
+   * marked TRADER_PAUSED. A producer paused by hand stays paused; resuming
+   * one by hand clears its mark. `cronjobId` and `status` in the result are
+   * the pinned major's producer's, null when it has none. Author only.
    */
   async attachAutomation(
     id: string,
@@ -200,9 +215,10 @@ export class ThesesResource {
   }
 
   /**
-   * Detaches an automation or standalone cronjob. It stays running or
-   * paused, but the Thesis no longer resumes it.
-   * Detaching one that is not attached succeeds. Author only.
+   * Detaches an automation, also from an archived Thesis. It stays running
+   * or paused, but the Thesis no longer resumes it. Detaching one that is
+   * not attached succeeds. A `cronjobId` target is INVALID_ARGUMENT.
+   * Author only.
    */
   async detachAutomation(
     id: string,
