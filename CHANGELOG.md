@@ -2,6 +2,26 @@
 
 Releases before 1.0.0 are listed under the repository's tags.
 
+## 1.5.0 (2026-12-11)
+
+### Added
+
+- `alva thesis automations list|attach|detach` and
+  `client.theses.listAutomations|attachAutomation|detachAutomation` (#252):
+  the author attaches automations (feeds) to a Thesis, at most 50. Archiving
+  the Thesis or pausing its Trader pauses the attached ones that are running,
+  and unarchiving or resuming undoes only its own pause. Standalone cronjobs
+  do not attach: `--cronjob` is refused by the server (#263).
+- `alva thesis asset-candidates --tickers` looks tickers up without a model
+  (#262).
+
+### Changed
+
+- `alva functions register` refuses the retired `--run-as-service-account`
+  and `--clear-run-as` flags: a function runs as its caller (#258).
+- Agent help describes an accepted proposal as a trade, not a rebalance
+  Update (#259).
+
 ## 1.4.0 (2026-12-09)
 
 ### Added
