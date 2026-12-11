@@ -1951,24 +1951,27 @@ Other flags:
   automations attach|detach --id <thesis-id> --automation <automation-id>
        The automations attached to your Thesis, oldest first: {items:
        [{thesisId, kind, automationId, cronjobId, name, status,
-       pausedReason, attachedAt}], nextPageToken}. kind is AUTOMATION;
-       cronjobId and status are its producer's. Only automations attach:
-       --cronjob is INVALID_ARGUMENT, so release a standalone cronjob as an
-       automation first. The attachment belongs to your latest published
-       version, carries to new versions, and shows with the Thesis's
-       automations to everyone who can read it. The Thesis must be published
-       and not archived, and the automation yours with a live version; a
-       platform-managed one is INVALID_ARGUMENT. Archiving the Thesis pauses
-       the running ones (pausedReason THESIS_ARCHIVED), and so does pausing or
-       deleting its Trader (TRADER_PAUSED). They run again only when the
-       Thesis is unarchived and its Trader, if it has one, is running:
-       unarchiving with the Trader off leaves them TRADER_PAUSED, and a
-       running automation attached while the Trader is off is paused as
-       TRADER_PAUSED. One paused by hand stays paused. attach returns the
-       attachment, also when it is already attached; an automation another of
-       your Theses holds is CONFLICT. detach, also on an archived Thesis,
-       leaves it running or paused, but no longer resumed by the Thesis. At
-       most 50. Author only.
+       pausedReason, attachedAt}], nextPageToken}. kind is AUTOMATION.
+       attach pins the automation's live default major; cronjobId and status
+       are that major's producer's, null when it has none. Only automations
+       attach: --cronjob is INVALID_ARGUMENT on attach and detach, so release
+       a standalone cronjob as an automation first. The attachment belongs to
+       your latest published version, carries to new versions, and shows with
+       the Thesis's automations to everyone who can read it. A
+       platform-managed automation is INVALID_ARGUMENT. CONFLICT: the Thesis
+       is unpublished or archived, the default major is not live, the Thesis
+       already has 50, or another of your Theses holds the automation.
+       Archiving the Thesis pauses the running producers (pausedReason
+       THESIS_ARCHIVED), and so does pausing or deleting its Trader
+       (TRADER_PAUSED) or deleting the Thesis. Unarchiving resumes only those
+       marked THESIS_ARCHIVED, and only when the Trader, if there is one, is
+       running; otherwise they become TRADER_PAUSED. Starting the Trader
+       resumes those marked TRADER_PAUSED. A running automation attached while
+       the Trader is off is paused as TRADER_PAUSED. One paused by hand stays
+       paused; resuming one by hand clears its mark. attach returns the
+       existing attachment when it is already attached. detach, also on an
+       archived Thesis, leaves it running or paused, but no longer resumed by
+       the Thesis; detaching one that is not attached succeeds. Author only.
   proposals list --id <thesis-id> [--first <n>] [--cursor <nextPageToken>]
   proposals accept|decline --id <thesis-id> --proposal <proposal-id>
        Rebalance proposals, newest first: {items: [{id, state, condition,

@@ -181,17 +181,21 @@ export class ThesesResource {
 
   /**
    * Attaches one of the caller's automations to one of their published,
-   * unarchived Theses. Only automations attach: a `cronjobId` is
-   * INVALID_ARGUMENT, so release a standalone cronjob as an automation first.
-   * The attachment belongs to the Thesis's latest published version, carries
-   * to its new versions and shows with its automations to everyone who can
-   * read the Thesis. The automation needs a live version; a platform-managed
-   * one is INVALID_ARGUMENT. Archiving the Thesis, or pausing or deleting its
-   * Trader, pauses it if it is running. It runs again only when the Thesis is
-   * unarchived and its Trader, if it has one, is running; one attached
-   * running while the Trader is off is paused (TRADER_PAUSED). An automation
-   * belongs to one of the caller's Theses: another Thesis's is CONFLICT.
-   * Attaching an attached one returns the existing attachment. Author only.
+   * unarchived Theses, pinning its live default major. Only automations
+   * attach: a `cronjobId` is INVALID_ARGUMENT, so release a standalone
+   * cronjob as an automation first. The attachment belongs to the Thesis's
+   * latest published version, carries to its new versions and shows with its
+   * automations to everyone who can read the Thesis. A platform-managed
+   * automation is INVALID_ARGUMENT. CONFLICT: the Thesis is unpublished or
+   * archived, the default major is not live, the Thesis already has 50, or
+   * another of the caller's Theses holds the automation. Archiving or
+   * deleting the Thesis, or pausing or deleting its Trader, pauses the
+   * producer if it is running. Unarchiving resumes it (THESIS_ARCHIVED) only
+   * when the Trader, if there is one, is running; starting the Trader resumes
+   * it (TRADER_PAUSED). One attached running while the Trader is off is
+   * paused (TRADER_PAUSED). `cronjobId` and `status` in the result are the
+   * pinned major's producer's, null when it has none. Attaching an attached
+   * one returns the existing attachment. Author only.
    */
   async attachAutomation(
     id: string,
