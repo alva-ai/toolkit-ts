@@ -2135,30 +2135,36 @@ describe('CLI dispatch', () => {
     });
   });
 
-  it('dispatches functions register with --run-as-service-account', async () => {
+  it('refuses the retired run-as flags for functions register', async () => {
     const client = makeClient();
-    await dispatch(client, [
-      'functions',
-      'register',
-      '--playbook-id',
-      'playbook_0abc',
-      '--function-name',
-      'analyze',
-      '--entry-script-path',
-      '/alva/home/alice/playbooks/my-playbook/udf/analyze.js',
-      '--run-as-service-account',
-      'account_0sa',
-    ]);
-    expect(client.functions.register).toHaveBeenCalledWith(
-      'playbook_0abc',
-      expect.objectContaining({ runAsAccountId: 'account_0sa' })
-    );
+    for (const flag of [
+      ['--run-as-service-account', 'account_0sa'],
+      ['--clear-run-as'],
+    ]) {
+      await expect(
+        dispatch(client, [
+          'functions',
+          'register',
+          '--playbook-id',
+          'playbook_0abc',
+          '--function-name',
+          'analyze',
+          '--entry-script-path',
+          '/alva/home/alice/playbooks/my-playbook/udf/analyze.js',
+          ...flag,
+        ])
+      ).rejects.toThrow(
+        /is retired for 'functions register'.*runs as its caller/
+      );
+    }
+    expect(client.functions.register).not.toHaveBeenCalled();
   });
 
-  it('refuses --clear-run-as for functions register, which /api/v2 cannot clear', async () => {
+  it('refuses run-as on the embedded functions register route', async () => {
     const client = makeClient();
     await expect(
-      dispatch(client, [
+      dispatchEmbedded(client, [
+        'playbooks',
         'functions',
         'register',
         '--playbook-id',
@@ -2167,9 +2173,10 @@ describe('CLI dispatch', () => {
         'analyze',
         '--entry-script-path',
         '/alva/home/alice/playbooks/my-playbook/udf/analyze.js',
-        '--clear-run-as',
+        '--run-as-service-account',
+        'account_0sa',
       ])
-    ).rejects.toThrow(/--clear-run-as is not available/);
+    ).rejects.toThrow(/run-as-service-account/);
     expect(client.functions.register).not.toHaveBeenCalled();
   });
 
@@ -3012,28 +3019,6 @@ components: {}
       ])
     ).rejects.toThrow(/run-as-service-account/);
     expect(client.deploy.update).not.toHaveBeenCalled();
-  });
-
-  it('rejects an empty or 0 --run-as-service-account (functions register)', async () => {
-    const client = makeClient();
-    // "0" cleared run_as in 0.x; /api/v2 has no clear, so it must not pass.
-    for (const value of ['', '0']) {
-      await expect(
-        dispatch(client, [
-          'functions',
-          'register',
-          '--playbook-id',
-          'playbook_0abc',
-          '--function-name',
-          'analyze',
-          '--entry-script-path',
-          '/alva/home/alice/playbooks/my-playbook/udf/analyze.js',
-          '--run-as-service-account',
-          value,
-        ])
-      ).rejects.toThrow(/run-as-service-account/);
-    }
-    expect(client.functions.register).not.toHaveBeenCalled();
   });
 
   it('deploy update --clear-run-as clears runAsAccountId with null', async () => {
@@ -5808,7 +5793,7 @@ describe('CLI dispatch — Slim Agent profile', () => {
 
     expect(help._help).toBe(true);
     expect(help.text).toContain('  --allow-charges | --no-allow-charges');
-    expect(help.text).toContain('  --clear-run-as | --no-clear-run-as');
+    expect(help.text).not.toContain('run-as');
     expect(client.functions.register).not.toHaveBeenCalled();
   });
 

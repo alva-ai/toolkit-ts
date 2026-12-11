@@ -542,9 +542,8 @@ export const EMBEDDED_COMMAND_DEFINITIONS: readonly EmbeddedCommandDefinition[] 
         'function-name',
         'entry-script-path',
         'params-schema',
-        'run-as-service-account',
       ],
-      booleans: ['allow-charges', 'clear-run-as'],
+      booleans: ['allow-charges'],
     }),
     route('playbooks functions list', 'functions list', {
       values: ['playbook-id'],
