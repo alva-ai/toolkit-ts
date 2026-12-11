@@ -2,6 +2,16 @@
 
 Releases before 1.0.0 are listed under the repository's tags.
 
+## 1.5.1 (2026-12-11)
+
+### Fixed
+
+- A POST, PUT or PATCH without a body sends `body: ''` and
+  `Content-Length: 0` (#264, port of #256 from 0.39.1). The jagent
+  runtime's fetch (ALPI's alva tool, `alva run`) sent no length for an empty
+  body, and the load balancer answered 411 Length Required for body-less
+  writes such as `automation pause|resume` and `deploy pause|resume`.
+
 ## 1.5.0 (2026-12-11)
 
 ### Added
