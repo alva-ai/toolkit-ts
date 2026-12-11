@@ -231,19 +231,24 @@ trades every rebalance without asking. A trade publishes no Update. Setting
 manual again reverts nothing; only an Update that changes a traded position
 moves it. Author only; ask the author before changing it.
 automations list --id <thesis-id> [--first <n>] [--cursor <nextPageToken>]
-lists the monitors attached to the author's Thesis, oldest first: {items,
-nextPageToken}. automations attach --id <thesis-id> (--automation <id> |
---cronjob <id>) attaches one automation (feed) or standalone cronjob the
-author owns; automations detach takes the same flags. Exactly one target, at
-most 50 per Thesis, and one Thesis per target (another Thesis's target is
-CONFLICT). Attach a cronjob that produces an automation through the
-automation. Archiving the Thesis pauses the attached ones that are running
+lists the automations attached to the author's Thesis, oldest first: {items,
+nextPageToken}. automations attach --id <thesis-id> --automation <id>
+attaches one automation the author owns; automations detach takes the same
+flag. Only automations attach: --cronjob is INVALID_ARGUMENT, so release a
+standalone cronjob as an automation first. The attachment belongs to the
+Thesis's latest published version, carries to its new versions, and shows
+with its automations to everyone who can read the Thesis. The Thesis must be
+published and not archived; the automation needs a live version, and a
+platform-managed one is INVALID_ARGUMENT. At most 50 per Thesis and one of
+the author's Theses per automation (another Thesis's automation is
+CONFLICT). Archiving the Thesis pauses the attached ones that are running
 (pausedReason THESIS_ARCHIVED); pausing or deleting its Trader does too
 (TRADER_PAUSED). They run again only when the Thesis is unarchived and its
 Trader, if it has one, is running: unarchiving with the Trader off leaves them
-TRADER_PAUSED for resuming or enabling the Trader, and a running target
-attached while the Trader is off is paused as TRADER_PAUSED. A cronjob paused by hand stays paused. Attaching twice returns the
-same attachment; detaching leaves the target running or paused, but no
+TRADER_PAUSED for resuming or enabling the Trader, and a running automation
+attached while the Trader is off is paused as TRADER_PAUSED. One paused by
+hand stays paused. Attaching twice returns the same attachment; detaching,
+also on an archived Thesis, leaves the automation running or paused, but no
 longer resumed by the Thesis. Author only.
 proposals list --id <thesis-id> [--first <n>] [--cursor <nextPageToken>] lists
 rebalance proposals newest first: {items, nextPageToken}. proposals

@@ -1836,7 +1836,7 @@ Subcommands:
   signals  Read published Signal history
   watchpoints  List a Thesis's current watchpoints
   trade-mode get|set  Read or set who decides a rebalance (author only)
-  automations list|attach|detach  Monitors that end and return with the Thesis (author only)
+  automations list|attach|detach  Automations that pause and resume with the Thesis (author only)
   proposals list|accept|decline  List or answer rebalance proposals (author only)
   return   Read the Thesis return
   set-visibility  Change current access without publishing a version
@@ -1948,18 +1948,25 @@ Other flags:
        proposals but reverts nothing; only an Update that changes a traded
        position moves it. Author only.
   automations list --id <thesis-id> [--first <n>] [--cursor <nextPageToken>]
-  automations attach|detach --id <thesis-id> (--automation <automation-id> | --cronjob <cronjob-id>)
-       The automations and standalone cronjobs attached to your Thesis,
-       oldest first: {items: [{thesisId, kind, automationId, cronjobId, name,
-       status, pausedReason, attachedAt}], nextPageToken}. kind is AUTOMATION
-       or CRONJOB; attach a cronjob that produces an automation through the
-       automation. Archiving the Thesis pauses the running ones (pausedReason
-       THESIS_ARCHIVED), and so does pausing or deleting its Trader
-       (TRADER_PAUSED). They run again only when the Thesis is unarchived
-       and its Trader, if it has one, is running: unarchiving with the Trader
-       off leaves them TRADER_PAUSED, and a running target attached while the
-       Trader is off is paused as TRADER_PAUSED. attach returns the attachment, also when it is
-       already attached; a target another Thesis holds is CONFLICT. detach
+  automations attach|detach --id <thesis-id> --automation <automation-id>
+       The automations attached to your Thesis, oldest first: {items:
+       [{thesisId, kind, automationId, cronjobId, name, status,
+       pausedReason, attachedAt}], nextPageToken}. kind is AUTOMATION;
+       cronjobId and status are its producer's. Only automations attach:
+       --cronjob is INVALID_ARGUMENT, so release a standalone cronjob as an
+       automation first. The attachment belongs to your latest published
+       version, carries to new versions, and shows with the Thesis's
+       automations to everyone who can read it. The Thesis must be published
+       and not archived, and the automation yours with a live version; a
+       platform-managed one is INVALID_ARGUMENT. Archiving the Thesis pauses
+       the running ones (pausedReason THESIS_ARCHIVED), and so does pausing or
+       deleting its Trader (TRADER_PAUSED). They run again only when the
+       Thesis is unarchived and its Trader, if it has one, is running:
+       unarchiving with the Trader off leaves them TRADER_PAUSED, and a
+       running automation attached while the Trader is off is paused as
+       TRADER_PAUSED. One paused by hand stays paused. attach returns the
+       attachment, also when it is already attached; an automation another of
+       your Theses holds is CONFLICT. detach, also on an archived Thesis,
        leaves it running or paused, but no longer resumed by the Thesis. At
        most 50. Author only.
   proposals list --id <thesis-id> [--first <n>] [--cursor <nextPageToken>]

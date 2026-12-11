@@ -167,8 +167,8 @@ export class ThesesResource {
   }
 
   /**
-   * One page of the automations and standalone cronjobs attached to one of
-   * the caller's Theses, oldest first (at most 50). Author only.
+   * One page of the automations attached to one of the caller's Theses,
+   * oldest first (at most 50). Author only.
    */
   async listAutomations(
     id: string,
@@ -180,12 +180,17 @@ export class ThesesResource {
   }
 
   /**
-   * Attaches one of the caller's automations or standalone cronjobs to one of
-   * their Theses. Archiving the Thesis, or pausing or deleting its Trader,
-   * pauses it if it is running. It runs again only when the Thesis is
-   * unarchived and its Trader, if it has one, is running; a running target
-   * attached while the Trader is off is paused (TRADER_PAUSED). A
-   * target belongs to one Thesis: another Thesis's target is CONFLICT.
+   * Attaches one of the caller's automations to one of their published,
+   * unarchived Theses. Only automations attach: a `cronjobId` is
+   * INVALID_ARGUMENT, so release a standalone cronjob as an automation first.
+   * The attachment belongs to the Thesis's latest published version, carries
+   * to its new versions and shows with its automations to everyone who can
+   * read the Thesis. The automation needs a live version; a platform-managed
+   * one is INVALID_ARGUMENT. Archiving the Thesis, or pausing or deleting its
+   * Trader, pauses it if it is running. It runs again only when the Thesis is
+   * unarchived and its Trader, if it has one, is running; one attached
+   * running while the Trader is off is paused (TRADER_PAUSED). An automation
+   * belongs to one of the caller's Theses: another Thesis's is CONFLICT.
    * Attaching an attached one returns the existing attachment. Author only.
    */
   async attachAutomation(
@@ -200,9 +205,10 @@ export class ThesesResource {
   }
 
   /**
-   * Detaches an automation or standalone cronjob. It stays running or
-   * paused, but the Thesis no longer resumes it.
-   * Detaching one that is not attached succeeds. Author only.
+   * Detaches an automation, also from an archived Thesis. It stays running
+   * or paused, but the Thesis no longer resumes it. Detaching one that is
+   * not attached succeeds. A `cronjobId` target is INVALID_ARGUMENT.
+   * Author only.
    */
   async detachAutomation(
     id: string,
