@@ -539,6 +539,7 @@ describe('ThesesResource writes', () => {
         },
       ],
       selected: [{ assetId: ASSET, stance: 'NONE' }],
+      tickerMatches: [],
       returnPreview: {
         tracking: 'UNSET',
         askSwitch: true,

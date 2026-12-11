@@ -1905,8 +1905,14 @@ Other flags:
   list/related read one page {items, nextPageToken} with full bodies. Pass
        nextPageToken to --cursor while it is non-null, even after an empty
        page. Author lists include the signed-in owner's private Theses.
-  asset-candidates --text <unsaved thesis text> [--entity-ids <id,id>] [--thesis-id <id>] [--no-discovery]
-       --no-discovery only classifies --entity-ids (no ticker discovery) and
+  asset-candidates --text <unsaved thesis text> [--entity-ids <id,id>] [--tickers <ticker,ticker>] [--thesis-id <id>] [--no-discovery]
+       --tickers looks each ticker up in the catalog without a model
+       (exact spelling first, then upper-cased) and reports it in
+       tickerMatches: RESOLVED (one asset, already selected), AMBIGUOUS
+       (several candidates: ask which, then pass its --entity-ids) or
+       UNRESOLVED (none).
+       --no-discovery only classifies --entity-ids and resolved --tickers
+       (no ticker discovery) and
        returns returnPreview: suggested stances, the return switch
        (askSwitch), lastLegRemoved and, where research Theses are enabled,
        research (publishing without --track-return makes or keeps a research
@@ -5128,6 +5134,7 @@ export async function executeParsedCommand(
           return client.theses.assetCandidates({
             text: requireFlag(flags, 'text', 'thesis asset-candidates'),
             selectedAssetIds: thesisEntityIDs(flags),
+            tickers: thesisTickers(flags),
             thesisId: flags['thesis-id'],
             discover: boolFlag(flags['no-discovery']) !== true,
           });

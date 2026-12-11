@@ -168,7 +168,11 @@ version get --author-version-id <thesis-version-id>
      reads one exact Update; read a quoted Update by its two numbers.
 
 asset-candidates --text <unsaved thesis text> reads catalog IDs and suggested
-directions without publishing. For known tickers, add --entity-ids <id,id>
+directions without publishing. For tickers the text names, add
+--tickers <ticker,ticker> --no-discovery: each is looked up in the catalog
+without a model and reported in tickerMatches (RESOLVED: one asset, already
+selected; AMBIGUOUS: ask which candidate, then pass its --entity-ids;
+UNRESOLVED: no catalog asset). For known asset IDs, add --entity-ids <id,id>
 --no-discovery (and --thesis-id <id> for an Update): it skips ticker discovery
 and returns returnPreview: the suggested stances to publish with, whether to
 ask the Thesis return switch (askSwitch), whether the draft would be rejected

@@ -151,7 +151,7 @@ export const EMBEDDED_COMMAND_DEFINITIONS: readonly EmbeddedCommandDefinition[] 
       ],
     }),
     route('thesis asset-candidates', 'thesis asset-candidates', {
-      values: ['text', 'entity-ids', 'thesis-id'],
+      values: ['text', 'entity-ids', 'tickers', 'thesis-id'],
       booleans: ['no-discovery'],
     }),
     route('thesis return', 'thesis return', {

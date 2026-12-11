@@ -9740,12 +9740,14 @@ export interface components {
             mentions: components["schemas"]["AssetMention"][];
             returnPreview: components["schemas"]["ReturnPreview"] | null;
             selected: components["schemas"]["AssetStance"][];
+            tickerMatches: components["schemas"]["TickerMatch"][];
         };
         AssetSuggestionsInput: {
             discover?: boolean | null;
             selectedAssetIds?: components["schemas"]["AssetID"][];
             text: string;
             thesisId?: components["schemas"]["ThesisID"] | null;
+            tickers?: string[];
         };
         AssetSummary: {
             id: components["schemas"]["AssetID"];
@@ -11157,6 +11159,7 @@ export interface components {
             paramsSchema: string | null;
             playbookId: components["schemas"]["PlaybookID"];
             runAsAccountId: components["schemas"]["AccountID"] | null;
+            sharedState: boolean;
             updatedAt: components["schemas"]["DateTime"] | null;
         };
         /** @description The ID of a PlaybookFunction. */
@@ -11387,6 +11390,7 @@ export interface components {
             name: string;
             paramsSchema?: string;
             runAsAccountId?: components["schemas"]["AccountID"] | null;
+            sharedState?: boolean;
         };
         RelatedThesis: {
             id: components["schemas"]["ThesisID"];
@@ -11462,7 +11466,7 @@ export interface components {
             tool: components["schemas"]["ResearchSubmitTool"];
         };
         /** @enum {string} */
-        ResearchSubmitTool: "SUBMIT_REVIEW" | "SAVE_WATCHPOINTS" | "CHANGE_WATCHPOINTS" | "REPORT_CONDITION" | "PROPOSE_REBALANCE";
+        ResearchSubmitTool: "SUBMIT_REVIEW" | "SAVE_WATCHPOINTS" | "CHANGE_WATCHPOINTS" | "REPORT_CONDITION" | "PROPOSE_REBALANCE" | "PROPOSE_UPGRADE";
         ReturnPreview: {
             askSwitch: boolean;
             keptAssetIds: components["schemas"]["AssetID"][];
@@ -12422,6 +12426,11 @@ export interface components {
         ThesisWatchpoints: {
             versionId: components["schemas"]["ThesisVersionID"] | null;
             watchpoints: components["schemas"]["Watchpoint"][];
+        };
+        TickerMatch: {
+            candidates: components["schemas"]["AssetCandidate"][];
+            resolution: components["schemas"]["MentionResolution"];
+            ticker: string;
         };
         /** @enum {string} */
         TimeInForce: "GTC" | "FOK" | "GTD";
