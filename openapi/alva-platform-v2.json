@@ -555,12 +555,19 @@
               "$ref": "#/components/schemas/AssetStance"
             },
             "type": "array"
+          },
+          "tickerMatches": {
+            "items": {
+              "$ref": "#/components/schemas/TickerMatch"
+            },
+            "type": "array"
           }
         },
         "required": [
           "mentions",
           "returnPreview",
-          "selected"
+          "selected",
+          "tickerMatches"
         ],
         "type": "object"
       },
@@ -591,6 +598,12 @@
                 "type": "null"
               }
             ]
+          },
+          "tickers": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -7670,6 +7683,9 @@
               }
             ]
           },
+          "sharedState": {
+            "type": "boolean"
+          },
           "updatedAt": {
             "anyOf": [
               {
@@ -7691,6 +7707,7 @@
           "paramsSchema",
           "playbookId",
           "runAsAccountId",
+          "sharedState",
           "updatedAt"
         ],
         "type": "object"
@@ -8994,6 +9011,9 @@
                 "type": "null"
               }
             ]
+          },
+          "sharedState": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -9329,7 +9349,8 @@
           "SAVE_WATCHPOINTS",
           "CHANGE_WATCHPOINTS",
           "REPORT_CONDITION",
-          "PROPOSE_REBALANCE"
+          "PROPOSE_REBALANCE",
+          "PROPOSE_UPGRADE"
         ],
         "type": "string"
       },
@@ -14244,6 +14265,28 @@
         "required": [
           "versionId",
           "watchpoints"
+        ],
+        "type": "object"
+      },
+      "TickerMatch": {
+        "properties": {
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/AssetCandidate"
+            },
+            "type": "array"
+          },
+          "resolution": {
+            "$ref": "#/components/schemas/MentionResolution"
+          },
+          "ticker": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "candidates",
+          "resolution",
+          "ticker"
         ],
         "type": "object"
       },

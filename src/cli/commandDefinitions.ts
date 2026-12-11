@@ -221,7 +221,7 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
     booleans: ['body-stdin'],
   }),
   command('thesis asset-candidates', {
-    values: ['text', 'entity-ids', 'thesis-id'],
+    values: ['text', 'entity-ids', 'tickers', 'thesis-id'],
     booleans: ['no-discovery'],
   }),
   command('thesis return', { values: ['id'], booleans: ['detail'] }),

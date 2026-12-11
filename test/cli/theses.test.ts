@@ -1025,6 +1025,7 @@ for (const [name, dispatch] of RUNTIMES) {
         'POST /thesis-asset-suggestions': () => ({
           mentions: [],
           selected: [],
+          tickerMatches: [],
           returnPreview: null,
         }),
         [`GET /theses/${THESIS}/return`]: () => ({
@@ -1051,6 +1052,25 @@ for (const [name, dispatch] of RUNTIMES) {
       await dispatch(client(), ['thesis', 'asset-candidates', '--text', 'b']);
       await dispatch(client(), [
         'thesis',
+        'asset-candidates',
+        '--text',
+        'Bullish on AXON',
+        '--tickers',
+        'AXON, BTC',
+        '--no-discovery',
+      ]);
+      await expect(
+        dispatch(client(), [
+          'thesis',
+          'asset-candidates',
+          '--text',
+          'b',
+          '--tickers',
+          'AXON,,BTC',
+        ])
+      ).rejects.toThrow('--tickers must not contain empty tickers');
+      await dispatch(client(), [
+        'thesis',
         'return',
         '--id',
         THESIS,
@@ -1067,6 +1087,12 @@ for (const [name, dispatch] of RUNTIMES) {
           discover: false,
         },
         { text: 'b', selectedAssetIds: [], discover: true },
+        {
+          text: 'Bullish on AXON',
+          selectedAssetIds: [],
+          tickers: ['AXON', 'BTC'],
+          discover: false,
+        },
         'detail=true',
         '',
       ]);
