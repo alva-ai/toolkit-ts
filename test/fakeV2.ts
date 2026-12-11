@@ -69,7 +69,11 @@ export function fakeV2(routes: Record<string, V2Handler | V2Handler[]>): {
     if (!url.pathname.startsWith('/api/v2/')) {
       throw new Error(`unexpected request to ${url.pathname}`);
     }
-    const text = typeof init?.body === 'string' ? init.body : undefined;
+    // A body-less POST, PUT or PATCH sends '' with Content-Length: 0 (client.ts).
+    const text =
+      typeof init?.body === 'string' && init.body !== ''
+        ? init.body
+        : undefined;
     const call: V2Call = {
       method: init?.method ?? 'GET',
       path: url.pathname.slice('/api/v2'.length),
