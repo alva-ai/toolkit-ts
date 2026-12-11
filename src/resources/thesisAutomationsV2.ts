@@ -4,21 +4,22 @@
  * as is, as main returns it, so a prompt written against one line reads the
  * other.
  *
- * Input also takes the decimal Automation and Cronjob ids that the 0.39
- * deploy and feed commands print. v2 has no lookup by number for them, so
+ * Inputs can use the decimal automation IDs that the 0.39 feed commands
+ * print. The client also supports decimal cronjob IDs for legacy servers.
+ * v2 has no lookup by number for these IDs, so
  * v2IntID builds their v2 id with the gateway's frozen D16 encoding: the
  * prefix, `_0`, then base32 (0-9a-z without i l o u, no padding) of tag 0x00
  * and the number as a uvarint.
  */
 import { AlvaError } from '../error.js';
 
-/** One automation or standalone cronjob attached to a Thesis (v2 wire). */
+/** One Thesis automation attachment as returned by /api/v2. */
 export interface ThesisAutomation {
   thesisId: string;
-  /** AUTOMATION (a feed) or CRONJOB (a standalone cronjob). */
+  /** AUTOMATION for a feed. Legacy responses may use CRONJOB. */
   kind: 'AUTOMATION' | 'CRONJOB' | 'UNKNOWN';
   automationId: string | null;
-  /** The standalone cronjob, or the automation's producer (null without one). */
+  /** The feed's producer, or a standalone cronjob in a legacy response. */
   cronjobId: string | null;
   name: string;
   /** The cronjob's status; null without a cronjob. */

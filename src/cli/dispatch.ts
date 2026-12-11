@@ -1724,22 +1724,21 @@ Other flags:
        waiting fails with its state (expired, void, already answered); the
        same answer again returns the first result.
   automations list --id <thesis-id> [--first <n>] [--cursor <nextPageToken>]
-  automations attach|detach --id <thesis-id> (--automation <automation-id> | --cronjob <cronjob-id>)
-       The automations and standalone cronjobs attached to your Thesis,
-       oldest first: {items: [{thesisId, kind, automationId, cronjobId, name,
-       status, pausedReason, attachedAt}], nextPageToken}. kind is AUTOMATION
-       or CRONJOB; attach a cronjob that produces an automation through the
-       automation. Archiving the Thesis pauses the running ones (pausedReason
-       THESIS_ARCHIVED), and so does pausing or deleting its Trader
-       (TRADER_PAUSED). They run again only when the Thesis is unarchived
-       and its Trader, if it has one, is running: unarchiving with the Trader
-       off leaves them TRADER_PAUSED, and a running target attached while the
-       Trader is off is paused as TRADER_PAUSED. attach returns the attachment, also when it is
-       already attached; a target another Thesis holds is CONFLICT. detach
-       leaves it running or paused, but no longer resumed by the Thesis. At
-       most 50. Author only. On this line --id also takes the Thesis number,
-       and --automation and --cronjob also take the decimal ids deploy and
-       feed commands print; output ids are always v2 ids.
+  automations attach|detach --id <thesis-id> --automation <automation-id>
+       List the automations (feeds) attached to your Thesis, oldest first:
+       {items: [{thesisId, kind, automationId, cronjobId, name, status,
+       pausedReason, attachedAt}], nextPageToken}. cronjobId identifies the
+       feed's producer when present. Archiving or deleting the Thesis pauses
+       its running attached automations (THESIS_ARCHIVED). Pausing or deleting
+       its Trader pauses them as TRADER_PAUSED. The Thesis resumes its own
+       pauses only when it is unarchived and its Trader, if any, is running.
+       Manual pauses stay paused. A running automation attached while the
+       Trader is off is paused as TRADER_PAUSED. Attach returns the existing
+       attachment when already attached. A feed held by another Thesis is
+       CONFLICT. Detach leaves it running or paused and ends Thesis lifecycle
+       control. At most 50. Author only. Use a v2 or decimal automation ID
+       for --automation. If you have a producer cronjob ID, find its feed
+       and use that automation ID. --id also accepts a Thesis number.
 
 Maintenance behavior:
   archive reads the current Thesis first, preserves its body, title,
@@ -4015,7 +4014,6 @@ export async function executeParsedCommand(
           );
         }
         case 'automations': {
-          // Same command, flags and output as main (toolkit-ts#252).
           const command = 'thesis automations ' + parsedCommand.path[2];
           const id = requireFlag(flags, 'id', command);
           if (parsedCommand.path[2] === 'list') {
@@ -4034,18 +4032,9 @@ export async function executeParsedCommand(
               pageToken: flags.cursor || undefined,
             });
           }
-          const automation = flags.automation;
-          const cronjob = flags.cronjob;
-          if ((automation === undefined) === (cronjob === undefined)) {
-            throw new CliUsageError(
-              `'${command}' requires exactly one of --automation and --cronjob`,
-              'thesis'
-            );
-          }
-          const target =
-            automation !== undefined
-              ? { automationId: automation }
-              : { cronjobId: cronjob as string };
+          const target = {
+            automationId: requireFlag(flags, 'automation', command),
+          };
           if (parsedCommand.path[2] === 'attach')
             return client.theses.attachAutomation(id, target);
           await client.theses.detachAutomation(id, target);
