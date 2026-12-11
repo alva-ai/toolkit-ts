@@ -633,6 +633,32 @@
         },
         "type": "object"
       },
+      "AttachThesisAutomationBody": {
+        "additionalProperties": false,
+        "properties": {
+          "automationId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutomationID"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cronjobId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CronjobID"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
       "AuthorSourceInput": {
         "additionalProperties": false,
         "properties": {
@@ -12912,6 +12938,125 @@
         ],
         "type": "object"
       },
+      "ThesisAutomation": {
+        "properties": {
+          "attachedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "automationId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutomationID"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cronjobId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CronjobID"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ThesisAutomationKind"
+          },
+          "name": {
+            "type": "string"
+          },
+          "pausedReason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ThesisAutomationPausedReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ThesisAutomationStatus"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "thesisId": {
+            "$ref": "#/components/schemas/ThesisID"
+          }
+        },
+        "required": [
+          "attachedAt",
+          "automationId",
+          "cronjobId",
+          "kind",
+          "name",
+          "pausedReason",
+          "status",
+          "thesisId"
+        ],
+        "type": "object"
+      },
+      "ThesisAutomationKind": {
+        "enum": [
+          "AUTOMATION",
+          "CRONJOB",
+          "UNKNOWN"
+        ],
+        "type": "string"
+      },
+      "ThesisAutomationList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ThesisAutomation"
+            },
+            "type": "array"
+          },
+          "nextPageToken": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "nextPageToken"
+        ],
+        "type": "object"
+      },
+      "ThesisAutomationPausedReason": {
+        "enum": [
+          "THESIS_ARCHIVED",
+          "TRADER_PAUSED"
+        ],
+        "type": "string"
+      },
+      "ThesisAutomationStatus": {
+        "enum": [
+          "ACTIVE",
+          "PAUSED",
+          "COMPLETED",
+          "UNKNOWN"
+        ],
+        "type": "string"
+      },
       "ThesisBackfill": {
         "additionalProperties": false,
         "properties": {
@@ -24410,6 +24555,174 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Thesis"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/theses/{thesisId}/automations": {
+      "get": {
+        "description": "Requires automation:read.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thesisId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThesisID"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageToken",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThesisAutomationList"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "post": {
+        "description": "Requires automation:write.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thesisId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThesisID"
+            }
+          },
+          {
+            "description": "A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "pattern": "^(\"[!#-\\[\\]-~]{1,255}\"|[!#-\\[\\]-~]{1,255})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachThesisAutomationBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ThesisAutomation"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/theses/{thesisId}/automations/{automationId}": {
+      "delete": {
+        "description": "Requires automation:write.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thesisId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThesisID"
+            }
+          },
+          {
+            "in": "path",
+            "name": "automationId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AutomationID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/theses/{thesisId}/cronjobs/{cronjobId}": {
+      "delete": {
+        "description": "Requires automation:write.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "thesisId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ThesisID"
+            }
+          },
+          {
+            "in": "path",
+            "name": "cronjobId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/CronjobID"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
                 }
               }
             },

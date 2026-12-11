@@ -682,6 +682,103 @@ for (const [name, dispatch] of RUNTIMES) {
       }
     );
 
+    it('lists, attaches and detaches the monitors attached to a Thesis', async () => {
+      const AUTOMATION = 'automation_0q7';
+      const CRONJOB = 'cronjob_0q9';
+      const attachment = {
+        thesisId: THESIS,
+        kind: 'AUTOMATION',
+        automationId: AUTOMATION,
+        cronjobId: CRONJOB,
+        name: 'nvda-news',
+        status: 'ACTIVE',
+        pausedReason: null,
+        attachedAt: '2026-12-10T00:00:00Z',
+      };
+      fake = fakeV2({
+        [`GET /theses/${THESIS}/automations`]: () => ({
+          items: [attachment],
+          nextPageToken: null,
+        }),
+        [`POST /theses/${THESIS}/automations`]: () => attachment,
+        [`DELETE /theses/${THESIS}/automations/${AUTOMATION}`]: () => ({}),
+        [`DELETE /theses/${THESIS}/cronjobs/${CRONJOB}`]: () => ({}),
+      });
+
+      await expect(
+        dispatch(client(), ['thesis', 'automations', 'list', '--id', THESIS])
+      ).resolves.toEqual({ items: [attachment], nextPageToken: null });
+      await expect(
+        dispatch(client(), [
+          'thesis',
+          'automations',
+          'attach',
+          '--id',
+          THESIS,
+          '--automation',
+          AUTOMATION,
+        ])
+      ).resolves.toEqual(attachment);
+      await expect(
+        dispatch(client(), [
+          'thesis',
+          'automations',
+          'attach',
+          '--id',
+          THESIS,
+          '--cronjob',
+          CRONJOB,
+        ])
+      ).resolves.toEqual(attachment);
+      await expect(
+        dispatch(client(), [
+          'thesis',
+          'automations',
+          'detach',
+          '--id',
+          THESIS,
+          '--automation',
+          AUTOMATION,
+        ])
+      ).resolves.toEqual({ ok: true });
+      await expect(
+        dispatch(client(), [
+          'thesis',
+          'automations',
+          'detach',
+          '--id',
+          THESIS,
+          '--cronjob',
+          CRONJOB,
+        ])
+      ).resolves.toEqual({ ok: true });
+      await expect(
+        dispatch(client(), ['thesis', 'automations', 'attach', '--id', THESIS])
+      ).rejects.toThrow(/exactly one of --automation and --cronjob/);
+      await expect(
+        dispatch(client(), [
+          'thesis',
+          'automations',
+          'detach',
+          '--id',
+          THESIS,
+          '--automation',
+          AUTOMATION,
+          '--cronjob',
+          CRONJOB,
+        ])
+      ).rejects.toThrow(/exactly one of --automation and --cronjob/);
+      expect(fake.calls.map((c) => [c.method, c.path])).toEqual([
+        ['GET', `/theses/${THESIS}/automations`],
+        ['POST', `/theses/${THESIS}/automations`],
+        ['POST', `/theses/${THESIS}/automations`],
+        ['DELETE', `/theses/${THESIS}/automations/${AUTOMATION}`],
+        ['DELETE', `/theses/${THESIS}/cronjobs/${CRONJOB}`],
+      ]);
+      expect(fake.calls[1].body).toEqual({ automationId: AUTOMATION });
+      expect(fake.calls[2].body).toEqual({ cronjobId: CRONJOB });
+    });
+
     it('reads and sets the trade mode, and answers rebalance proposals', async () => {
       const PROPOSAL = 'thesis_rebalance_proposal_0q7';
       fake = fakeV2({

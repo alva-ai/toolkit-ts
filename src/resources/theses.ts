@@ -166,6 +166,56 @@ export class ThesesResource {
     );
   }
 
+  /**
+   * One page of the automations and standalone cronjobs attached to one of
+   * the caller's Theses, oldest first (at most 50). Author only.
+   */
+  async listAutomations(
+    id: string,
+    query: ThesisPageQuery = {}
+  ): Promise<Schema<'ThesisAutomationList'>> {
+    return this.client._v2Request('GET', v2Path`/theses/${id}/automations`, {
+      query,
+    });
+  }
+
+  /**
+   * Attaches one of the caller's automations or standalone cronjobs to one of
+   * their Theses. Archiving the Thesis, or pausing or deleting its Trader,
+   * pauses it if it is running. It runs again only when the Thesis is
+   * unarchived and its Trader, if it has one, is running; a running target
+   * attached while the Trader is off is paused (TRADER_PAUSED). A
+   * target belongs to one Thesis: another Thesis's target is CONFLICT.
+   * Attaching an attached one returns the existing attachment. Author only.
+   */
+  async attachAutomation(
+    id: string,
+    body: Schema<'AttachThesisAutomationBody'>,
+    options: ThesisWriteOptions = {}
+  ): Promise<Schema<'ThesisAutomation'>> {
+    return this.client._v2Request('POST', v2Path`/theses/${id}/automations`, {
+      body,
+      idempotencyKey: options.idempotencyKey,
+    });
+  }
+
+  /**
+   * Detaches an automation or standalone cronjob. It stays running or
+   * paused, but the Thesis no longer resumes it.
+   * Detaching one that is not attached succeeds. Author only.
+   */
+  async detachAutomation(
+    id: string,
+    target: { automationId: string } | { cronjobId: string }
+  ): Promise<void> {
+    await this.client._v2Request(
+      'DELETE',
+      'automationId' in target
+        ? v2Path`/theses/${id}/automations/${target.automationId}`
+        : v2Path`/theses/${id}/cronjobs/${target.cronjobId}`
+    );
+  }
+
   /** One page of the Thesis's rebalance proposals, newest first. Author only. */
   async listRebalanceProposals(
     id: string,

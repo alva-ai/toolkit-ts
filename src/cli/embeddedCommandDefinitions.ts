@@ -163,6 +163,15 @@ export const EMBEDDED_COMMAND_DEFINITIONS: readonly EmbeddedCommandDefinition[] 
     route('thesis trade-mode set', 'thesis trade-mode set', {
       values: ['id', 'mode'],
     }),
+    route('thesis automations list', 'thesis automations list', {
+      values: ['id', 'first', 'cursor'],
+    }),
+    route('thesis automations attach', 'thesis automations attach', {
+      values: ['id', 'automation', 'cronjob'],
+    }),
+    route('thesis automations detach', 'thesis automations detach', {
+      values: ['id', 'automation', 'cronjob'],
+    }),
     route('thesis proposals list', 'thesis proposals list', {
       values: ['id', 'first', 'cursor'],
     }),

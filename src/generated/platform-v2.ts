@@ -7956,6 +7956,158 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/theses/{thesisId}/automations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires automation:read. */
+        get: {
+            parameters: {
+                query?: {
+                    pageSize?: number;
+                    pageToken?: string;
+                };
+                header?: never;
+                path: {
+                    thesisId: components["schemas"]["ThesisID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThesisAutomationList"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        /** @description Requires automation:write. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string. */
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    thesisId: components["schemas"]["ThesisID"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AttachThesisAutomationBody"];
+                };
+            };
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ThesisAutomation"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/theses/{thesisId}/automations/{automationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Requires automation:write. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    thesisId: components["schemas"]["ThesisID"];
+                    automationId: components["schemas"]["AutomationID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/theses/{thesisId}/cronjobs/{cronjobId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Requires automation:write. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    thesisId: components["schemas"]["ThesisID"];
+                    cronjobId: components["schemas"]["CronjobID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/theses/{thesisId}/decision-mode": {
         parameters: {
             query?: never;
@@ -9603,6 +9755,10 @@ export interface components {
         };
         AssetsToFollow: {
             assetIds?: components["schemas"]["AssetID"][];
+        };
+        AttachThesisAutomationBody: {
+            automationId?: components["schemas"]["AutomationID"] | null;
+            cronjobId?: components["schemas"]["CronjobID"] | null;
         };
         AuthorSourceInput: {
             kind: string;
@@ -12041,6 +12197,26 @@ export interface components {
             kind: components["schemas"]["ProfileKind"];
             viewerState: components["schemas"]["FollowState"];
         };
+        ThesisAutomation: {
+            attachedAt: components["schemas"]["DateTime"] | null;
+            automationId: components["schemas"]["AutomationID"] | null;
+            cronjobId: components["schemas"]["CronjobID"] | null;
+            kind: components["schemas"]["ThesisAutomationKind"];
+            name: string;
+            pausedReason: components["schemas"]["ThesisAutomationPausedReason"] | null;
+            status: components["schemas"]["ThesisAutomationStatus"] | null;
+            thesisId: components["schemas"]["ThesisID"];
+        };
+        /** @enum {string} */
+        ThesisAutomationKind: "AUTOMATION" | "CRONJOB" | "UNKNOWN";
+        ThesisAutomationList: {
+            items: components["schemas"]["ThesisAutomation"][];
+            nextPageToken: string | null;
+        };
+        /** @enum {string} */
+        ThesisAutomationPausedReason: "THESIS_ARCHIVED" | "TRADER_PAUSED";
+        /** @enum {string} */
+        ThesisAutomationStatus: "ACTIVE" | "PAUSED" | "COMPLETED" | "UNKNOWN";
         ThesisBackfill: {
             assets?: components["schemas"]["ThesisAssetInput"][];
             author: components["schemas"]["ProfileID"];

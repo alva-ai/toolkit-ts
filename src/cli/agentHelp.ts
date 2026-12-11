@@ -139,7 +139,7 @@ Examples:
   alva for-you theses --cursor '<nextPageToken>'`,
   thesis: `Usage: alva thesis <subcommand> [options]
 
-Subcommands: list, related, asset-candidates, create, get, version get, signals, watchpoints, trade-mode get|set, proposals list|accept|decline, return, set-visibility, archive, star, unstar, set-signal-enabled, signal-preferences get|set, sources get|set, update, rewrite.
+Subcommands: list, related, asset-candidates, create, get, version get, signals, watchpoints, trade-mode get|set, automations list|attach|detach, proposals list|accept|decline, return, set-visibility, archive, star, unstar, set-signal-enabled, signal-preferences get|set, sources get|set, update, rewrite.
 
 Every subcommand prints the /api/v2 JSON: a Thesis {id, number, visibility,
 archived, author, research, currentVersion}, a ThesisVersion {id, number,
@@ -226,6 +226,21 @@ every time, auto trades a confident rebalance and asks for the rest, yolo
 trades every rebalance without asking. A trade publishes no Update. Setting
 manual again reverts nothing; only an Update that changes a traded position
 moves it. Author only; ask the author before changing it.
+automations list --id <thesis-id> [--first <n>] [--cursor <nextPageToken>]
+lists the monitors attached to the author's Thesis, oldest first: {items,
+nextPageToken}. automations attach --id <thesis-id> (--automation <id> |
+--cronjob <id>) attaches one automation (feed) or standalone cronjob the
+author owns; automations detach takes the same flags. Exactly one target, at
+most 50 per Thesis, and one Thesis per target (another Thesis's target is
+CONFLICT). Attach a cronjob that produces an automation through the
+automation. Archiving the Thesis pauses the attached ones that are running
+(pausedReason THESIS_ARCHIVED); pausing or deleting its Trader does too
+(TRADER_PAUSED). They run again only when the Thesis is unarchived and its
+Trader, if it has one, is running: unarchiving with the Trader off leaves them
+TRADER_PAUSED for resuming or enabling the Trader, and a running target
+attached while the Trader is off is paused as TRADER_PAUSED. A cronjob paused by hand stays paused. Attaching twice returns the
+same attachment; detaching leaves the target running or paused, but no
+longer resumed by the Thesis. Author only.
 proposals list --id <thesis-id> [--first <n>] [--cursor <nextPageToken>] lists
 rebalance proposals newest first: {items, nextPageToken}. proposals
 accept|decline --id <thesis-id> --proposal <proposal-id> answers a waiting one
