@@ -75,7 +75,8 @@ export function fakeV2(routes: Record<string, V2Handler | V2Handler[]>): {
       path: url.pathname.slice('/api/v2'.length),
       query: url.searchParams,
       headers: (init?.headers ?? {}) as Record<string, string>,
-      body: text === undefined ? undefined : JSON.parse(text),
+      // An empty body is no body, as on the wire (Content-Length: 0).
+      body: text === undefined || text === '' ? undefined : JSON.parse(text),
     };
     calls.push(call);
     const contentType = call.headers['Content-Type'];

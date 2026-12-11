@@ -69,6 +69,58 @@ describe('AlvaClient', () => {
     });
   });
 
+  describe('requests without a body', () => {
+    // The jagent runtime's fetch sends no Content-Length for an empty body,
+    // and the load balancer answers 411 Length Required.
+    it.each(['POST', 'PUT', 'PATCH'])(
+      'sends an empty %s body, so it carries Content-Length: 0',
+      async (method) => {
+        const fetch = mockFetch({ body: { ok: true } });
+        globalThis.fetch = fetch;
+        const client = new AlvaClient({ apiKey: 'k' });
+
+        await client._v2Fetch(method, '/cronjobs/cronjob_0a/pause');
+
+        const [, init] = fetch.mock.calls[0];
+        expect(init.body).toBe('');
+        expect(init.headers['Content-Length']).toBe('0');
+      }
+    );
+
+    it('sends an empty body for a legacy POST without one', async () => {
+      const fetch = mockFetch({ body: { ok: true } });
+      globalThis.fetch = fetch;
+      const client = new AlvaClient({ apiKey: 'k' });
+
+      await client._request('POST', '/api/v1/something');
+
+      expect(fetch.mock.calls[0][1].body).toBe('');
+      expect(fetch.mock.calls[0][1].headers['Content-Length']).toBe('0');
+    });
+
+    it.each(['GET', 'DELETE'])('sends no body on %s', async (method) => {
+      const fetch = mockFetch({ body: { ok: true } });
+      globalThis.fetch = fetch;
+      const client = new AlvaClient({ apiKey: 'k' });
+
+      await client._v2Fetch(method, '/cronjobs/cronjob_0a');
+
+      expect(fetch.mock.calls[0][1].body).toBeUndefined();
+      expect(fetch.mock.calls[0][1].headers['Content-Length']).toBeUndefined();
+    });
+
+    it('keeps a JSON body as it is', async () => {
+      const fetch = mockFetch({ body: { ok: true } });
+      globalThis.fetch = fetch;
+      const client = new AlvaClient({ apiKey: 'k' });
+
+      await client._v2Fetch('POST', '/me/cronjobs', { body: { name: 'j' } });
+
+      expect(fetch.mock.calls[0][1].body).toBe('{"name":"j"}');
+      expect(fetch.mock.calls[0][1].headers['Content-Length']).toBeUndefined();
+    });
+  });
+
   describe('_request', () => {
     it('sends GET with query params', async () => {
       const fetch = mockFetch({ body: { id: 1 } });
