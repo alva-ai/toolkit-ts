@@ -989,8 +989,8 @@ export class ThesesResource {
   }
 
   /**
-   * One page of the automations and standalone cronjobs attached to one of
-   * the caller's Theses, oldest first (at most 50). Author only. `id` is the
+   * One page of the automations attached to one of the caller's Theses,
+   * oldest first (at most 50). Author only. `id` is the
    * Thesis's v2 id (thesis_0...) or, on this line, its number.
    */
   async listAutomations(
@@ -1007,14 +1007,13 @@ export class ThesesResource {
   }
 
   /**
-   * Attaches one of the caller's automations or standalone cronjobs to one of
-   * their Theses. Archiving the Thesis, or pausing or deleting its Trader,
-   * pauses it if it is running. It runs again only when the Thesis is
-   * unarchived and its Trader, if it has one, is running; a running target
-   * attached while the Trader is off is paused (TRADER_PAUSED). A target
-   * belongs to one Thesis: another Thesis's target is CONFLICT. Attaching an
-   * attached one returns the existing attachment. Author only. Ids are v2 ids
-   * or, on this line, decimal ids.
+   * Attaches one of the caller's automations (feeds) to their Thesis.
+   * Archiving or deleting the Thesis, or pausing or deleting its Trader,
+   * pauses the automation if it is running. The Thesis only resumes pauses
+   * it owns, once it is unarchived and its Trader, if any, is running.
+   * Attaching an already attached feed returns its existing attachment.
+   * A feed held by another Thesis is CONFLICT. Author only. IDs can be v2
+   * IDs or decimal IDs.
    */
   async attachAutomation(
     id: string,
@@ -1031,9 +1030,8 @@ export class ThesesResource {
   }
 
   /**
-   * Detaches an automation or standalone cronjob. It stays running or
-   * paused, but the Thesis no longer resumes it. Detaching one that is not
-   * attached succeeds. Author only.
+   * Detaches an automation and leaves it running or paused. The Thesis
+   * no longer resumes it. Detaching an unattached feed succeeds. Author only.
    */
   async detachAutomation(
     id: string,
@@ -1779,7 +1777,7 @@ function requireRequestID(value: string): string {
   return value;
 }
 
-/** Exactly one of automationId and cronjobId: a v2 id or a decimal id. */
+/** Use automationId for current Thesis attachments. cronjobId supports legacy servers. */
 export type ThesisAutomationTarget =
   | { automationId: string; cronjobId?: null }
   | { cronjobId: string; automationId?: null };

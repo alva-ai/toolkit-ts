@@ -457,6 +457,9 @@ alva thesis trade-mode set --id <thesis-id> --mode manual|auto|yolo
 alva thesis proposals list --id <thesis-id> [--first <1-100>] [--cursor <next_cursor>]  # rebalance proposals, newest first; author only
 alva thesis proposals accept --id <thesis-id> --proposal <proposal-id>   # the opaque id proposals list prints; publishes the rebalance Update now
 alva thesis proposals decline --id <thesis-id> --proposal <proposal-id>  # changes nothing
+alva thesis automations list --id <thesis-id> [--first <n>] [--cursor <nextPageToken>]
+alva thesis automations attach --id <thesis-id> --automation <automation-id>
+alva thesis automations detach --id <thesis-id> --automation <automation-id>
 alva functions <register|list|delete|invoke|allowance>
 alva secrets <create|list|get|update|delete>
 alva sdk <doc|partitions|partition-summary>

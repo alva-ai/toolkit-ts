@@ -1266,25 +1266,33 @@ describe('thesis watchpoint conditions: trade mode and proposals', () => {
           'detach',
           '--id',
           '9451',
-          '--cronjob',
-          'cronjob_003ffp0g',
+          '--automation',
+          'automation_003bby0g',
         ])
       ).resolves.toEqual({ ok: true });
       expect(detach).toHaveBeenLastCalledWith('9451', {
-        cronjobId: 'cronjob_003ffp0g',
+        automationId: 'automation_003bby0g',
       });
 
-      for (const flags of [[], ['--automation', '1', '--cronjob', '2']])
+      for (const action of ['attach', 'detach']) {
+        const command = ['thesis', 'automations', action, '--id', '9451'];
+        await expect(run(value, command)).rejects.toMatchObject({
+          name: 'CliUsageError',
+          message: expect.stringContaining('--automation'),
+        });
         await expect(
-          run(value, [
-            'thesis',
-            'automations',
-            'attach',
-            '--id',
-            '9451',
-            ...flags,
-          ])
-        ).rejects.toBeInstanceOf(CliUsageError);
+          run(value, [...command, '--cronjob', '2'])
+        ).rejects.toMatchObject({
+          name: 'CliUsageError',
+          message: expect.stringContaining('--cronjob'),
+        });
+        await expect(
+          run(value, [...command, '--automation', '1', '--cronjob', '2'])
+        ).rejects.toMatchObject({
+          name: 'CliUsageError',
+          message: expect.stringContaining('--cronjob'),
+        });
+      }
       await expect(
         run(value, [
           'thesis',
@@ -1297,6 +1305,7 @@ describe('thesis watchpoint conditions: trade mode and proposals', () => {
         ])
       ).rejects.toBeInstanceOf(CliUsageError);
       expect(attach).toHaveBeenCalledTimes(1);
+      expect(detach).toHaveBeenCalledTimes(1);
       expect(list).toHaveBeenCalledTimes(1);
     });
 
@@ -1411,6 +1420,10 @@ describe('thesis watchpoint conditions: trade mode and proposals', () => {
       expect(result.text).toContain('proposals decline --id <id> --proposal');
       expect(result.text).toMatch(/condition/);
       expect(result.text).toMatch(/model-written/);
+      expect(result.text).toContain(
+        'automations attach|detach --id <thesis-id> --automation <automation-id>'
+      );
+      expect(result.text).not.toContain('--cronjob');
     });
   }
 });

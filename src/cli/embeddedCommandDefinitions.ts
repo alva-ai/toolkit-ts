@@ -221,10 +221,10 @@ export const EMBEDDED_COMMAND_DEFINITIONS: readonly EmbeddedCommandDefinition[] 
       values: ['id', 'first', 'cursor'],
     }),
     route('thesis automations attach', 'thesis automations attach', {
-      values: ['id', 'automation', 'cronjob'],
+      values: ['id', 'automation'],
     }),
     route('thesis automations detach', 'thesis automations detach', {
-      values: ['id', 'automation', 'cronjob'],
+      values: ['id', 'automation'],
     }),
     route('thesis update', 'thesis update', {
       values: [
