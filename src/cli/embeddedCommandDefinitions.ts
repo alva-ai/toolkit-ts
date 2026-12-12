@@ -167,9 +167,11 @@ export const EMBEDDED_COMMAND_DEFINITIONS: readonly EmbeddedCommandDefinition[] 
       values: ['id', 'first', 'cursor'],
     }),
     route('thesis automations attach', 'thesis automations attach', {
+      // --cronjob parses only to be refused with its recovery advice.
       values: ['id', 'automation', 'cronjob'],
     }),
     route('thesis automations detach', 'thesis automations detach', {
+      // --cronjob parses only to be refused with its recovery advice.
       values: ['id', 'automation', 'cronjob'],
     }),
     route('thesis proposals list', 'thesis proposals list', {

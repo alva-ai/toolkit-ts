@@ -1,5 +1,8 @@
 import type { FeedDeliveryQuery } from '../resources/notifications.js';
-import type { ListThesesParams } from '../resources/theses.js';
+import {
+  THESIS_CRONJOB_TARGET_ADVICE,
+  type ListThesesParams,
+} from '../resources/theses.js';
 import { AlvaClient, DEFAULT_ARRAYS_BASE_URL } from '../client.js';
 import { AlvaError, CliUsageError } from '../error.js';
 import {
@@ -1954,7 +1957,7 @@ Other flags:
        pausedReason, attachedAt}], nextPageToken}. kind is AUTOMATION.
        attach pins the automation's live default major; cronjobId and status
        are that major's producer's, null when it has none. Only automations
-       attach: --cronjob is INVALID_ARGUMENT on attach and detach, so release
+       attach: --cronjob is refused locally on attach and detach, so release
        a standalone cronjob as an automation first. The attachment belongs to
        your latest published version, carries to new versions, and shows with
        the Thesis's automations to everyone who can read it. A
@@ -2725,7 +2728,7 @@ function requireAutomationAlertTarget(
   );
 }
 
-function feedReleaseParams(
+export function feedReleaseParams(
   flags: Record<string, string>,
   command: string
 ): Schema<'PublishAutomationBody'> {
@@ -5183,28 +5186,23 @@ export async function executeParsedCommand(
               thesisPage(flags, command)
             );
           }
-          const automation = flags.automation;
-          const cronjob = flags.cronjob;
-          if ((automation === undefined) === (cronjob === undefined)) {
+          // --cronjob is still parsed only to refuse it with its recovery:
+          // the backend rejects a cronjob target on attach and detach.
+          if (flags.cronjob !== undefined) {
             throw new CliUsageError(
-              `'${command}' requires exactly one of --automation and --cronjob`,
+              `'${command}' does not take --cronjob: ${THESIS_CRONJOB_TARGET_ADVICE}`,
               'thesis'
             );
           }
+          const automation = requireFlag(flags, 'automation', command);
           if (parsedCommand.path[2] === 'attach') {
-            return client.theses.attachAutomation(
-              id,
-              automation !== undefined
-                ? { automationId: automation }
-                : { cronjobId: cronjob as string }
-            );
+            return client.theses.attachAutomation(id, {
+              automationId: automation,
+            });
           }
-          await client.theses.detachAutomation(
-            id,
-            automation !== undefined
-              ? { automationId: automation }
-              : { cronjobId: cronjob as string }
-          );
+          await client.theses.detachAutomation(id, {
+            automationId: automation,
+          });
           return { ok: true };
         }
         case 'proposals': {
