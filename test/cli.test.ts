@@ -8,7 +8,10 @@ import {
   isVersionOlderThan,
   stripGlobalFlags,
 } from '../src/cli/index.js';
-import { dispatch as dispatchEmbedded } from '../src/cli/embeddedDispatch.js';
+import {
+  AutomationRegistrationError,
+  dispatch as dispatchEmbedded,
+} from '../src/cli/embeddedDispatch.js';
 import { AlvaClient } from '../src/client.js';
 import { AlvaError, CliUsageError } from '../src/error.js';
 import { allowance } from './billingV2.js';
@@ -5873,8 +5876,10 @@ describe('CLI dispatch — Slim Agent profile', () => {
         version: '1.0.0',
         cronjobId: 'cronjob_0p1',
         description: 'Market pulse',
-      })
+      }),
+      { idempotencyKey: expect.any(String) }
     );
+    expect(client.deploy.pause).not.toHaveBeenCalled();
     expect(result).toEqual({
       automation: AUTOMATION_VERSION,
       producer: aCronjob({ id: 'cronjob_0p1' }),
@@ -5928,31 +5933,127 @@ describe('CLI dispatch — Slim Agent profile', () => {
     expect(client.deploy.create).not.toHaveBeenCalled();
   });
 
-  it('reports a recoverable producer id when automation registration fails', async () => {
+  const CREATE_PULSE = [
+    'automation',
+    'create',
+    '--name',
+    'pulse',
+    '--path',
+    '~/scripts/pulse.js',
+    '--cron',
+    '0 * * * *',
+    '--version',
+    '1.0.0',
+  ];
+
+  async function registrationFailure(
+    client: AlvaClient
+  ): Promise<AutomationRegistrationError> {
+    const error = await dispatchEmbedded(
+      client,
+      CREATE_PULSE,
+      undefined,
+      agentDeps
+    ).then(
+      () => undefined,
+      (e: unknown) => e
+    );
+    expect(error).toBeInstanceOf(AutomationRegistrationError);
+    return error as AutomationRegistrationError;
+  }
+
+  it('reconciles a lost registration response by replaying its Idempotency-Key', async () => {
+    const client = makeClient();
+    // The server registers the first attempt, but its answer never arrives;
+    // a replay of the same key gets the stored answer.
+    const stored = new Map<string, unknown>();
+    client.automation.publish = vi.fn(
+      async (_body: unknown, options?: { idempotencyKey?: string }) => {
+        const key = options?.idempotencyKey ?? '';
+        if (stored.has(key)) return stored.get(key);
+        stored.set(key, AUTOMATION_VERSION);
+        throw new AlvaError('NETWORK_ERROR', 'socket hang up', 0);
+      }
+    ) as typeof client.automation.publish;
+
+    await expect(
+      dispatchEmbedded(client, CREATE_PULSE, undefined, agentDeps)
+    ).resolves.toEqual({
+      automation: AUTOMATION_VERSION,
+      producer: aCronjob({ id: 'cronjob_0p1' }),
+    });
+    const calls = vi.mocked(client.automation.publish).mock.calls;
+    expect(calls).toHaveLength(2);
+    expect(calls[1][1]?.idempotencyKey).toBe(calls[0][1]?.idempotencyKey);
+    expect(client.deploy.create).toHaveBeenCalledTimes(1);
+    expect(client.deploy.pause).not.toHaveBeenCalled();
+  });
+
+  it('pauses the producer and returns its recovery ID when registration is rejected', async () => {
+    const client = makeClient();
+    client.automation.publish = vi
+      .fn()
+      .mockRejectedValue(
+        new AlvaError('CONFLICT', 'version 1.0.0 already exists', 409)
+      );
+    const error = await registrationFailure(client);
+    expect(error).toMatchObject({
+      code: 'AUTOMATION_REGISTRATION_FAILED',
+      status: 409,
+      recoveryId: 'cronjob_0p1',
+      registration: 'rejected',
+      producerPaused: true,
+      details: {
+        recoveryId: 'cronjob_0p1',
+        producerId: 'cronjob_0p1',
+        registration: 'rejected',
+        producerPaused: true,
+        cause: { code: 'CONFLICT', status: 409 },
+      },
+    });
+    expect(error.message).toMatch(
+      /failed after producer cronjob_0p1 was created; it was paused.*recovery ID cronjob_0p1.*version 1.0.0 already exists/
+    );
+    // A definite rejection is not replayed.
+    expect(client.automation.publish).toHaveBeenCalledTimes(1);
+    expect(client.deploy.pause).toHaveBeenCalledWith('cronjob_0p1');
+    expect(client.deploy.delete).not.toHaveBeenCalled();
+  });
+
+  it('pauses the producer when the registration outcome stays unknown', async () => {
+    const client = makeClient();
+    client.automation.publish = vi
+      .fn()
+      .mockRejectedValue(new AlvaError('INTERNAL', 'upstream failed', 500));
+    const error = await registrationFailure(client);
+    expect(error).toMatchObject({
+      recoveryId: 'cronjob_0p1',
+      registration: 'unknown',
+      producerPaused: true,
+    });
+    expect(error.message).toMatch(
+      /outcome is unknown.*alva automation list --status all.*alva automation resume/
+    );
+    expect(client.automation.publish).toHaveBeenCalledTimes(2);
+    expect(client.deploy.pause).toHaveBeenCalledWith('cronjob_0p1');
+  });
+
+  it('reports a producer that is still running when pausing it fails', async () => {
     const client = makeClient();
     client.automation.publish = vi
       .fn()
       .mockRejectedValue(new Error('registration unavailable'));
-    await expect(
-      dispatchEmbedded(
-        client,
-        [
-          'automation',
-          'create',
-          '--name',
-          'pulse',
-          '--path',
-          '~/scripts/pulse.js',
-          '--cron',
-          '0 * * * *',
-          '--version',
-          '1.0.0',
-        ],
-        undefined,
-        agentDeps
-      )
-    ).rejects.toThrow(
-      /producer cronjob_0p1 was created.*left intact.*registration unavailable/
+    client.deploy.pause = vi
+      .fn()
+      .mockRejectedValue(new AlvaError('NETWORK_ERROR', 'offline', 0));
+    const error = await registrationFailure(client);
+    expect(error).toMatchObject({
+      recoveryId: 'cronjob_0p1',
+      registration: 'unknown',
+      producerPaused: false,
+    });
+    expect(error.message).toMatch(
+      /producer cronjob_0p1 was created; pausing it failed \(offline\), so it is still running.*registration unavailable/
     );
     expect(client.deploy.delete).not.toHaveBeenCalled();
   });

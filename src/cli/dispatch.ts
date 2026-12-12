@@ -2728,7 +2728,7 @@ function requireAutomationAlertTarget(
   );
 }
 
-function feedReleaseParams(
+export function feedReleaseParams(
   flags: Record<string, string>,
   command: string
 ): Schema<'PublishAutomationBody'> {
