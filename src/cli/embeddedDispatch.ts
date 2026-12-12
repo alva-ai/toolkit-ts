@@ -1,6 +1,6 @@
 import { AlvaClient } from '../client.js';
 import { AlvaError, CliUsageError } from '../error.js';
-import { generateRequestId, type Schema } from '../platformApi.js';
+import type { Schema } from '../platformApi.js';
 import { embeddedCommandDefinition } from './agentCommandDefinitions.js';
 import {
   AGENT_COMMAND_HELP,
@@ -82,36 +82,43 @@ function producerIDFromCreate(result: unknown): string {
   return raw;
 }
 
+/** What became of pausing a producer whose registration is not confirmed. */
+export type ProducerPause = 'paused' | 'refused' | 'unconfirmed';
+
 /**
  * `automation create` made its producer but could not confirm the producer's
- * registration as an automation. `recoveryId` is the producer (cronjob) ID.
- * `registration` is `rejected` when the server refused it and `unknown` when
- * the outcome was lost (network failure, timeout or 5xx even after replaying
- * the same Idempotency-Key). The producer is paused (`producerPaused`) so
- * that it does not run outside its Thesis's pause handling; when pausing
- * failed it is still running.
+ * registration as an automation. `recoveryId` is the producer (cronjob) ID;
+ * an automation is this registration only when its `cronjobId` is that ID.
+ * `registration` is `rejected` when the server refused it for a reason
+ * unrelated to an existing registration, or another producer holds the name,
+ * and `unknown` otherwise. The producer is paused so that it does not run
+ * outside its Thesis's pause handling: `producerPause` is `paused` when the
+ * pause was confirmed, `refused` when the server refused it, and
+ * `unconfirmed` when its answer was lost.
  */
 export class AutomationRegistrationError extends AlvaError {
   readonly recoveryId: string;
   readonly registration: 'rejected' | 'unknown';
-  readonly producerPaused: boolean;
+  readonly producerPause: ProducerPause;
 
   constructor(
     producerId: string,
-    name: string,
     registration: 'rejected' | 'unknown',
-    producerPaused: boolean,
+    producerPause: ProducerPause,
     failure: unknown,
     pauseFailure?: unknown
   ) {
     const reason = errorMessage(failure);
-    const state = producerPaused
-      ? 'it was paused so it does not run unregistered'
-      : `pausing it failed (${errorMessage(pauseFailure)}), so it is still running`;
+    const state =
+      producerPause === 'paused'
+        ? `producer ${producerId} was paused so it does not run unregistered`
+        : producerPause === 'refused'
+          ? `pausing producer ${producerId} was refused (${errorMessage(pauseFailure)}), so it keeps its schedule`
+          : `pausing producer ${producerId} was not confirmed (${errorMessage(pauseFailure)}), so it may still be running`;
     const next =
       registration === 'unknown'
-        ? `The registration may have succeeded: look for '${name}' in alva automation list --status all before retrying; if it is there, alva automation resume --id <automation-id> starts it.`
-        : 'Fix the cause and retry alva automation create.';
+        ? `Its registration could not be confirmed: an automation is this one only if alva automation inspect shows cronjobId ${producerId}. If one does, alva automation resume --id <that automation-id> starts it; if none does, retry alva automation create.`
+        : `Producer ${producerId} is not registered; fix the cause and retry alva automation create.`;
     super(
       'AUTOMATION_REGISTRATION_FAILED',
       `Automation registration ${registration === 'unknown' ? 'outcome is unknown' : 'failed'} after producer ${producerId} was created; ${state} (recovery ID ${producerId}). ${next} Cause: ${reason}`,
@@ -120,7 +127,7 @@ export class AutomationRegistrationError extends AlvaError {
         recoveryId: producerId,
         producerId,
         registration,
-        producerPaused,
+        producerPause,
         cause:
           failure instanceof AlvaError
             ? { code: failure.code, status: failure.status, message: reason }
@@ -130,7 +137,7 @@ export class AutomationRegistrationError extends AlvaError {
     this.name = 'AutomationRegistrationError';
     this.recoveryId = producerId;
     this.registration = registration;
-    this.producerPaused = producerPaused;
+    this.producerPause = producerPause;
   }
 }
 
@@ -139,66 +146,123 @@ function errorMessage(error: unknown): string {
 }
 
 /**
- * Whether a failed registration may have been applied anyway: its response
- * was lost (network error, timeout), the server failed (5xx, 408), or the
- * same Idempotency-Key is still being processed.
+ * Whether the server refused a request for a reason of its own: a 4xx other
+ * than 408, 409 and 429. A lost answer, a 5xx, a timeout, a conflict (such
+ * as the name the first, committed attempt now holds) or a rate limit may
+ * follow an attempt that was applied, since the SDK retries some failures.
  */
-function registrationOutcomeUnknown(error: unknown): boolean {
-  if (!(error instanceof AlvaError)) return !(error instanceof CliUsageError);
+function definiteRejection(error: unknown): boolean {
   return (
-    error.status === 0 ||
-    error.status === 408 ||
-    error.status >= 500 ||
-    (error.status === 409 && error.reason === 'IDEMPOTENCY_KEY_IN_USE')
+    error instanceof AlvaError &&
+    error.status >= 400 &&
+    error.status < 500 &&
+    error.status !== 408 &&
+    error.status !== 409 &&
+    error.status !== 429
   );
 }
 
+const RECONCILE_MAX_PAGES = 50;
+
 /**
- * Registers the producer as an automation. A lost or failed-server response
- * is reconciled by replaying the same Idempotency-Key once, which returns the
- * stored answer when the first attempt registered. When the registration is
- * not confirmed, the producer is paused and AutomationRegistrationError
- * carries its ID.
+ * Looks for the registration among the caller's automations, active and
+ * paused: `registered` when the automation of that name has this producer,
+ * `taken` when another producer holds the name, `absent` when there is none,
+ * and `unread` when they could not be read.
+ */
+async function findRegistration(
+  client: AlvaClient,
+  body: Schema<'PublishAutomationBody'>
+): Promise<
+  | { state: 'registered'; automationId: string }
+  | { state: 'taken' | 'absent' | 'unread' }
+> {
+  try {
+    let pageToken: string | undefined;
+    for (let page = 0; page < RECONCILE_MAX_PAGES; page += 1) {
+      const list = await client.automation.list(
+        pageToken === undefined ? {} : { pageToken }
+      );
+      const named = list.items.find((item) => item.name === body.name);
+      if (named !== undefined) {
+        const detail = await client.automation.inspect(named.id);
+        return detail.cronjobId === body.cronjobId
+          ? { state: 'registered', automationId: detail.id }
+          : { state: 'taken' };
+      }
+      if (!list.nextPageToken) return { state: 'absent' };
+      pageToken = list.nextPageToken;
+    }
+    return { state: 'unread' };
+  } catch {
+    return { state: 'unread' };
+  }
+}
+
+async function pauseProducer(
+  client: AlvaClient,
+  producerId: string
+): Promise<{ pause: ProducerPause; failure?: unknown }> {
+  try {
+    await client.deploy.pause(producerId);
+    return { pause: 'paused' };
+  } catch (failure) {
+    return {
+      pause: definiteRejection(failure) ? 'refused' : 'unconfirmed',
+      failure,
+    };
+  }
+}
+
+/**
+ * Registers the producer as an automation. When the call fails, the
+ * caller's automations are read: one of that name whose producer is this
+ * one is the registration, and is returned as if the call had answered.
+ * Otherwise the producer is paused and AutomationRegistrationError carries
+ * its ID.
  */
 async function registerAutomationProducer(
   client: AlvaClient,
   body: Schema<'PublishAutomationBody'>
 ): Promise<Schema<'AutomationVersion'>> {
-  const idempotencyKey = generateRequestId();
   let failure: unknown;
   try {
-    return await client.automation.publish(body, { idempotencyKey });
+    return await client.automation.publish(body);
   } catch (error) {
     failure = error;
   }
-  if (registrationOutcomeUnknown(failure)) {
-    try {
-      return await client.automation.publish(body, { idempotencyKey });
-    } catch (error) {
-      failure = error;
-    }
+  const found = await findRegistration(client, body);
+  if (found.state === 'registered') {
+    return {
+      automationId: found.automationId,
+      cronjobId: body.cronjobId,
+      major: Number.parseInt(body.version.replace(/^v/i, ''), 10),
+      name: body.name,
+      version: body.version,
+    };
   }
-  const registration = registrationOutcomeUnknown(failure)
-    ? 'unknown'
-    : 'rejected';
-  try {
-    await client.deploy.pause(body.cronjobId);
-  } catch (pauseFailure) {
-    throw new AutomationRegistrationError(
-      body.cronjobId,
-      body.name,
-      registration,
-      false,
-      failure,
-      pauseFailure
+  const registration =
+    found.state === 'taken' ||
+    (found.state === 'absent' && definiteRejection(failure))
+      ? 'rejected'
+      : 'unknown';
+  if (found.state === 'taken') {
+    failure = new AlvaError(
+      'CONFLICT',
+      `another producer holds the automation name '${body.name}'; choose another --name (${errorMessage(failure)})`,
+      failure instanceof AlvaError ? failure.status : 409
     );
   }
+  const { pause, failure: pauseFailure } = await pauseProducer(
+    client,
+    body.cronjobId
+  );
   throw new AutomationRegistrationError(
     body.cronjobId,
-    body.name,
     registration,
-    true,
-    failure
+    pause,
+    failure,
+    pauseFailure
   );
 }
 
