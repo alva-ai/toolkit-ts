@@ -235,7 +235,7 @@ lists the automations attached to the author's Thesis, oldest first: {items,
 nextPageToken}. automations attach --id <thesis-id> --automation <id> attaches
 one automation the author owns and pins its live default major; automations
 detach takes the same flag. Only automations attach: --cronjob is
-INVALID_ARGUMENT on attach and detach, so release a standalone cronjob as an
+refused locally on attach and detach, so release a standalone cronjob as an
 automation first. The attachment belongs to the Thesis's latest published
 version, carries to its new versions, and shows with its automations to
 everyone who can read the Thesis. A platform-managed automation is

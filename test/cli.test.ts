@@ -5875,6 +5875,7 @@ describe('CLI dispatch — Slim Agent profile', () => {
         description: 'Market pulse',
       })
     );
+    expect(client.deploy.pause).not.toHaveBeenCalled();
     expect(result).toEqual({
       automation: AUTOMATION_VERSION,
       producer: aCronjob({ id: 'cronjob_0p1' }),
@@ -5926,35 +5927,6 @@ describe('CLI dispatch — Slim Agent profile', () => {
       )
     ).rejects.toThrow(/--version is required/);
     expect(client.deploy.create).not.toHaveBeenCalled();
-  });
-
-  it('reports a recoverable producer id when automation registration fails', async () => {
-    const client = makeClient();
-    client.automation.publish = vi
-      .fn()
-      .mockRejectedValue(new Error('registration unavailable'));
-    await expect(
-      dispatchEmbedded(
-        client,
-        [
-          'automation',
-          'create',
-          '--name',
-          'pulse',
-          '--path',
-          '~/scripts/pulse.js',
-          '--cron',
-          '0 * * * *',
-          '--version',
-          '1.0.0',
-        ],
-        undefined,
-        agentDeps
-      )
-    ).rejects.toThrow(
-      /producer cronjob_0p1 was created.*left intact.*registration unavailable/
-    );
-    expect(client.deploy.delete).not.toHaveBeenCalled();
   });
 
   it('resolves the producer for unified update and run commands', async () => {

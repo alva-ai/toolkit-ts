@@ -230,9 +230,11 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
   command('thesis trade-mode set', { values: ['id', 'mode'] }),
   command('thesis automations list', { values: ['id', 'first', 'cursor'] }),
   command('thesis automations attach', {
+    // --cronjob parses only to be refused with its recovery advice.
     values: ['id', 'automation', 'cronjob'],
   }),
   command('thesis automations detach', {
+    // --cronjob parses only to be refused with its recovery advice.
     values: ['id', 'automation', 'cronjob'],
   }),
   command('thesis proposals list', { values: ['id', 'first', 'cursor'] }),

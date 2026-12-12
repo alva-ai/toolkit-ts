@@ -5,6 +5,23 @@ import { v2Path, type Schema, type V2Query } from '../platformApi.js';
 /** pageSize and pageToken of a Thesis list. */
 export type ThesisPageQuery = V2Query<'/theses/{thesisId}/updates', 'get'>;
 
+/**
+ * The recovery for a cronjob target: the backend refuses to attach or detach
+ * a standalone cronjob, so it never goes over the wire.
+ */
+export const THESIS_CRONJOB_TARGET_ADVICE =
+  'only automations attach to a Thesis; release the cronjob as an automation first ' +
+  '(alva automation publish --name <name> --version <x.y.z> --cronjob-id <cronjob-id>) ' +
+  'and attach or detach its automation ID instead';
+
+function refuseCronjobTarget(cronjobId: unknown): never {
+  throw new AlvaError(
+    'INVALID_ARGUMENT',
+    `cronjob ${String(cronjobId)} cannot be a Thesis automation target: ${THESIS_CRONJOB_TARGET_ADVICE}`,
+    400
+  );
+}
+
 /** Options of a Thesis write. */
 export interface ThesisWriteOptions {
   /**
@@ -182,8 +199,9 @@ export class ThesesResource {
   /**
    * Attaches one of the caller's automations to one of their published,
    * unarchived Theses, pinning its live default major. Only automations
-   * attach: a `cronjobId` is INVALID_ARGUMENT, so release a standalone
-   * cronjob as an automation first. The attachment belongs to the Thesis's
+   * attach: `cronjobId` is deprecated and always INVALID_ARGUMENT, refused
+   * locally before any request, so release a standalone cronjob as an
+   * automation first. The attachment belongs to the Thesis's
    * latest published version, carries to its new versions and shows with its
    * automations to everyone who can read the Thesis. A platform-managed
    * automation is INVALID_ARGUMENT. CONFLICT: the Thesis is unpublished or
@@ -208,6 +226,7 @@ export class ThesesResource {
     body: Schema<'AttachThesisAutomationBody'>,
     options: ThesisWriteOptions = {}
   ): Promise<Schema<'ThesisAutomation'>> {
+    if (body.cronjobId != null) refuseCronjobTarget(body.cronjobId);
     return this.client._v2Request('POST', v2Path`/theses/${id}/automations`, {
       body,
       idempotencyKey: options.idempotencyKey,
@@ -217,18 +236,23 @@ export class ThesesResource {
   /**
    * Detaches an automation, also from an archived Thesis. It stays running
    * or paused, but the Thesis no longer resumes it. Detaching one that is
-   * not attached succeeds. A `cronjobId` target is INVALID_ARGUMENT.
-   * Author only.
+   * not attached succeeds. Author only.
    */
+  detachAutomation(id: string, target: { automationId: string }): Promise<void>;
+  /**
+   * @deprecated A `cronjobId` target is always INVALID_ARGUMENT; it is
+   * refused locally before any request. Release the cronjob as an automation
+   * and detach its `automationId` instead.
+   */
+  detachAutomation(id: string, target: { cronjobId: string }): Promise<never>;
   async detachAutomation(
     id: string,
     target: { automationId: string } | { cronjobId: string }
   ): Promise<void> {
+    if (!('automationId' in target)) refuseCronjobTarget(target.cronjobId);
     await this.client._v2Request(
       'DELETE',
-      'automationId' in target
-        ? v2Path`/theses/${id}/automations/${target.automationId}`
-        : v2Path`/theses/${id}/cronjobs/${target.cronjobId}`
+      v2Path`/theses/${id}/automations/${target.automationId}`
     );
   }
 
