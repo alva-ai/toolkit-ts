@@ -702,7 +702,6 @@ for (const [name, dispatch] of RUNTIMES) {
         }),
         [`POST /theses/${THESIS}/automations`]: () => attachment,
         [`DELETE /theses/${THESIS}/automations/${AUTOMATION}`]: () => ({}),
-        [`DELETE /theses/${THESIS}/cronjobs/${CRONJOB}`]: () => ({}),
       });
 
       await expect(
@@ -723,60 +722,69 @@ for (const [name, dispatch] of RUNTIMES) {
         dispatch(client(), [
           'thesis',
           'automations',
-          'attach',
-          '--id',
-          THESIS,
-          '--cronjob',
-          CRONJOB,
-        ])
-      ).resolves.toEqual(attachment);
-      await expect(
-        dispatch(client(), [
-          'thesis',
-          'automations',
           'detach',
           '--id',
           THESIS,
           '--automation',
           AUTOMATION,
-        ])
-      ).resolves.toEqual({ ok: true });
-      await expect(
-        dispatch(client(), [
-          'thesis',
-          'automations',
-          'detach',
-          '--id',
-          THESIS,
-          '--cronjob',
-          CRONJOB,
         ])
       ).resolves.toEqual({ ok: true });
       await expect(
         dispatch(client(), ['thesis', 'automations', 'attach', '--id', THESIS])
-      ).rejects.toThrow(/exactly one of --automation and --cronjob/);
-      await expect(
-        dispatch(client(), [
-          'thesis',
-          'automations',
-          'detach',
-          '--id',
-          THESIS,
-          '--automation',
-          AUTOMATION,
-          '--cronjob',
-          CRONJOB,
-        ])
-      ).rejects.toThrow(/exactly one of --automation and --cronjob/);
+      ).rejects.toThrow(
+        "--automation is required for 'thesis automations attach'"
+      );
       expect(fake.calls.map((c) => [c.method, c.path])).toEqual([
         ['GET', `/theses/${THESIS}/automations`],
         ['POST', `/theses/${THESIS}/automations`],
-        ['POST', `/theses/${THESIS}/automations`],
         ['DELETE', `/theses/${THESIS}/automations/${AUTOMATION}`],
-        ['DELETE', `/theses/${THESIS}/cronjobs/${CRONJOB}`],
       ]);
       expect(fake.calls[1].body).toEqual({ automationId: AUTOMATION });
-      expect(fake.calls[2].body).toEqual({ cronjobId: CRONJOB });
+    });
+
+    it.each([
+      ['attach', ['--cronjob', 'cronjob_0q9']],
+      ['detach', ['--cronjob', 'cronjob_0q9']],
+      [
+        'attach',
+        ['--automation', 'automation_0q7', '--cronjob', 'cronjob_0q9'],
+      ],
+    ])(
+      'refuses a cronjob target on %s %j before any request',
+      async (action, flags) => {
+        fake = fakeV2({});
+        const refusal = dispatch(client(), [
+          'thesis',
+          'automations',
+          action,
+          '--id',
+          THESIS,
+          ...flags,
+        ]);
+        await expect(refusal).rejects.toBeInstanceOf(CliUsageError);
+        await expect(refusal).rejects.toThrow(
+          /does not take --cronjob: only automations attach to a Thesis; release the cronjob as an automation first \(alva automation publish .*--cronjob-id/
+        );
+        expect(fake.calls).toHaveLength(0);
+      }
+    );
+
+    it('refuses a cronjob target in the SDK before any request', async () => {
+      fake = fakeV2({});
+      const sdk = client();
+      await expect(
+        sdk.theses.attachAutomation(THESIS, { cronjobId: 'cronjob_0q9' })
+      ).rejects.toMatchObject({
+        name: 'AlvaError',
+        code: 'INVALID_ARGUMENT',
+        message: expect.stringContaining(
+          'release the cronjob as an automation first'
+        ),
+      });
+      await expect(
+        sdk.theses.detachAutomation(THESIS, { cronjobId: 'cronjob_0q9' })
+      ).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+      expect(fake.calls).toHaveLength(0);
     });
 
     it('reads and sets the trade mode, and answers rebalance proposals', async () => {
