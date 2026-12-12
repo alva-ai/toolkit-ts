@@ -769,6 +769,20 @@ for (const [name, dispatch] of RUNTIMES) {
       }
     );
 
+    it('sends only automationId when the SDK body has a null cronjobId', async () => {
+      fake = fakeV2({
+        [`POST /theses/${THESIS}/automations`]: () => ({
+          automationId: 'automation_0q7',
+        }),
+      });
+      await client().theses.attachAutomation(THESIS, {
+        automationId: 'automation_0q7',
+        cronjobId: null,
+      });
+      expect(fake.calls).toHaveLength(1);
+      expect(fake.calls[0].body).toEqual({ automationId: 'automation_0q7' });
+    });
+
     it('refuses a cronjob target in the SDK before any request', async () => {
       fake = fakeV2({});
       const sdk = client();

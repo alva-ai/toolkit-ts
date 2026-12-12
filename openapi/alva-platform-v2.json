@@ -658,16 +658,6 @@
                 "type": "null"
               }
             ]
-          },
-          "cronjobId": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CronjobID"
-              },
-              {
-                "type": "null"
-              }
-            ]
           }
         },
         "type": "object"
@@ -15021,6 +15011,36 @@
         ],
         "type": "object"
       },
+      "TraderEngineRun": {
+        "properties": {
+          "nextCheckAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/TraderEngineRunStatus"
+          }
+        },
+        "required": [
+          "nextCheckAt",
+          "status"
+        ],
+        "type": "object"
+      },
+      "TraderEngineRunStatus": {
+        "enum": [
+          "QUEUED",
+          "COALESCED",
+          "DEFERRED"
+        ],
+        "type": "string"
+      },
       "TraderState": {
         "enum": [
           "DISABLED",
@@ -24739,44 +24759,6 @@
         }
       }
     },
-    "/theses/{thesisId}/cronjobs/{cronjobId}": {
-      "delete": {
-        "description": "Requires automation:write.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "thesisId",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/ThesisID"
-            }
-          },
-          {
-            "in": "path",
-            "name": "cronjobId",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/CronjobID"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            },
-            "description": "OK."
-          },
-          "default": {
-            "$ref": "#/components/responses/Problem"
-          }
-        }
-      }
-    },
     "/theses/{thesisId}/decision-mode": {
       "get": {
         "description": "Requires content:read.",
@@ -25554,7 +25536,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/TraderEngineRun"
                 }
               }
             },

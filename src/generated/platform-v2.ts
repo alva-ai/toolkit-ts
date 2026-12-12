@@ -8068,46 +8068,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/theses/{thesisId}/cronjobs/{cronjobId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** @description Requires automation:write. */
-        delete: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    thesisId: components["schemas"]["ThesisID"];
-                    cronjobId: components["schemas"]["CronjobID"];
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": Record<string, never>;
-                    };
-                };
-                default: components["responses"]["Problem"];
-            };
-        };
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/theses/{thesisId}/decision-mode": {
         parameters: {
             query?: never;
@@ -8853,7 +8813,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": Record<string, never>;
+                        "application/json": components["schemas"]["TraderEngineRun"];
                     };
                 };
                 default: components["responses"]["Problem"];
@@ -9760,7 +9720,6 @@ export interface components {
         };
         AttachThesisAutomationBody: {
             automationId?: components["schemas"]["AutomationID"] | null;
-            cronjobId?: components["schemas"]["CronjobID"] | null;
         };
         AuthorSourceInput: {
             kind: string;
@@ -12579,6 +12538,12 @@ export interface components {
             playbookId: components["schemas"]["PlaybookID"];
             url: string;
         };
+        TraderEngineRun: {
+            nextCheckAt: components["schemas"]["DateTime"] | null;
+            status: components["schemas"]["TraderEngineRunStatus"];
+        };
+        /** @enum {string} */
+        TraderEngineRunStatus: "QUEUED" | "COALESCED" | "DEFERRED";
         /** @enum {string} */
         TraderState: "DISABLED" | "ACTIVE" | "PAUSED";
         /** @description The ID of a TradingAccount. */
