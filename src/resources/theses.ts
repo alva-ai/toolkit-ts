@@ -230,8 +230,10 @@ export class ThesesResource {
     options: ThesisWriteOptions = {}
   ): Promise<Schema<'ThesisAutomation'>> {
     if (body.cronjobId != null) refuseCronjobTarget(body.cronjobId);
+    // Only automationId is sent: the contract has no cronjobId, and the
+    // gateway refuses an explicit null one.
     return this.client._v2Request('POST', v2Path`/theses/${id}/automations`, {
-      body,
+      body: { automationId: body.automationId },
       idempotencyKey: options.idempotencyKey,
     });
   }
