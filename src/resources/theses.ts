@@ -223,7 +223,10 @@ export class ThesesResource {
    */
   async attachAutomation(
     id: string,
-    body: Schema<'AttachThesisAutomationBody'>,
+    body: Schema<'AttachThesisAutomationBody'> & {
+      /** @deprecated Always refused locally; attach an `automationId`. */
+      cronjobId?: string | null;
+    },
     options: ThesisWriteOptions = {}
   ): Promise<Schema<'ThesisAutomation'>> {
     if (body.cronjobId != null) refuseCronjobTarget(body.cronjobId);
