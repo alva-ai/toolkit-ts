@@ -6,10 +6,11 @@ Releases before 1.0.0 are listed under the repository's tags.
 
 ### Changed
 
-- The /api/v2 contract follows gateway #1658 (#267). `client.theses`
-  Trader engine-run requests return `{status, nextCheckAt}`, where status is
-  `QUEUED`, `COALESCED` or `DEFERRED`. The attach body carries only
-  `automationId`, and `DELETE /theses/{id}/cronjobs/{id}` is gone.
+- The generated /api/v2 contract follows gateway #1658 (#267).
+  `POST /theses/{thesisId}/trader/engine-runs` now specifies a 202 response
+  with `status` (`QUEUED`, `COALESCED` or `DEFERRED`) and `nextCheckAt`. The
+  attach body carries only `automationId`, and
+  `DELETE /theses/{id}/cronjobs/{id}` is gone.
 
 ### Fixed
 
@@ -18,7 +19,8 @@ Releases before 1.0.0 are listed under the repository's tags.
   advice to release the cronjob as an automation first (#266).
 - `automation create` reconciles a failed registration against the
   caller's automations. When the registration is still not confirmed, it
-  pauses the producer and reports its ID as `recoveryId` (#266).
+  attempts to pause the producer and reports `recoveryId` and
+  `producerPause` (`paused`, `refused` or `unconfirmed`) (#266).
 
 ## 1.5.1 (2026-12-11)
 
