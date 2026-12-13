@@ -232,11 +232,16 @@ manual again reverts nothing; only an Update that changes a traded position
 moves it. Author only; ask the author before changing it.
 trader get|enable|pause|resume|disable --id <thesis-id> reads or changes the
 author's paper Trader: {thesisId, state, enabledAt, lastDecisionJson,
-dashboard: {playbookId, url}, ...}; state is DISABLED, ACTIVE or PAUSED. enable
-turns one on for a published, unarchived Thesis and links its dashboard; pause
-and resume stop and restart its wakes; disable turns it off. Paper trading
-only. PERMISSION_DENIED on enable: the Trader is not open to this account yet.
-Author only; enable or disable only when the author asks.
+dashboard: {playbookId, url}, dashboardError, ...}; state is DISABLED, ACTIVE
+or PAUSED. enable turns one on for a published, unarchived Thesis; dashboard is
+its link once published, else null with dashboardError (pending or failed), so
+check state and run get again later. pause and resume stop and restart its
+wakes: use pause for a temporary stop. disable removes its schedules, inbox and
+binding and makes its ledger and dashboard private; only a new enable brings it
+back, and enabling is a server-side rollout that may not be open to the
+author. Paper trading only. PERMISSION_DENIED: not the caller's Thesis, or
+enabling is not open to this account; relay the error detail. Author only;
+enable or disable only when the author asks for it.
 automations list --id <thesis-id> [--first <n>] [--cursor <nextPageToken>]
 lists the automations attached to the author's Thesis, oldest first: {items,
 nextPageToken}. automations attach --id <thesis-id> --automation <id> attaches

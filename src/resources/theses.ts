@@ -193,9 +193,11 @@ export class ThesesResource {
 
   /**
    * Turns on a paper Trader for one of the caller's published, unarchived
-   * Theses, or returns the one already on. Who may enable one is a
-   * server-side rollout (PERMISSION_DENIED when it is not open to the
-   * caller). Author only.
+   * Theses, or returns the one already on. Its `dashboard` is null, with
+   * `dashboardError`, while the dashboard is not published yet: read it
+   * again with getTrader. Who may enable one is a server-side rollout;
+   * PERMISSION_DENIED means another author's Thesis or a rollout that is not
+   * open to the caller. Author only.
    */
   async enableTrader(
     id: string,
@@ -206,7 +208,10 @@ export class ThesesResource {
     });
   }
 
-  /** Pauses the Trader's wakes; its account and history stay. Author only. */
+  /**
+   * Pauses the Trader's wakes; its account and history stay. The way to stop
+   * it for a while. Author only.
+   */
   async pauseTrader(
     id: string,
     options: ThesisWriteOptions = {}
@@ -226,7 +231,13 @@ export class ThesesResource {
     });
   }
 
-  /** Turns the Trader off; its state reads DISABLED afterwards. Author only. */
+  /**
+   * Turns the Trader off: removes its schedules, inbox and binding and makes
+   * its ledger and dashboard private (the workspace stays); state reads
+   * DISABLED. Only a new enableTrader brings it back, and enabling is a
+   * rollout that may not be open to the caller: use pauseTrader for a
+   * temporary stop. Author only.
+   */
   async disableTrader(id: string): Promise<Schema<'ThesisTrader'>> {
     return this.client._v2Request('DELETE', v2Path`/theses/${id}/trader`);
   }

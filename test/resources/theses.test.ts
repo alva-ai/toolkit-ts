@@ -665,7 +665,12 @@ describe('ThesesResource trade mode and rebalance proposals', () => {
       });
     fake = fakeV2({
       [`GET /theses/${THESIS}/trader`]: () => trader('DISABLED'),
-      [`POST /theses/${THESIS}/trader`]: () => trader('ACTIVE'),
+      [`POST /theses/${THESIS}/trader`]: () => ({
+        ...trader('ACTIVE'),
+        // Enabled, its dashboard not published yet.
+        dashboard: null,
+        dashboardError: 'dashboard publication pending',
+      }),
       [`POST /theses/${THESIS}/trader/pause`]: () => trader('PAUSED'),
       [`POST /theses/${THESIS}/trader/resume`]: () => trader('ACTIVE'),
       [`DELETE /theses/${THESIS}/trader`]: () => trader('DISABLED'),
@@ -674,7 +679,11 @@ describe('ThesesResource trade mode and rebalance proposals', () => {
     await expect(t.getTrader(THESIS)).resolves.toEqual(trader('DISABLED'));
     await expect(
       t.enableTrader(THESIS, { idempotencyKey: 'trader-1' })
-    ).resolves.toEqual(trader('ACTIVE'));
+    ).resolves.toMatchObject({
+      state: 'ACTIVE',
+      dashboard: null,
+      dashboardError: 'dashboard publication pending',
+    });
     await expect(t.pauseTrader(THESIS)).resolves.toEqual(trader('PAUSED'));
     await expect(t.resumeTrader(THESIS)).resolves.toEqual(trader('ACTIVE'));
     await expect(t.disableTrader(THESIS)).resolves.toEqual(trader('DISABLED'));

@@ -1955,11 +1955,15 @@ Other flags:
        The paper Trader of your Thesis: {thesisId, state, feedPath,
        agentCwd, enabledAt, lastDecisionJson, dashboard: {playbookId, url},
        dashboardError}. state is DISABLED, ACTIVE or PAUSED. enable turns one
-       on for a published, unarchived Thesis (or returns the one already on)
-       and links its dashboard; pause stops its wakes, resume restarts them,
-       disable turns it off. Paper trading only. Who may enable one is a
-       server-side rollout: PERMISSION_DENIED when it is not open to you.
-       Author only.
+       on for a published, unarchived Thesis (or returns the one already on);
+       dashboard is its link once published, null with dashboardError while
+       publication is pending or failed, so run get again later. pause stops
+       its wakes and resume restarts them: use pause for a temporary stop.
+       disable removes its schedules, inbox and binding and makes its ledger
+       and dashboard private (the workspace stays); only a new enable brings
+       it back, and enabling is a server-side rollout. Paper trading only.
+       PERMISSION_DENIED: not your Thesis, or enabling is not open to your
+       account (the error detail says which). Author only.
   automations list --id <thesis-id> [--first <n>] [--cursor <nextPageToken>]
   automations attach|detach --id <thesis-id> --automation <automation-id>
        The automations attached to your Thesis, oldest first: {items:
@@ -5199,8 +5203,13 @@ export async function executeParsedCommand(
               return client.theses.pauseTrader(id);
             case 'resume':
               return client.theses.resumeTrader(id);
-            default:
+            case 'disable':
               return client.theses.disableTrader(id);
+            default:
+              throw new CliUsageError(
+                `unknown subcommand 'thesis trader ${action}'`,
+                'thesis'
+              );
           }
         }
         case 'automations': {
