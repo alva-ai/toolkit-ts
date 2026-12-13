@@ -648,6 +648,46 @@ describe('ThesesResource trade mode and rebalance proposals', () => {
     expect(fake.calls[1].headers['Idempotency-Key']).toBe('"trade-mode-1"');
   });
 
+  it('reads and changes the paper Trader on the trader routes', async () => {
+    const trader = (state: 'DISABLED' | 'ACTIVE' | 'PAUSED') =>
+      v2('ThesisTrader', {
+        thesisId: THESIS,
+        state,
+        feedPath: null,
+        agentCwd: null,
+        enabledAt: state === 'DISABLED' ? null : '2026-12-13T04:00:00Z',
+        lastDecisionJson: null,
+        dashboard:
+          state === 'DISABLED'
+            ? null
+            : { playbookId: 'playbook_0q7', url: 'https://alva.ai/x' },
+        dashboardError: null,
+      });
+    fake = fakeV2({
+      [`GET /theses/${THESIS}/trader`]: () => trader('DISABLED'),
+      [`POST /theses/${THESIS}/trader`]: () => trader('ACTIVE'),
+      [`POST /theses/${THESIS}/trader/pause`]: () => trader('PAUSED'),
+      [`POST /theses/${THESIS}/trader/resume`]: () => trader('ACTIVE'),
+      [`DELETE /theses/${THESIS}/trader`]: () => trader('DISABLED'),
+    });
+    const t = client().theses;
+    await expect(t.getTrader(THESIS)).resolves.toEqual(trader('DISABLED'));
+    await expect(
+      t.enableTrader(THESIS, { idempotencyKey: 'trader-1' })
+    ).resolves.toEqual(trader('ACTIVE'));
+    await expect(t.pauseTrader(THESIS)).resolves.toEqual(trader('PAUSED'));
+    await expect(t.resumeTrader(THESIS)).resolves.toEqual(trader('ACTIVE'));
+    await expect(t.disableTrader(THESIS)).resolves.toEqual(trader('DISABLED'));
+    expect(fake.calls.map((c) => [c.method, c.path])).toEqual([
+      ['GET', `/theses/${THESIS}/trader`],
+      ['POST', `/theses/${THESIS}/trader`],
+      ['POST', `/theses/${THESIS}/trader/pause`],
+      ['POST', `/theses/${THESIS}/trader/resume`],
+      ['DELETE', `/theses/${THESIS}/trader`],
+    ]);
+    expect(fake.calls[1].headers['Idempotency-Key']).toBe('"trader-1"');
+  });
+
   it('pages the proposals and answers one by its opaque ID', async () => {
     const page = v2('RebalanceProposalList', {
       items: [proposal('WAITING')],

@@ -883,6 +883,45 @@ for (const [name, dispatch] of RUNTIMES) {
       });
     });
 
+    it('runs the paper Trader commands, passing a refused enable through', async () => {
+      const trader = (state: string) => ({ thesisId: THESIS, state });
+      fake = fakeV2({
+        [`GET /theses/${THESIS}/trader`]: () => trader('DISABLED'),
+        [`POST /theses/${THESIS}/trader`]: [
+          () => problem(403, 'PERMISSION_DENIED'),
+          () => trader('ACTIVE'),
+        ],
+        [`POST /theses/${THESIS}/trader/pause`]: () => trader('PAUSED'),
+        [`POST /theses/${THESIS}/trader/resume`]: () => trader('ACTIVE'),
+        [`DELETE /theses/${THESIS}/trader`]: () => trader('DISABLED'),
+      });
+      const run = (action: string) =>
+        dispatch(client(), ['thesis', 'trader', action, '--id', THESIS]);
+      await expect(run('get')).resolves.toEqual(trader('DISABLED'));
+      await expect(run('enable')).rejects.toMatchObject({
+        status: 403,
+        code: 'PERMISSION_DENIED',
+      });
+      await expect(run('enable')).resolves.toEqual(trader('ACTIVE'));
+      await expect(run('pause')).resolves.toEqual(trader('PAUSED'));
+      await expect(run('resume')).resolves.toEqual(trader('ACTIVE'));
+      await expect(run('disable')).resolves.toEqual(trader('DISABLED'));
+      expect(fake.calls.map((c) => [c.method, c.path])).toEqual([
+        ['GET', `/theses/${THESIS}/trader`],
+        ['POST', `/theses/${THESIS}/trader`],
+        ['POST', `/theses/${THESIS}/trader`],
+        ['POST', `/theses/${THESIS}/trader/pause`],
+        ['POST', `/theses/${THESIS}/trader/resume`],
+        ['DELETE', `/theses/${THESIS}/trader`],
+      ]);
+      // The client keys every POST.
+      for (const c of fake.calls.filter((x) => x.method === 'POST'))
+        expect(c.headers['Idempotency-Key']).toMatch(/^"[0-9a-f-]{36}"$/);
+      await expect(
+        dispatch(client(), ['thesis', 'trader', 'enable'])
+      ).rejects.toThrow("--id is required for 'thesis trader enable'");
+    });
+
     it('refuses an unknown trade mode and a missing proposal before any request', async () => {
       fake = fakeV2({});
       await expect(
