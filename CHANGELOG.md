@@ -2,6 +2,21 @@
 
 Releases before 1.0.0 are listed under the repository's tags.
 
+## 1.6.0 (2026-12-13)
+
+### Added
+
+- `thesis trader get|enable|pause|resume|disable --id <thesis-id>`, in the
+  terminal and embedded catalogs, plus the SDK's `theses.getTrader`,
+  `enableTrader`, `pauseTrader`, `resumeTrader` and `disableTrader`: the
+  author's paper Trader on `/api/v2/theses/{id}/trader`. `enable` turns one
+  on for a published, unarchived Thesis; its dashboard link appears once
+  published (`dashboard` null with `dashboardError` until then). `pause` is
+  the temporary stop; `disable` removes the Trader's schedules and binding,
+  and only a new `enable` brings it back. Who may enable one is a
+  server-side rollout (backoffice flag `thesis_trader`);
+  `PERMISSION_DENIED` is that rollout or another author's Thesis.
+
 ## 1.5.2 (2026-12-12)
 
 ### Changed

@@ -184,6 +184,65 @@ export class ThesesResource {
   }
 
   /**
+   * The paper Trader of one of the caller's Theses: its state (DISABLED,
+   * ACTIVE or PAUSED), last recorded decision and dashboard link. Author only.
+   */
+  async getTrader(id: string): Promise<Schema<'ThesisTrader'>> {
+    return this.client._v2Request('GET', v2Path`/theses/${id}/trader`);
+  }
+
+  /**
+   * Turns on a paper Trader for one of the caller's published, unarchived
+   * Theses, or returns the one already on. Its `dashboard` is null, with
+   * `dashboardError`, while the dashboard is not published yet: read it
+   * again with getTrader. Who may enable one is a server-side rollout;
+   * PERMISSION_DENIED means another author's Thesis or a rollout that is not
+   * open to the caller. Author only.
+   */
+  async enableTrader(
+    id: string,
+    options: ThesisWriteOptions = {}
+  ): Promise<Schema<'ThesisTrader'>> {
+    return this.client._v2Request('POST', v2Path`/theses/${id}/trader`, {
+      idempotencyKey: options.idempotencyKey,
+    });
+  }
+
+  /**
+   * Pauses the Trader's wakes; its account and history stay. The way to stop
+   * it for a while. Author only.
+   */
+  async pauseTrader(
+    id: string,
+    options: ThesisWriteOptions = {}
+  ): Promise<Schema<'ThesisTrader'>> {
+    return this.client._v2Request('POST', v2Path`/theses/${id}/trader/pause`, {
+      idempotencyKey: options.idempotencyKey,
+    });
+  }
+
+  /** Resumes a paused Trader. Author only. */
+  async resumeTrader(
+    id: string,
+    options: ThesisWriteOptions = {}
+  ): Promise<Schema<'ThesisTrader'>> {
+    return this.client._v2Request('POST', v2Path`/theses/${id}/trader/resume`, {
+      idempotencyKey: options.idempotencyKey,
+    });
+  }
+
+  /**
+   * Turns the Trader off: removes its schedules, inbox and binding and makes
+   * its ledger and dashboard private (the workspace stays); state reads
+   * DISABLED. Only a new enableTrader brings it back, and enabling is a
+   * rollout that may not be open to the caller: use pauseTrader for a
+   * temporary stop. Author only.
+   */
+  async disableTrader(id: string): Promise<Schema<'ThesisTrader'>> {
+    return this.client._v2Request('DELETE', v2Path`/theses/${id}/trader`);
+  }
+
+  /**
    * One page of the automations attached to one of the caller's Theses,
    * oldest first (at most 50). Author only.
    */

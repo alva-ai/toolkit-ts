@@ -139,7 +139,7 @@ Examples:
   alva for-you theses --cursor '<nextPageToken>'`,
   thesis: `Usage: alva thesis <subcommand> [options]
 
-Subcommands: list, related, asset-candidates, create, get, version get, signals, watchpoints, trade-mode get|set, automations list|attach|detach, proposals list|accept|decline, return, set-visibility, archive, star, unstar, set-signal-enabled, signal-preferences get|set, sources get|set, update, rewrite.
+Subcommands: list, related, asset-candidates, create, get, version get, signals, watchpoints, trade-mode get|set, trader get|enable|pause|resume|disable, automations list|attach|detach, proposals list|accept|decline, return, set-visibility, archive, star, unstar, set-signal-enabled, signal-preferences get|set, sources get|set, update, rewrite.
 
 Every subcommand prints the /api/v2 JSON: a Thesis {id, number, visibility,
 archived, author, research, currentVersion}, a ThesisVersion {id, number,
@@ -230,6 +230,18 @@ every time, auto trades a confident rebalance and asks for the rest, yolo
 trades every rebalance without asking. A trade publishes no Update. Setting
 manual again reverts nothing; only an Update that changes a traded position
 moves it. Author only; ask the author before changing it.
+trader get|enable|pause|resume|disable --id <thesis-id> reads or changes the
+author's paper Trader: {thesisId, state, enabledAt, lastDecisionJson,
+dashboard: {playbookId, url}, dashboardError, ...}; state is DISABLED, ACTIVE
+or PAUSED. enable turns one on for a published, unarchived Thesis; dashboard is
+its link once published, else null with dashboardError (pending or failed), so
+check state and run get again later. pause and resume stop and restart its
+wakes: use pause for a temporary stop. disable removes its schedules, inbox and
+binding and makes its ledger and dashboard private; only a new enable brings it
+back, and enabling is a server-side rollout that may not be open to the
+author. Paper trading only. PERMISSION_DENIED: not the caller's Thesis, or
+enabling is not open to this account; relay the error detail. Author only;
+enable or disable only when the author asks for it.
 automations list --id <thesis-id> [--first <n>] [--cursor <nextPageToken>]
 lists the automations attached to the author's Thesis, oldest first: {items,
 nextPageToken}. automations attach --id <thesis-id> --automation <id> attaches

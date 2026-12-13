@@ -1839,6 +1839,7 @@ Subcommands:
   signals  Read published Signal history
   watchpoints  List a Thesis's current watchpoints
   trade-mode get|set  Read or set who decides a rebalance (author only)
+  trader get|enable|pause|resume|disable  Your Thesis's paper Trader (author only)
   automations list|attach|detach  Automations that pause and resume with the Thesis (author only)
   proposals list|accept|decline  List or answer rebalance proposals (author only)
   return   Read the Thesis return
@@ -1950,6 +1951,19 @@ Other flags:
        trade publishes no Update. Setting manual again stops that for later
        proposals but reverts nothing; only an Update that changes a traded
        position moves it. Author only.
+  trader get|enable|pause|resume|disable --id <thesis-id>
+       The paper Trader of your Thesis: {thesisId, state, feedPath,
+       agentCwd, enabledAt, lastDecisionJson, dashboard: {playbookId, url},
+       dashboardError}. state is DISABLED, ACTIVE or PAUSED. enable turns one
+       on for a published, unarchived Thesis (or returns the one already on);
+       dashboard is its link once published, null with dashboardError while
+       publication is pending or failed, so run get again later. pause stops
+       its wakes and resume restarts them: use pause for a temporary stop.
+       disable removes its schedules, inbox and binding and makes its ledger
+       and dashboard private (the workspace stays); only a new enable brings
+       it back, and enabling is a server-side rollout. Paper trading only.
+       PERMISSION_DENIED: not your Thesis, or enabling is not open to your
+       account (the error detail says which). Author only.
   automations list --id <thesis-id> [--first <n>] [--cursor <nextPageToken>]
   automations attach|detach --id <thesis-id> --automation <automation-id>
        The automations attached to your Thesis, oldest first: {items:
@@ -5176,6 +5190,27 @@ export async function executeParsedCommand(
               command
             ),
           });
+        }
+        case 'trader': {
+          const action = parsedCommand.path[2];
+          const id = requireFlag(flags, 'id', 'thesis trader ' + action);
+          switch (action) {
+            case 'get':
+              return client.theses.getTrader(id);
+            case 'enable':
+              return client.theses.enableTrader(id);
+            case 'pause':
+              return client.theses.pauseTrader(id);
+            case 'resume':
+              return client.theses.resumeTrader(id);
+            case 'disable':
+              return client.theses.disableTrader(id);
+            default:
+              throw new CliUsageError(
+                `unknown subcommand 'thesis trader ${action}'`,
+                'thesis'
+              );
+          }
         }
         case 'automations': {
           const command = 'thesis automations ' + parsedCommand.path[2];
