@@ -7296,6 +7296,10 @@
           "name": {
             "type": "string"
           },
+          "offset": {
+            "format": "int64",
+            "type": "integer"
+          },
           "path": {
             "type": [
               "string",
@@ -7313,6 +7317,7 @@
         "required": [
           "contentType",
           "name",
+          "offset",
           "path",
           "sha256",
           "size"

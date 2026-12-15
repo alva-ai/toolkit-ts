@@ -11557,6 +11557,8 @@ export interface components {
         ObjectRef: {
             contentType: string;
             name: string;
+            /** Format: int64 */
+            offset: number;
             path: string | null;
             sha256: string;
             /** Format: int64 */
