@@ -2969,6 +2969,61 @@ components: {}
     );
   });
 
+  it('dispatches deploy create with --end-at and --max-runs', async () => {
+    const client = makeClient();
+    const created = {
+      id: 'cronjob_003ffp0g',
+      endsAt: '2026-12-31T00:00:00Z',
+      maxRuns: 48,
+    };
+    vi.mocked(client.deploy.create).mockResolvedValueOnce(created as never);
+    const result = await dispatch(client, [
+      'deploy',
+      'create',
+      '--name',
+      'j',
+      '--path',
+      '~/j.js',
+      '--cron',
+      '0 * * * *',
+      '--end-at',
+      '2026-12-31T08:00:00+08:00',
+      '--max-runs',
+      '48',
+    ]);
+    expect(client.deploy.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        endsAt: '2026-12-31T00:00:00.000Z',
+        maxRuns: 48,
+      })
+    );
+    expect(result).toEqual(created);
+  });
+
+  it.each([
+    ['--end-at', '1767139200'],
+    ['--end-at', '2026-12-31'],
+    ['--max-runs', '0'],
+    ['--max-runs', '1.5'],
+  ])('rejects deploy create %s %s before any request', async (flag, value) => {
+    const client = makeClient();
+    await expect(
+      dispatch(client, [
+        'deploy',
+        'create',
+        '--name',
+        'j',
+        '--path',
+        '~/j.js',
+        '--cron',
+        '0 * * * *',
+        flag,
+        value,
+      ])
+    ).rejects.toThrow(flag);
+    expect(client.deploy.create).not.toHaveBeenCalled();
+  });
+
   it('dispatches deploy update with --execution-timeout-seconds', async () => {
     const client = makeClient();
     await dispatch(client, [
