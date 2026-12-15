@@ -25,7 +25,19 @@ describe('Slim Alva Agent command profile', () => {
   });
 
   it('publishes a unique leaf inventory for exhaustive safety smokes', () => {
-    expect(embeddedDispatch.ALPI_ALVA_COMMAND_PATHS).toHaveLength(156);
+    expect(embeddedDispatch.ALPI_ALVA_COMMAND_PATHS).toHaveLength(173);
+    for (const leaf of [
+      'lake summary',
+      'lake datasets list',
+      'lake datasets create',
+      'lake records write',
+      'lake records list',
+      'lake objects put',
+      'lake objects get',
+      'lake query',
+    ]) {
+      expect(embeddedDispatch.ALPI_ALVA_COMMAND_PATHS).toContain(leaf);
+    }
     for (const leaf of [
       'list',
       'describe',

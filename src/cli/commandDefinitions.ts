@@ -1,3 +1,5 @@
+import { lakeCommands } from './lake.js';
+
 export type FlagKind = 'boolean' | 'value';
 
 export interface PositionalDefinition {
@@ -386,6 +388,8 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
     values: ['filter', 'limit', 'cursor'],
     booleans: ['json', 'all'],
   }),
+
+  ...lakeCommands(true).map(([path, opts]) => command(path, opts)),
 
   command('functions allowance'),
   command('functions allowance get', { values: ['playbook-id'] }),

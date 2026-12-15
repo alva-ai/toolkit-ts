@@ -2031,6 +2031,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dataset-queries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires files:read. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["QueryRecordsBody"];
+                };
+            };
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RecordList"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/drafts": {
         parameters: {
             query?: never;
@@ -3512,6 +3553,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/data-lake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires files:read. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DataLake"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/data-skills-token": {
         parameters: {
             query?: never;
@@ -3584,6 +3662,423 @@ export interface paths {
             };
         };
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/dataset-objects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires files:write. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string. */
+                    "Idempotency-Key"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PutObjectBody"];
+                };
+            };
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ObjectWrite"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/dataset-records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires files:write. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string. */
+                    "Idempotency-Key"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["WriteRecordsBody"];
+                };
+            };
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RecordsWrite"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/datasets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires files:read. */
+        get: {
+            parameters: {
+                query?: {
+                    pageSize?: number;
+                    pageToken?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DatasetList"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        /** @description Requires files:write. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string. */
+                    "Idempotency-Key"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateDatasetBody"];
+                };
+            };
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Dataset"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/datasets/{datasetName}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires files:read. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    datasetName: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Dataset"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        /** @description Requires files:write. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    datasetName: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        options?: never;
+        head?: never;
+        /** @description Requires files:write. */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string. */
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    datasetName: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/merge-patch+json": components["schemas"]["UpdateDatasetBody"];
+                };
+            };
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Dataset"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        trace?: never;
+    };
+    "/me/datasets/{datasetName}/objects/{recordKey}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires files:read. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description One byte range, bytes=start-end, bytes=start- or bytes=-length (RFC 9110 14.2). */
+                    Range?: string;
+                };
+                path: {
+                    datasetName: string;
+                    recordKey: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The content. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "*/*": unknown;
+                    };
+                };
+                /** @description The requested range of the content. */
+                206: {
+                    headers: {
+                        /** @description The range sent, bytes start-end/size (RFC 9110 14.4). */
+                        "Content-Range": string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "*/*": unknown;
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/datasets/{datasetName}/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires files:read. */
+        get: {
+            parameters: {
+                query?: {
+                    pageSize?: number;
+                    pageToken?: string;
+                    from?: components["schemas"]["DateTime"];
+                    to?: components["schemas"]["DateTime"];
+                    entities?: string[];
+                    tags?: string[];
+                    text?: string;
+                    order?: components["schemas"]["RecordOrder"];
+                    textChars?: number;
+                };
+                header?: never;
+                path: {
+                    datasetName: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RecordList"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/datasets/{datasetName}/records/{recordKey}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires files:read. */
+        get: {
+            parameters: {
+                query?: {
+                    textChars?: number;
+                };
+                header?: never;
+                path: {
+                    datasetName: string;
+                    recordKey: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Record"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        /** @description Requires files:write. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    datasetName: string;
+                    recordKey: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": Record<string, never>;
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -10060,6 +10555,11 @@ export interface components {
             dstPath: string;
             srcPath: string;
         };
+        CountedValue: {
+            /** Format: int64 */
+            count: number;
+            value: string;
+        };
         CreateCronjobBody: {
             argsJson?: string | null;
             cronExpression: string;
@@ -10076,6 +10576,15 @@ export interface components {
             runAsAccountId?: components["schemas"]["AccountID"] | null;
             startsAt?: components["schemas"]["DateTime"] | null;
             timezone?: string;
+        };
+        CreateDatasetBody: {
+            description?: string | null;
+            entityFields?: string[];
+            keyFields?: string[];
+            mode?: components["schemas"]["DatasetMode"] | null;
+            name: string;
+            tags?: string[];
+            timeField?: string | null;
         };
         CreateServiceAccountGrantRequest: {
             path: string;
@@ -10202,6 +10711,30 @@ export interface components {
         CronjobStatus: "ACTIVE" | "PAUSED" | "COMPLETED";
         /** @enum {string} */
         DataFreshness: "REALTIME" | "DELAYED" | "UNKNOWN";
+        DataLake: {
+            /** Format: int64 */
+            datasets: number;
+            /** Format: int64 */
+            keyedRecords: number;
+            lastWriteAt: components["schemas"]["DateTime"] | null;
+            /** Format: int64 */
+            pendingBytes: number;
+            quota: components["schemas"]["DataLakeQuota"];
+            /** Format: int64 */
+            records: number;
+            /** Format: int64 */
+            storedBytes: number;
+        };
+        DataLakeQuota: {
+            /** Format: int64 */
+            maxBytes: number;
+            /** Format: int64 */
+            maxDatasets: number;
+            /** Format: int64 */
+            maxKeyedRecords: number;
+            /** Format: int64 */
+            maxPendingBytes: number;
+        };
         DataSkillsToken: {
             exists: boolean;
             expiresAt: components["schemas"]["DateTime"] | null;
@@ -10212,6 +10745,50 @@ export interface components {
             expiresAt: components["schemas"]["DateTime"] | null;
             renewed: boolean;
             tier: components["schemas"]["PlanTier"] | null;
+        };
+        Dataset: {
+            createdAt: components["schemas"]["DateTime"] | null;
+            description: string;
+            entityFields: string[];
+            firstRecordAt: components["schemas"]["DateTime"] | null;
+            id: components["schemas"]["DatasetID"];
+            keyFields: string[];
+            /** Format: int64 */
+            keyedRecords: number;
+            lastRecordAt: components["schemas"]["DateTime"] | null;
+            lastWriteAt: components["schemas"]["DateTime"] | null;
+            mode: components["schemas"]["DatasetMode"];
+            name: string;
+            path: string;
+            /** Format: int64 */
+            pendingRecords: number;
+            /** Format: int64 */
+            records: number;
+            /** Format: int64 */
+            storedBytes: number;
+            tags: string[];
+            timeField: string | null;
+            topEntities: components["schemas"]["CountedValue"][];
+            topSources: components["schemas"]["CountedValue"][];
+            topTags: components["schemas"]["CountedValue"][];
+        };
+        /** @description The ID of a Dataset. */
+        DatasetID: string;
+        DatasetList: {
+            items: components["schemas"]["Dataset"][];
+            nextPageToken: string | null;
+        };
+        /** @enum {string} */
+        DatasetMode: "UPSERT" | "APPEND";
+        /** @description The ID of a DatasetRecord. */
+        DatasetRecordID: string;
+        DatasetSpecInput: {
+            description?: string | null;
+            entityFields?: string[];
+            keyFields?: string[];
+            mode?: components["schemas"]["DatasetMode"] | null;
+            tags?: string[];
+            timeField?: string | null;
         };
         /** Format: date */
         Date: string;
@@ -10977,6 +11554,22 @@ export interface components {
             items: components["schemas"]["NotificationSubscription"][];
             nextPageToken: string | null;
         };
+        ObjectRef: {
+            contentType: string;
+            name: string;
+            /** Format: int64 */
+            offset: number;
+            path: string | null;
+            sha256: string;
+            /** Format: int64 */
+            size: number;
+        };
+        ObjectWrite: {
+            error: string | null;
+            key: string;
+            object: components["schemas"]["ObjectRef"];
+            status: components["schemas"]["WriteStatus"];
+        };
         OptionContract: {
             legs: components["schemas"]["OptionLeg"][];
             strategy: string | null;
@@ -11281,6 +11874,21 @@ export interface components {
             triggerRun?: boolean;
             version?: string | null;
         };
+        PutObjectBody: {
+            contentBase64: string;
+            contentType?: string | null;
+            createIfMissing?: boolean;
+            dataJson?: string | null;
+            dataset: string;
+            entities?: string[];
+            key?: string | null;
+            name: string;
+            source?: components["schemas"]["RecordSourceInput"] | null;
+            spec?: components["schemas"]["DatasetSpecInput"] | null;
+            tags?: string[];
+            text?: string | null;
+            time?: components["schemas"]["DateTime"] | null;
+        };
         PutScheduleBody: {
             endsAt?: components["schemas"]["DateTime"] | null;
             /** Format: int64 */
@@ -11299,6 +11907,22 @@ export interface components {
             name: string;
             rule: components["schemas"]["ScheduleRuleInput"];
             startsAt?: components["schemas"]["DateTime"] | null;
+        };
+        QueryRecordsBody: {
+            datasets?: string[];
+            entities?: string[];
+            fields?: string[];
+            from?: components["schemas"]["DateTime"] | null;
+            order?: components["schemas"]["RecordOrder"] | null;
+            /** Format: int64 */
+            pageSize?: number;
+            pageToken?: string;
+            tags?: string[];
+            text?: string | null;
+            /** Format: int32 */
+            textChars?: number | null;
+            to?: components["schemas"]["DateTime"] | null;
+            whereJson?: string | null;
         };
         Quote: {
             change: components["schemas"]["Decimal"] | null;
@@ -11342,6 +11966,64 @@ export interface components {
             premise: components["schemas"]["ReviewPremise"] | null;
             view: components["schemas"]["ReviewView"] | null;
             watchpoints: components["schemas"]["ReviewWatchpoint"][];
+        };
+        Record: {
+            dataJson: string;
+            datasetName: string;
+            entities: string[];
+            eventAt: components["schemas"]["DateTime"] | null;
+            id: components["schemas"]["DatasetRecordID"];
+            ingestedAt: components["schemas"]["DateTime"] | null;
+            key: string;
+            object: components["schemas"]["ObjectRef"] | null;
+            source: components["schemas"]["RecordSource"] | null;
+            tags: string[];
+            text: string | null;
+            textTruncated: boolean;
+        };
+        RecordInput: {
+            dataJson?: string | null;
+            entities?: string[];
+            key?: string | null;
+            source?: components["schemas"]["RecordSourceInput"] | null;
+            tags?: string[];
+            text?: string | null;
+            time?: components["schemas"]["DateTime"] | null;
+        };
+        RecordList: {
+            items: components["schemas"]["Record"][];
+            nextPageToken: string | null;
+        };
+        /** @enum {string} */
+        RecordOrder: "NEWEST_FIRST" | "OLDEST_FIRST";
+        RecordSource: {
+            collector: string;
+            kind: string;
+            run: string;
+            url: string;
+        };
+        RecordSourceInput: {
+            collector?: string | null;
+            kind?: string | null;
+            run?: string | null;
+            url?: string | null;
+        };
+        RecordWrite: {
+            error: string | null;
+            key: string;
+            status: components["schemas"]["WriteStatus"];
+        };
+        RecordsWrite: {
+            /** Format: int64 */
+            created: number;
+            datasetName: string;
+            /** Format: int64 */
+            rejected: number;
+            results: components["schemas"]["RecordWrite"][];
+            /** Format: int64 */
+            skipped: number;
+            /** Format: int64 */
+            updated: number;
         };
         RegisterFunctionBody: {
             allowCharges?: boolean;
@@ -12704,6 +13386,10 @@ export interface components {
             runAsAccountId?: components["schemas"]["AccountID"] | null;
             timezone?: string;
         };
+        UpdateDatasetBody: {
+            description?: string;
+            tags?: string[];
+        };
         Upload: {
             contentType: string;
             objectPath: string;
@@ -12800,10 +13486,19 @@ export interface components {
         };
         /** @enum {string} */
         WriteMode: "REPLACE" | "APPEND";
+        WriteRecordsBody: {
+            createIfMissing?: boolean;
+            dataset: string;
+            ifAbsent?: boolean;
+            records?: components["schemas"]["RecordInput"][];
+            spec?: components["schemas"]["DatasetSpecInput"] | null;
+        };
         WriteResult: {
             /** Format: int64 */
             bytesWritten: number;
         };
+        /** @enum {string} */
+        WriteStatus: "CREATED" | "UPDATED" | "SKIPPED" | "REJECTED";
         XAccount: {
             id: components["schemas"]["XAccountID"];
             name: string;

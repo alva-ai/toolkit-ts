@@ -1,3 +1,4 @@
+import { LAKE_HELP } from './dispatch.js';
 import {
   EMBEDDED_COMMAND_DEFINITIONS,
   type EmbeddedCommandDefinition,
@@ -22,6 +23,7 @@ Commands:
   thesis        Read published viewpoints and manage authored theses
   company-news  Create backend-managed multi-ticker News Feeds
   playbooks     Discover, build, release, and manage Playbooks
+  lake          Collect and query your own datasets (Personal Data Lake)
   alert         Manage personal automation alert bindings
   x             Read your connected X status, following, and authored Posts
   for-you       Read your For You publications (list, theses)
@@ -31,6 +33,7 @@ Commands:
 Run 'alva <command> --help' for a command tree.`;
 
 export const AGENT_COMMAND_HELP: Readonly<Record<string, string>> = {
+  lake: LAKE_HELP,
   x: `Usage: alva x <status|following|posts> [options]
 
 Read your connected X account on demand. status checks local credentials only;
