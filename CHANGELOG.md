@@ -2,6 +2,18 @@
 
 Releases before 1.0.0 are listed under the repository's tags.
 
+## Unreleased
+
+### Added
+
+- `alva lake` and `client.lake` cover the Personal Data Lake, the caller's
+  own datasets under `~/lake`. Subcommands are `summary`,
+  `datasets list|get|create|update|delete`,
+  `records write|list|get|delete`, `objects put|get` and `query`. Records
+  and objects are read from ALFS paths, and from local files in the
+  terminal. The generated /api/v2 contract adds the lake routes of
+  gateway #1677.
+
 ## 1.5.2 (2026-12-12)
 
 ### Changed

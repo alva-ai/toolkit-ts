@@ -18,6 +18,7 @@ import type {
 import { allPages } from './pages.js';
 import { parseTickers, resolveTickers } from './watchlist.js';
 import { optionalRfc3339Flag } from './timeFlags.js';
+import { dispatchLake } from './lake.js';
 import { parseCommand, type ParsedCommand } from './commandSchema.js';
 import {
   COMMAND_DEFINITIONS,
@@ -112,6 +113,55 @@ export function isVersionOlderThan(a: string, b: string): boolean {
   return false;
 }
 
+export const LAKE_HELP = `Usage: alva lake <subcommand> [options]
+
+Your Personal Data Lake: datasets under ~/lake/<name> that collect anything
+(news, filings, snapshots, notes, PDFs, HTML, JSON) to query later by time,
+entity, tag, field conditions or text. Records are JSON objects with optional
+searchable text; objects are files stored with their text.
+
+Subcommands:
+  summary                           Totals and quota of your lake
+  datasets list                     Your datasets with counts, time range, top entities
+  datasets get --dataset <name>
+  datasets create --dataset <name>  Create (or return) a dataset
+      [--description <text>] [--tags a,b] [--key-fields url] [--time-field published]
+      [--entity-fields tickers] [--mode upsert|append]
+  datasets update --dataset <name> [--description <text>] [--tags a,b]
+  datasets delete --dataset <name> --confirm <name>
+  records write --dataset <name> (--records <json> | --records-path <ALFS path> | --file <local>)
+      [--if-absent] [--create + the create flags]   (JSON array, object or JSON Lines)
+      A record: {"key","time","entities","tags","source":{"kind","url","collector","run"},
+      "data":{...} (or "dataJson"),"text"}. key/time/entities may come from the
+      dataset's key/time/entity fields. Results say CREATED, UPDATED, SKIPPED
+      (unchanged, or --if-absent and the key exists) or REJECTED.
+  records list --dataset <name> [--from <rfc3339>] [--to <rfc3339>] [--entities A,B]
+      [--tags a,b] [--text <substring>] [--order newest|oldest] [--text-chars <n>]
+  records get --dataset <name> --key <key> [--text-chars <n>]
+  records delete --dataset <name> --key <key>
+  objects put --dataset <name> (--path <ALFS path> | --file <local>) [--name] [--content-type]
+      [--key] [--time <rfc3339>] [--entities A,B] [--tags a,b] [--source-url <url>]
+      [--source-kind <kind>] [--text <text> | --text-path <ALFS> | --text-file <local>]
+      [--data <json>] [--create]
+      Text, HTML, JSON and Markdown text is extracted for you; give PDFs their text.
+  objects get --dataset <name> --key <key> [--offset <n>] [--size <n>]   (raw bytes)
+  query [--datasets a,b] [--from] [--to] [--entities A,B] [--tags a,b]
+      [--where '{"data.price":{"gte":100}}'] [--text <substring>] [--fields a,b.c]
+      [--order newest|oldest] [--text-chars <n>] [--page-size <n>] [--page-token <t>]
+      Without --datasets every dataset is queried. where operators: eq, in, gt,
+      gte, lt, lte, exists, contains, any on data.<path>, key, ts, entities,
+      tags, source.kind|url|collector|run_id.
+
+Pages: list and query print {items, nextPageToken}; pass --page-token to continue.
+Errors: DATA_LAKE_SCAN_LIMIT means narrow the query (time range, entities,
+datasets); DATA_LAKE_BACKPRESSURE and DATA_LAKE_BUSY mean retry shortly.
+
+Examples:
+  alva lake datasets create --dataset coreweave-news --key-fields url --time-field published --entity-fields tickers --tags news
+  alva lake records write --dataset coreweave-news --if-absent --records '[{"data":{"url":"https://...","title":"...","published":"2026-12-01T00:00:00Z","tickers":["CRWV"]},"text":"..."}]'
+  alva lake objects put --dataset chip-research --path ~/attachments/cowos.pdf --entities TSM,NVDA --text-path ~/attachments/cowos.md --create
+  alva lake query --entities CRWV --from 2026-09-01T00:00:00Z --text "power capacity" --text-chars 300`;
+
 export const HELP_TEXT = `Usage: alva <command> [options]
 
 Commands:
@@ -133,6 +183,7 @@ Commands:
   feed        Legacy automation alias (list, stop, resume, delete, set-visibility)
   playbooks   Playbook discovery (trending, get, list) and visibility
   functions   Playbook UDF function management (register, list, delete, invoke, allowance)
+  lake        Personal Data Lake: collect and query your own datasets (summary, datasets, records, objects, query)
   credits     Credit wallet and self-scoped usage history (wallet, items)
   x           Read your connected X status, following, and authored Posts
   for-you     Read your For You publications (list)
@@ -1021,6 +1072,8 @@ Examples:
   alva playbooks mine --filter draft
   alva playbooks set-visibility --name my-scanner --visibility private
   alva playbooks set-visibility --name my-scanner --visibility public`,
+
+  lake: LAKE_HELP,
 
   functions: `Usage: alva functions <subcommand> [options]
 
@@ -5781,6 +5834,18 @@ export async function executeParsedCommand(
             'playbooks'
           );
       }
+    }
+
+    case 'lake': {
+      if (!subcommand || subcommand === '--help' || subcommand === '-h') {
+        return { _help: true, text: COMMAND_HELP.lake };
+      }
+      return dispatchLake(
+        client,
+        parsedCommand.path.slice(1),
+        flags,
+        deps?.localFiles
+      );
     }
 
     case 'functions': {

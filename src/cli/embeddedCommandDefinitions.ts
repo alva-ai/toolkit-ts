@@ -3,6 +3,7 @@ import type {
   CommandOptions,
   FlagKind,
 } from './commandDefinitions.js';
+import { lakeCommands } from './lake.js';
 
 export type EmbeddedCommandAction =
   | 'schedule-self'
@@ -532,6 +533,7 @@ export const EMBEDDED_COMMAND_DEFINITIONS: readonly EmbeddedCommandDefinition[] 
     route('playbooks follows unfollow', 'subscriptions unfollow-playbook', {
       values: ['username', 'name'],
     }),
+    ...lakeCommands(false).map(([path, options]) => route(path, path, options)),
     route('playbooks functions allowance', 'functions allowance'),
     route('playbooks functions allowance get', 'functions allowance get', {
       values: ['playbook-id'],

@@ -41,6 +41,7 @@ import { AlertsResource } from './resources/alerts.js';
 import { ChannelGroupSubscriptionsResource } from './resources/channelGroupSubscriptions.js';
 import { FeedbackResource } from './resources/feedback.js';
 import { FunctionsResource } from './resources/functions.js';
+import { LakeResource } from './resources/lake.js';
 import { CreditsResource } from './resources/credits.js';
 import { MarketsResource } from './resources/markets.js';
 import { SchedulesResource } from './resources/schedules.js';
@@ -209,6 +210,7 @@ export class AlvaClient {
   private _channelGroupSubscriptions?: ChannelGroupSubscriptionsResource;
   private _feedback?: FeedbackResource;
   private _functions?: FunctionsResource;
+  private _lake?: LakeResource;
   private _credits?: CreditsResource;
   private _markets?: MarketsResource;
   private _schedules?: SchedulesResource;
@@ -319,6 +321,10 @@ export class AlvaClient {
   }
   get functions(): FunctionsResource {
     return (this._functions ??= new FunctionsResource(this));
+  }
+  /** The caller's Personal Data Lake (~/lake datasets). */
+  get lake(): LakeResource {
+    return (this._lake ??= new LakeResource(this));
   }
   get credits(): CreditsResource {
     return (this._credits ??= new CreditsResource(this));
