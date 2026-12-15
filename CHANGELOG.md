@@ -2,7 +2,7 @@
 
 Releases before 1.0.0 are listed under the repository's tags.
 
-## Unreleased
+## 1.6.0 (2026-12-15)
 
 ### Added
 
@@ -12,7 +12,7 @@ Releases before 1.0.0 are listed under the repository's tags.
   `records write|list|get|delete`, `objects put|get` and `query`. Records
   and objects are read from ALFS paths, and from local files in the
   terminal. The generated /api/v2 contract adds the lake routes of
-  gateway #1677.
+  gateway #1677 (#270).
 
 ## 1.5.2 (2026-12-12)
 
