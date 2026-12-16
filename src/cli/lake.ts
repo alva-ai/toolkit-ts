@@ -290,6 +290,10 @@ async function download(
     usage(
       `'lake objects get --output' needs local file access (the Node.js CLI)`
     );
+  // The record names the object's SHA-256: a download that does not match
+  // it mixed versions (the object was replaced meanwhile) and is refused.
+  const record = await client.lake.getRecord(dataset, key, { textChars: 0 });
+  const expected = record.object?.sha256;
   let offset = 0;
   let total = -1;
   let contentType = 'application/octet-stream';
@@ -305,12 +309,13 @@ async function download(
     offset += data.byteLength;
     if (data.byteLength === 0) break;
   }
-  return {
-    path: output,
-    size: offset,
-    contentType,
-    sha256: files.digest?.(output).sha256,
-  };
+  const sha256 = files.digest?.(output).sha256;
+  if (sha256 !== undefined && expected && sha256 !== expected) {
+    throw new Error(
+      `the download of ${dataset}/${key} does not match its SHA-256 (the object changed meanwhile?); download it again`
+    );
+  }
+  return { path: output, size: offset, contentType, sha256 };
 }
 
 export async function dispatchLake(

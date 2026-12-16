@@ -19,7 +19,9 @@
   and `--path` keep the inline 64 MiB route with server-side text
   extraction.
 - `alva lake objects get --output <file>` downloads a whole object of any
-  size in 32 MiB ranged reads and prints `{path, size, contentType, sha256}`.
+  size in 32 MiB ranged reads and prints `{path, size, contentType, sha256}`;
+  a file whose SHA-256 differs from the record's (the object was replaced
+  mid-download) is refused.
 - The vendored contract gains only the two upload paths and their schemas.
 
 ## Verification

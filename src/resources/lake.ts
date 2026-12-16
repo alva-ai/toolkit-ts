@@ -286,9 +286,12 @@ async function sendChunks(
       throw new Error(`direct upload failed at byte ${offset}: ${why}`);
     }
     await sleep(Math.min(500 * 2 ** (failures - 1), 8000), options.signal);
-    offset = await committed(doFetch, url, size, options.signal).catch(
+    const held = await committed(doFetch, url, size, options.signal).catch(
       () => offset
     );
+    // Storage took the chunk though its answer was lost: that is progress.
+    if (held > offset) failures = 0;
+    offset = held;
   };
   while (offset < size) {
     const end = Math.min(offset + chunkSize, size);

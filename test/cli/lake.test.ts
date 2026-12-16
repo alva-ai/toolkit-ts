@@ -545,6 +545,16 @@ describe('lake direct uploads', () => {
       'POST /me/dataset-object-uploads': () => ticket,
       'POST /me/dataset-object-uploads/dataset_object_upload_0hk/complete':
         () => stored,
+      'GET /me/datasets/videos/records/call': [
+        () => ({
+          ...record('call'),
+          object: { ...stored.object, sha256: 'cd'.repeat(32), offset: 0 },
+        }),
+        () => ({
+          ...record('call'),
+          object: { ...stored.object, sha256: 'ef'.repeat(32), offset: 0 },
+        }),
+      ],
       'GET /me/datasets/videos/objects/call/content': [
         () =>
           new Response('abc', {
@@ -560,6 +570,14 @@ describe('lake direct uploads', () => {
             headers: {
               'content-type': 'video/mp4',
               'content-range': 'bytes 3-4/5',
+            },
+          }),
+        () =>
+          new Response('abcde', {
+            status: 206,
+            headers: {
+              'content-type': 'video/mp4',
+              'content-range': 'bytes 0-4/5',
             },
           }),
       ],
@@ -633,8 +651,28 @@ describe('lake direct uploads', () => {
       ['de', true],
     ]);
     expect(out).toMatchObject({ path: './out.mp4', size: 5 });
-    expect(fake.calls.at(-1)!.headers.Range).toBe(
-      `bytes=3-${3 + (32 << 20) - 1}`
-    );
+    await expect(
+      dispatchCli(
+        client(),
+        [
+          'lake',
+          'objects',
+          'get',
+          '--dataset',
+          'videos',
+          '--key',
+          'call',
+          '--output',
+          './out.mp4',
+        ],
+        undefined,
+        { localFiles }
+      )
+    ).rejects.toThrow(/does not match its SHA-256/);
+    expect(fake.calls.map((c) => c.headers.Range).filter(Boolean)).toEqual([
+      `bytes=0-${(32 << 20) - 1}`,
+      `bytes=3-${3 + (32 << 20) - 1}`,
+      `bytes=0-${(32 << 20) - 1}`,
+    ]);
   });
 });
