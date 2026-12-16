@@ -77,6 +77,41 @@ const nodeRuntimeDeps: DispatchRuntimeDeps = {
   localFiles: {
     readText: (path) => fs.readFileSync(path, 'utf-8'),
     readBytes: (path) => fs.readFileSync(path) as unknown as BodyInit,
+    size: (path) => fs.statSync(path).size,
+    readRange: (path, offset, length) => {
+      const fd = fs.openSync(path, 'r');
+      try {
+        const buf = Buffer.alloc(length);
+        let got = 0;
+        while (got < length) {
+          const n = fs.readSync(fd, buf, got, length - got, offset + got);
+          if (n === 0) break;
+          got += n;
+        }
+        return buf.subarray(0, got);
+      } finally {
+        fs.closeSync(fd);
+      }
+    },
+    digest: (path) => {
+      const sha = crypto.createHash('sha256');
+      const md5 = crypto.createHash('md5');
+      const fd = fs.openSync(path, 'r');
+      try {
+        const buf = Buffer.alloc(8 << 20);
+        for (;;) {
+          const n = fs.readSync(fd, buf, 0, buf.length, null);
+          if (n === 0) break;
+          sha.update(buf.subarray(0, n));
+          md5.update(buf.subarray(0, n));
+        }
+      } finally {
+        fs.closeSync(fd);
+      }
+      return { sha256: sha.digest('hex'), md5: md5.digest('base64') };
+    },
+    writeBytes: (path, data, append) =>
+      append ? fs.appendFileSync(path, data) : fs.writeFileSync(path, data),
   },
   readStdin: readAllStdin,
   readStdinBytes: readAllStdinBytes,

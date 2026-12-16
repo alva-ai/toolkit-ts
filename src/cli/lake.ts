@@ -1,5 +1,6 @@
 import type { AlvaClient } from '../client.js';
 import { CliUsageError } from '../error.js';
+import { LAKE_DIRECT_UPLOAD_THRESHOLD } from '../resources/lake.js';
 import type { Schema } from '../platformApi.js';
 import type { CommandOptions } from './commandDefinitions.js';
 import { optionalRfc3339Flag } from './timeFlags.js';
@@ -91,7 +92,10 @@ export function lakeCommands(
         booleans: ['create'],
       },
     ],
-    ['lake objects get', { values: ['dataset', 'key', 'offset', 'size'] }],
+    [
+      'lake objects get',
+      { values: ['dataset', 'key', 'offset', 'size', ...files('output')] },
+    ],
     [
       'lake query',
       {
@@ -117,7 +121,17 @@ export function lakeCommands(
 export interface LakeLocalFiles {
   readText(path: string): string;
   readBytes(path: string): unknown;
+  /** For large objects: a file's size, a range of it, its digests. */
+  size?(path: string): number;
+  readRange?(path: string, offset: number, length: number): Uint8Array;
+  /** SHA-256 (hex) and MD5 (base64) of a file. */
+  digest?(path: string): { sha256: string; md5: string };
+  /** Writes (or, with append, appends) bytes to a file. */
+  writeBytes?(path: string, data: Uint8Array, append: boolean): void;
 }
+
+/** Bytes per ranged read of an object (the gateway's limit). */
+const OBJECT_READ_STEP = 32 << 20;
 
 const GROUP = 'lake';
 
@@ -261,6 +275,49 @@ function toBytes(value: unknown): Uint8Array {
   return usage('could not read the local file as bytes');
 }
 
+/**
+ * Downloads a whole object to a local file in ranged reads, so an object of
+ * any size streams through bounded memory.
+ */
+async function download(
+  client: AlvaClient,
+  files: LakeLocalFiles | undefined,
+  dataset: string,
+  key: string,
+  output: string
+): Promise<unknown> {
+  if (!files?.writeBytes)
+    usage(
+      `'lake objects get --output' needs local file access (the Node.js CLI)`
+    );
+  // The record names the object's SHA-256: a download that does not match
+  // it mixed versions (the object was replaced meanwhile) and is refused.
+  const record = await client.lake.getRecord(dataset, key, { textChars: 0 });
+  const expected = record.object?.sha256;
+  let offset = 0;
+  let total = -1;
+  let contentType = 'application/octet-stream';
+  while (total < 0 || offset < total) {
+    const part = await client.lake.readObject(dataset, key, {
+      range: `bytes=${offset}-${offset + OBJECT_READ_STEP - 1}`,
+    });
+    const data = new Uint8Array(part.data);
+    contentType = part.contentType;
+    const m = /\/(\d+)$/.exec(part.contentRange ?? '');
+    total = m ? Number(m[1]) : offset + data.byteLength;
+    files.writeBytes(output, data, offset > 0);
+    offset += data.byteLength;
+    if (data.byteLength === 0) break;
+  }
+  const sha256 = files.digest?.(output).sha256;
+  if (sha256 !== undefined && expected && sha256 !== expected) {
+    throw new Error(
+      `the download of ${dataset}/${key} does not match its SHA-256 (the object changed meanwhile?); download it again`
+    );
+  }
+  return { path: output, size: offset, contentType, sha256 };
+}
+
 export async function dispatchLake(
   client: AlvaClient,
   path: string[],
@@ -382,19 +439,24 @@ export async function dispatchLake(
               `give exactly one of --path (ALFS) or --file (local) to 'lake objects put'`
             );
           }
-          let content: Uint8Array;
-          if (alfsPath !== undefined) {
-            content = new Uint8Array(
-              (await client.fs.read({ path: alfsPath })).data
+          if (file !== undefined && !files)
+            usage(
+              `'lake objects put --file' needs local file access (the Node.js CLI)`
             );
-          } else {
-            if (!files)
-              usage(
-                `'lake objects put --file' needs local file access (the Node.js CLI)`
-              );
-            content = toBytes(files.readBytes(file!));
-          }
           const source0 = alfsPath ?? file!;
+          // A large local file goes straight to object storage, resumably;
+          // anything else is read whole and sent inline.
+          const size = file !== undefined ? files!.size?.(file) : undefined;
+          const direct =
+            size !== undefined &&
+            size > LAKE_DIRECT_UPLOAD_THRESHOLD &&
+            files!.readRange !== undefined &&
+            files!.digest !== undefined;
+          const content = direct
+            ? undefined
+            : alfsPath !== undefined
+              ? new Uint8Array((await client.fs.read({ path: alfsPath })).data)
+              : toBytes(files!.readBytes(file!));
           const text =
             flags['text'] ??
             (flags['text-path'] !== undefined
@@ -403,11 +465,10 @@ export async function dispatchLake(
                 ? readText(flags['text-file'])
                 : undefined);
           const create = bool(flags['create']);
-          return client.lake.putObject({
+          const fields = {
             dataset: need(flags, 'dataset', cmd),
             name: flags['name'] ?? source0.split(/[\\/]/).pop() ?? 'object',
             contentType: flags['content-type'],
-            content,
             key: flags['key'],
             time: optionalRfc3339Flag(flags, 'time', 'lake objects put'),
             entities: csv(flags['entities']),
@@ -417,9 +478,30 @@ export async function dispatchLake(
             dataJson: flags['data'],
             createIfMissing: create || undefined,
             spec: create ? spec(flags) : undefined,
-          });
+          };
+          if (content !== undefined) {
+            return client.lake.putObject({ ...fields, content });
+          }
+          const { sha256, md5 } = files!.digest!(file!);
+          const readRange = files!.readRange!.bind(files);
+          return client.lake.uploadObject(
+            { ...fields, sha256, md5 },
+            {
+              size: size!,
+              read: (offset, length) => readRange(file!, offset, length),
+            }
+          );
         }
         case 'get': {
+          if (flags['output'] !== undefined) {
+            return download(
+              client,
+              files,
+              need(flags, 'dataset', cmd),
+              need(flags, 'key', cmd),
+              flags['output']
+            );
+          }
           const offset = int(flags['offset'], 'offset', cmd);
           const size = int(flags['size'], 'size', cmd);
           const range =

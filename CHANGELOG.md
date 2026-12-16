@@ -2,6 +2,16 @@
 
 Releases before 1.0.0 are listed under the repository's tags.
 
+## Unreleased
+
+### Added
+
+- `client.lake.uploadObject` and `alva lake objects put --file` store
+  objects of up to 5 GiB straight in object storage: a local file over
+  48 MiB is sent in resumable 16 MiB chunks, then recorded (gateway #1689).
+  `alva lake objects get --output <file>` downloads an object of any size in
+  ranged reads.
+
 ## 1.6.0 (2026-12-15)
 
 ### Added
