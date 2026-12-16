@@ -170,24 +170,27 @@ export class LakeResource {
    * upsert dataset already holds the same content under the key.
    */
   async startObjectUpload(
-    body: Schema<'StartObjectUploadBody'>
+    body: Schema<'StartObjectUploadBody'>,
+    options: { signal?: AbortSignal } = {}
   ): Promise<Schema<'ObjectUpload'>> {
     this.client._requireAuth();
     return this.client._v2Request('POST', '/me/dataset-object-uploads', {
       body,
+      signal: options.signal,
     });
   }
 
   /** Records a direct upload once object storage holds every byte. */
   async completeObjectUpload(
     uploadId: string,
-    body: Schema<'CompleteObjectUploadBody'>
+    body: Schema<'CompleteObjectUploadBody'>,
+    options: { signal?: AbortSignal } = {}
   ): Promise<Schema<'ObjectWrite'>> {
     this.client._requireAuth();
     return this.client._v2Request(
       'POST',
       v2Path`/me/dataset-object-uploads/${uploadId}/complete`,
-      { body }
+      { body, signal: options.signal }
     );
   }
 
@@ -212,31 +215,33 @@ export class LakeResource {
       time,
       ...start
     } = body;
-    const ticket = await this.startObjectUpload({
-      ...start,
-      size: source.size,
-    });
+    const signal = options.signal ?? this.client.signal;
+    const ticket = await this.startObjectUpload(
+      { ...start, size: source.size },
+      { signal }
+    );
     if (ticket.stored) return ticket.stored;
     if (!ticket.id || !ticket.uploadUrl) {
       throw new Error('the lake answered an upload without an upload URL');
     }
-    await sendChunks(ticket.uploadUrl, source, {
-      ...options,
-      signal: options.signal ?? this.client.signal,
-    });
-    return this.completeObjectUpload(ticket.id, {
-      dataset: body.dataset,
-      name: body.name,
-      contentType: body.contentType,
-      sha256: body.sha256,
-      key: body.key,
-      time,
-      entities,
-      tags,
-      source: provenance,
-      text,
-      dataJson,
-    });
+    await sendChunks(ticket.uploadUrl, source, { ...options, signal });
+    return this.completeObjectUpload(
+      ticket.id,
+      {
+        dataset: body.dataset,
+        name: body.name,
+        contentType: body.contentType,
+        sha256: body.sha256,
+        key: body.key,
+        time,
+        entities,
+        tags,
+        source: provenance,
+        text,
+        dataJson,
+      },
+      { signal }
+    );
   }
 
   /** The bytes of a record's object; objects over 32 MiB need a range. */

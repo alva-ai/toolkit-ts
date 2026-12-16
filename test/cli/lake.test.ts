@@ -516,6 +516,21 @@ describe('lake direct uploads', () => {
     expect(fake.calls).toHaveLength(1); // never completed
   });
 
+  it('passes its signal to the API requests too', async () => {
+    const fake = fakeV2({ 'POST /me/dataset-object-uploads': () => ticket });
+    restore = fake.restore;
+    const ctl = new AbortController();
+    ctl.abort();
+    await expect(
+      client().lake.uploadObject(
+        { dataset: 'videos', name: 'a.mp4', sha256: 'ab'.repeat(32) },
+        { size: 10, read: () => new Uint8Array(10) },
+        { signal: ctl.signal }
+      )
+    ).rejects.toBeDefined();
+    expect(fake.calls).toHaveLength(0);
+  });
+
   it('sends nothing when the lake already holds the content', async () => {
     const fake = fakeV2({
       'POST /me/dataset-object-uploads': () => ({
