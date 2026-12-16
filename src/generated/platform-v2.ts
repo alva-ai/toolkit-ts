@@ -3667,6 +3667,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/dataset-object-uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires files:write. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string. */
+                    "Idempotency-Key"?: string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StartObjectUploadBody"];
+                };
+            };
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ObjectUpload"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/dataset-object-uploads/{uploadId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires files:write. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: {
+                    /** @description A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string. */
+                    "Idempotency-Key"?: string;
+                };
+                path: {
+                    uploadId: components["schemas"]["DatasetObjectUploadID"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CompleteObjectUploadBody"];
+                };
+            };
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ObjectWrite"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/dataset-objects": {
         parameters: {
             query?: never;
@@ -10507,6 +10597,19 @@ export interface components {
             name: string;
             tickers?: string[];
         };
+        CompleteObjectUploadBody: {
+            contentType?: string | null;
+            dataJson?: string | null;
+            dataset: string;
+            entities?: string[];
+            key?: string | null;
+            name: string;
+            sha256: string;
+            source?: components["schemas"]["RecordSourceInput"] | null;
+            tags?: string[];
+            text?: string | null;
+            time?: components["schemas"]["DateTime"] | null;
+        };
         /** @enum {string} */
         ConditionCloseReason: "MET_WHEN_ARMED" | "UNPRICED" | "UNKNOWN";
         /** @enum {string} */
@@ -10780,6 +10883,8 @@ export interface components {
         };
         /** @enum {string} */
         DatasetMode: "UPSERT" | "APPEND";
+        /** @description The ID of a DatasetObjectUpload. */
+        DatasetObjectUploadID: string;
         /** @description The ID of a DatasetRecord. */
         DatasetRecordID: string;
         DatasetSpecInput: {
@@ -11563,6 +11668,12 @@ export interface components {
             sha256: string;
             /** Format: int64 */
             size: number;
+        };
+        ObjectUpload: {
+            expiresAt: components["schemas"]["DateTime"] | null;
+            id: components["schemas"]["DatasetObjectUploadID"] | null;
+            stored: components["schemas"]["ObjectWrite"] | null;
+            uploadUrl: string | null;
         };
         ObjectWrite: {
             error: string | null;
@@ -12576,6 +12687,18 @@ export interface components {
         };
         /** @enum {string} */
         Stance: "UNKNOWN" | "BULLISH" | "BEARISH" | "NONE";
+        StartObjectUploadBody: {
+            contentType?: string | null;
+            createIfMissing?: boolean;
+            dataset: string;
+            key?: string | null;
+            md5?: string | null;
+            name: string;
+            sha256: string;
+            /** Format: int64 */
+            size: number;
+            spec?: components["schemas"]["DatasetSpecInput"] | null;
+        };
         StewardAlertSource: {
             assetId: components["schemas"]["AssetID"] | null;
             automationId: components["schemas"]["AutomationID"] | null;

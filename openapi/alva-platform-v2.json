@@ -2155,6 +2155,82 @@
         ],
         "type": "object"
       },
+      "CompleteObjectUploadBody": {
+        "additionalProperties": false,
+        "properties": {
+          "contentType": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dataJson": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dataset": {
+            "type": "string"
+          },
+          "entities": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecordSourceInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "time": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "dataset",
+          "name",
+          "sha256"
+        ],
+        "type": "object"
+      },
       "ConditionCloseReason": {
         "enum": [
           "MET_WHEN_ARMED",
@@ -3522,6 +3598,13 @@
           "APPEND"
         ],
         "type": "string"
+      },
+      "DatasetObjectUploadID": {
+        "description": "The ID of a DatasetObjectUpload.",
+        "maxLength": 4096,
+        "pattern": "^dataset_object_upload_0[0-9a-hjkmnp-tv-z]+$",
+        "type": "string",
+        "x-alva-id-type": "DatasetObjectUpload"
       },
       "DatasetRecordID": {
         "description": "The ID of a DatasetRecord.",
@@ -7321,6 +7404,53 @@
           "path",
           "sha256",
           "size"
+        ],
+        "type": "object"
+      },
+      "ObjectUpload": {
+        "properties": {
+          "expiresAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DatasetObjectUploadID"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stored": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ObjectWrite"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "uploadUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "expiresAt",
+          "id",
+          "stored",
+          "uploadUrl"
         ],
         "type": "object"
       },
@@ -12478,6 +12608,62 @@
           "NONE"
         ],
         "type": "string"
+      },
+      "StartObjectUploadBody": {
+        "additionalProperties": false,
+        "properties": {
+          "contentType": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createIfMissing": {
+            "type": "boolean"
+          },
+          "dataset": {
+            "type": "string"
+          },
+          "key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "md5": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "size": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "spec": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DatasetSpecInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "dataset",
+          "name",
+          "sha256",
+          "size"
+        ],
+        "type": "object"
       },
       "StewardAlertSource": {
         "properties": {
@@ -21306,6 +21492,96 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/DataSkillsTokenRefresh"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/me/dataset-object-uploads": {
+      "post": {
+        "description": "Requires files:write.",
+        "parameters": [
+          {
+            "description": "A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "pattern": "^(\"[!#-\\[\\]-~]{1,255}\"|[!#-\\[\\]-~]{1,255})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartObjectUploadBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectUpload"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/me/dataset-object-uploads/{uploadId}/complete": {
+      "post": {
+        "description": "Requires files:write.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "uploadId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/DatasetObjectUploadID"
+            }
+          },
+          {
+            "description": "A unique key of this request, the same on every retry: the first result is replayed (Idempotent-Replayed: true) for 24 hours. Send a UUIDv4 as an RFC 9651 string.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "pattern": "^(\"[!#-\\[\\]-~]{1,255}\"|[!#-\\[\\]-~]{1,255})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CompleteObjectUploadBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectWrite"
                 }
               }
             },

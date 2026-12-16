@@ -361,3 +361,258 @@ describe('lake local files', () => {
     ).rejects.toThrow(/is not supported/);
   });
 });
+
+/**
+ * A resumable object storage session at https://storage.test/session: it
+ * takes Content-Range chunks, answers status queries, and fails the requests
+ * listed in failAt (by number) with 503.
+ */
+function storage(size: number, failAt: number[] = []) {
+  const held = new Uint8Array(size);
+  let next = 0;
+  let n = 0;
+  const puts: string[] = [];
+  const handler = async (input: unknown, init?: RequestInit) => {
+    expect(String(input)).toBe('https://storage.test/session');
+    const headers = (init?.headers ?? {}) as Record<string, string>;
+    expect(headers.Authorization).toBeUndefined();
+    const range = headers['Content-Range'];
+    puts.push(range);
+    n++;
+    const status = /^bytes \*\/(\d+)$/.exec(range);
+    if (!status) {
+      const m = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(range)!;
+      if (failAt.includes(n)) return new Response('busy', { status: 503 });
+      const start = Number(m[1]);
+      expect(start).toBe(next);
+      const body = new Uint8Array(init!.body as Uint8Array);
+      held.set(body, start);
+      next = start + body.byteLength;
+    }
+    if (next === size) return new Response('{}', { status: 200 });
+    return new Response('', {
+      status: 308,
+      headers: next > 0 ? { range: `bytes=0-${next - 1}` } : {},
+    });
+  };
+  return { handler, held, puts };
+}
+
+function withStorage(handler: (input: unknown, init?: RequestInit) => unknown) {
+  const v2 = globalThis.fetch;
+  globalThis.fetch = (async (input: unknown, init?: RequestInit) =>
+    String(input).startsWith('https://storage.test/')
+      ? handler(input, init)
+      : v2(input as string, init)) as typeof fetch;
+  return () => {
+    globalThis.fetch = v2;
+  };
+}
+
+const ticket = {
+  id: 'dataset_object_upload_0hk',
+  uploadUrl: 'https://storage.test/session',
+  expiresAt: at,
+  stored: null,
+};
+
+const stored = {
+  key: 'call',
+  status: 'CREATED',
+  error: null,
+  object: {
+    name: 'call.mp4',
+    contentType: 'video/mp4',
+    size: 0,
+    sha256: 'ab'.repeat(32),
+    path: null,
+  },
+};
+
+describe('lake direct uploads', () => {
+  it('sends chunks straight to storage, resumes after a failure, then records the object', async () => {
+    const size = (1 << 20) + 5;
+    const data = new Uint8Array(size).map((_, i) => i % 251);
+    const fake = fakeV2({
+      'POST /me/dataset-object-uploads': () => ticket,
+      'POST /me/dataset-object-uploads/dataset_object_upload_0hk/complete':
+        () => stored,
+    });
+    const store = storage(size, [3]);
+    const unwrap = withStorage(store.handler);
+    restore = () => {
+      unwrap();
+      fake.restore();
+    };
+    const progress: number[] = [];
+    const got = await client().lake.uploadObject(
+      {
+        dataset: 'videos',
+        name: 'call.mp4',
+        contentType: 'video/mp4',
+        sha256: 'ab'.repeat(32),
+        md5: 'md5==',
+        key: 'call',
+        entities: ['NVDA'],
+        text: 'earnings call',
+      },
+      { size, read: (o, l) => data.subarray(o, o + l) },
+      {
+        chunkSize: 256 << 10,
+        onProgress: (n) => progress.push(n),
+        fetch: globalThis.fetch,
+      }
+    );
+    expect(got.status).toBe('CREATED');
+    expect(Buffer.compare(store.held, data)).toBe(0);
+    expect(store.puts).toEqual([
+      'bytes 0-262143/1048581',
+      'bytes 262144-524287/1048581',
+      'bytes 524288-786431/1048581',
+      'bytes */1048581',
+      'bytes 524288-786431/1048581',
+      'bytes 786432-1048575/1048581',
+      'bytes 1048576-1048580/1048581',
+    ]);
+    expect(progress.at(-1)).toBe(size);
+    expect(fake.calls[0].body).toEqual({
+      dataset: 'videos',
+      name: 'call.mp4',
+      contentType: 'video/mp4',
+      sha256: 'ab'.repeat(32),
+      md5: 'md5==',
+      key: 'call',
+      size,
+    });
+    expect(fake.calls[1].body).toMatchObject({
+      dataset: 'videos',
+      name: 'call.mp4',
+      sha256: 'ab'.repeat(32),
+      key: 'call',
+      entities: ['NVDA'],
+      text: 'earnings call',
+    });
+  });
+
+  it('sends nothing when the lake already holds the content', async () => {
+    const fake = fakeV2({
+      'POST /me/dataset-object-uploads': () => ({
+        id: null,
+        uploadUrl: null,
+        expiresAt: null,
+        stored: { ...stored, status: 'SKIPPED' },
+      }),
+    });
+    restore = fake.restore;
+    const got = await client().lake.uploadObject(
+      { dataset: 'videos', name: 'call.mp4', sha256: 'ab'.repeat(32) },
+      {
+        size: 10,
+        read: () => {
+          throw new Error('no byte is read');
+        },
+      }
+    );
+    expect(got.status).toBe('SKIPPED');
+    expect(fake.calls).toHaveLength(1);
+  });
+
+  it('uploads a large --file directly and downloads with --output in ranges', async () => {
+    const size = (48 << 20) + 3;
+    const fake = fakeV2({
+      'POST /me/dataset-object-uploads': () => ticket,
+      'POST /me/dataset-object-uploads/dataset_object_upload_0hk/complete':
+        () => stored,
+      'GET /me/datasets/videos/objects/call/content': [
+        () =>
+          new Response('abc', {
+            status: 206,
+            headers: {
+              'content-type': 'video/mp4',
+              'content-range': 'bytes 0-2/5',
+            },
+          }),
+        () =>
+          new Response('de', {
+            status: 206,
+            headers: {
+              'content-type': 'video/mp4',
+              'content-range': 'bytes 3-4/5',
+            },
+          }),
+      ],
+    });
+    const store = storage(size);
+    const unwrap = withStorage(store.handler);
+    restore = () => {
+      unwrap();
+      fake.restore();
+    };
+    const writes: Array<[string, boolean]> = [];
+    const localFiles = {
+      readText: () => '',
+      readBytes: () => {
+        throw new Error('a large file is never read whole');
+      },
+      size: () => size,
+      readRange: (_: string, offset: number, length: number) =>
+        new Uint8Array(Math.min(length, size - offset)).fill(7),
+      digest: () => ({ sha256: 'cd'.repeat(32), md5: 'bWQ1' }),
+      writeBytes: (_: string, data: Uint8Array, append: boolean) => {
+        writes.push([new TextDecoder().decode(data), append]);
+      },
+    };
+    const got = await dispatchCli(
+      client(),
+      [
+        'lake',
+        'objects',
+        'put',
+        '--dataset',
+        'videos',
+        '--file',
+        './call.mp4',
+        '--key',
+        'call',
+        '--content-type',
+        'video/mp4',
+      ],
+      undefined,
+      { localFiles }
+    );
+    expect(got).toMatchObject({ status: 'CREATED' });
+    expect(fake.calls[0].body).toMatchObject({
+      dataset: 'videos',
+      name: 'call.mp4',
+      size,
+      sha256: 'cd'.repeat(32),
+      md5: 'bWQ1',
+    });
+    expect(store.puts).toHaveLength(4);
+
+    const out = await dispatchCli(
+      client(),
+      [
+        'lake',
+        'objects',
+        'get',
+        '--dataset',
+        'videos',
+        '--key',
+        'call',
+        '--output',
+        './out.mp4',
+      ],
+      undefined,
+      { localFiles }
+    );
+    expect(writes).toEqual([
+      ['abc', false],
+      ['de', true],
+    ]);
+    expect(out).toMatchObject({ path: './out.mp4', size: 5 });
+    expect(fake.calls.at(-1)!.headers.Range).toBe(
+      `bytes=3-${3 + (32 << 20) - 1}`
+    );
+  });
+});

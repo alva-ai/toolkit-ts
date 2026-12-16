@@ -144,7 +144,10 @@ Subcommands:
       [--source-kind <kind>] [--text <text> | --text-path <ALFS> | --text-file <local>]
       [--data <json>] [--create]
       Text, HTML, JSON and Markdown text is extracted for you; give PDFs their text.
-  objects get --dataset <name> --key <key> [--offset <n>] [--size <n>]   (raw bytes)
+      A local --file over 48 MiB (up to 5 GiB: video, audio, archives) goes straight
+      to object storage in resumable 16 MiB chunks; give its text with --text*.
+  objects get --dataset <name> --key <key> [--offset <n>] [--size <n>]   (raw bytes,
+      at most 32 MiB per read) | --output <local file>   (the whole object, any size)
   query [--datasets a,b] [--from] [--to] [--entities A,B] [--tags a,b]
       [--where '{"data.price":{"gte":100}}'] [--text <substring>] [--fields a,b.c]
       [--order newest|oldest] [--text-chars <n>] [--page-size <n>] [--page-token <t>]
@@ -160,6 +163,7 @@ Examples:
   alva lake datasets create --dataset coreweave-news --key-fields url --time-field published --entity-fields tickers --tags news
   alva lake records write --dataset coreweave-news --if-absent --records '[{"data":{"url":"https://...","title":"...","published":"2026-12-01T00:00:00Z","tickers":["CRWV"]},"text":"..."}]'
   alva lake objects put --dataset chip-research --path ~/attachments/cowos.pdf --entities TSM,NVDA --text-path ~/attachments/cowos.md --create
+  alva lake objects put --dataset calls --file ./nvda-q3-call.mp4 --content-type video/mp4 --entities NVDA --text-file ./nvda-q3-call.txt --create
   alva lake query --entities CRWV --from 2026-09-01T00:00:00Z --text "power capacity" --text-chars 300`;
 
 export const HELP_TEXT = `Usage: alva <command> [options]
@@ -2115,6 +2119,10 @@ export type DispatchRuntime = 'nodejs' | 'jagent';
 export interface DispatchLocalFiles {
   readText(path: string): string;
   readBytes(path: string): BodyInit;
+  size?(path: string): number;
+  readRange?(path: string, offset: number, length: number): Uint8Array;
+  digest?(path: string): { sha256: string; md5: string };
+  writeBytes?(path: string, data: Uint8Array, append: boolean): void;
 }
 
 export interface DispatchRuntimeDeps {

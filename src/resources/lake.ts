@@ -13,6 +13,39 @@ export interface LakeObjectContent {
   contentRange: string | null;
 }
 
+/** The bytes of an object to upload directly, read a range at a time. */
+export interface LakeUploadSource {
+  size: number;
+  read(offset: number, length: number): Promise<Uint8Array> | Uint8Array;
+}
+
+export interface LakeUploadOptions {
+  /**
+   * Bytes sent per request; a multiple of 256 KiB (the last chunk may be
+   * shorter). Default 16 MiB.
+   */
+  chunkSize?: number;
+  /** Failed requests in a row tolerated before giving up. Default 5. */
+  retries?: number;
+  /** Called after each chunk storage accepts, with the bytes it holds. */
+  onProgress?(uploaded: number, size: number): void;
+  signal?: AbortSignal;
+  /** The fetch used for object storage (not the Alva API). */
+  fetch?: typeof fetch;
+}
+
+/** A direct upload of one object: its declaration and record fields. */
+export type LakeDirectUpload = Omit<Schema<'StartObjectUploadBody'>, 'size'> &
+  Omit<
+    Schema<'CompleteObjectUploadBody'>,
+    'dataset' | 'name' | 'contentType' | 'sha256' | 'key'
+  >;
+
+/** Objects larger than this go to object storage directly (--file). */
+export const LAKE_DIRECT_UPLOAD_THRESHOLD = 48 << 20;
+
+const UPLOAD_QUANTUM = 256 << 10;
+
 /**
  * The caller's Personal Data Lake: datasets under `~/lake/<name>` holding
  * records (structured `dataJson`, searchable `text`, provenance, entities,
@@ -131,6 +164,78 @@ export class LakeResource {
     );
   }
 
+  /**
+   * Declares a direct upload of one object (at most 5 GiB). PUT its bytes to
+   * uploadUrl, then completeObjectUpload; `stored` is set instead when an
+   * upsert dataset already holds the same content under the key.
+   */
+  async startObjectUpload(
+    body: Schema<'StartObjectUploadBody'>
+  ): Promise<Schema<'ObjectUpload'>> {
+    this.client._requireAuth();
+    return this.client._v2Request('POST', '/me/dataset-object-uploads', {
+      body,
+    });
+  }
+
+  /** Records a direct upload once object storage holds every byte. */
+  async completeObjectUpload(
+    uploadId: string,
+    body: Schema<'CompleteObjectUploadBody'>
+  ): Promise<Schema<'ObjectWrite'>> {
+    this.client._requireAuth();
+    return this.client._v2Request(
+      'POST',
+      v2Path`/me/dataset-object-uploads/${uploadId}/complete`,
+      { body }
+    );
+  }
+
+  /**
+   * Stores one large object without passing it through Alva: declares it,
+   * sends its bytes straight to object storage in resumable chunks (a failed
+   * chunk resumes from what storage holds), then records it. The caller gives
+   * the content's SHA-256 (hex) and, to have storage verify the bytes, its
+   * MD5 (base64).
+   */
+  async uploadObject(
+    body: LakeDirectUpload,
+    source: LakeUploadSource,
+    options: LakeUploadOptions = {}
+  ): Promise<Schema<'ObjectWrite'>> {
+    const {
+      entities,
+      tags,
+      source: provenance,
+      text,
+      dataJson,
+      time,
+      ...start
+    } = body;
+    const ticket = await this.startObjectUpload({
+      ...start,
+      size: source.size,
+    });
+    if (ticket.stored) return ticket.stored;
+    if (!ticket.id || !ticket.uploadUrl) {
+      throw new Error('the lake answered an upload without an upload URL');
+    }
+    await sendChunks(ticket.uploadUrl, source, options);
+    return this.completeObjectUpload(ticket.id, {
+      dataset: body.dataset,
+      name: body.name,
+      contentType: body.contentType,
+      sha256: body.sha256,
+      key: body.key,
+      time,
+      entities,
+      tags,
+      source: provenance,
+      text,
+      dataJson,
+    });
+  }
+
   /** The bytes of a record's object; objects over 32 MiB need a range. */
   async readObject(
     name: string,
@@ -150,6 +255,108 @@ export class LakeResource {
       contentRange: response.headers.get('content-range'),
     };
   }
+}
+
+/**
+ * Sends source to a resumable object storage session in Content-Range chunks.
+ * After a failed request it asks storage how much it holds (an empty PUT
+ * whose Content-Range names only the total size, answered 308 with a Range
+ * header) and resumes from there.
+ */
+async function sendChunks(
+  url: string,
+  source: LakeUploadSource,
+  options: LakeUploadOptions
+): Promise<void> {
+  const doFetch = options.fetch ?? globalThis.fetch;
+  const chunkSize = options.chunkSize ?? 16 << 20;
+  if (chunkSize <= 0 || chunkSize % UPLOAD_QUANTUM !== 0) {
+    throw new Error('chunkSize must be a positive multiple of 256 KiB');
+  }
+  const retries = options.retries ?? 5;
+  const size = source.size;
+  let offset = 0;
+  let failures = 0;
+  const fail = async (why: string): Promise<void> => {
+    failures++;
+    if (failures > retries) {
+      throw new Error(`direct upload failed at byte ${offset}: ${why}`);
+    }
+    await sleep(Math.min(500 * 2 ** (failures - 1), 8000), options.signal);
+    offset = await committed(doFetch, url, size, options.signal).catch(
+      () => offset
+    );
+  };
+  while (offset < size) {
+    const end = Math.min(offset + chunkSize, size);
+    const data = await source.read(offset, end - offset);
+    let res: Response;
+    try {
+      res = await doFetch(url, {
+        method: 'PUT',
+        headers: { 'Content-Range': `bytes ${offset}-${end - 1}/${size}` },
+        body: data as BodyInit,
+        signal: options.signal,
+      });
+    } catch (err) {
+      if (options.signal?.aborted) throw err;
+      await fail(String(err));
+      continue;
+    }
+    const answer = await res.text().catch(() => '');
+    if (res.status === 200 || res.status === 201) {
+      offset = size;
+    } else if (res.status === 308) {
+      offset = heldBytes(res);
+      failures = 0;
+    } else if (res.status === 429 || res.status >= 500) {
+      await fail(`HTTP ${res.status} ${answer}`.trim());
+      continue;
+    } else {
+      throw new Error(
+        `object storage refused the upload (HTTP ${res.status}): ${answer}`
+      );
+    }
+    options.onProgress?.(offset, size);
+  }
+}
+
+/** The bytes a resumable session holds (size once it is complete). */
+async function committed(
+  doFetch: typeof fetch,
+  url: string,
+  size: number,
+  signal?: AbortSignal
+): Promise<number> {
+  const res = await doFetch(url, {
+    method: 'PUT',
+    headers: { 'Content-Range': `bytes */${size}` },
+    signal,
+  });
+  await res.text().catch(() => '');
+  if (res.status === 200 || res.status === 201) return size;
+  if (res.status === 308) return heldBytes(res);
+  throw new Error(`upload status check answered HTTP ${res.status}`);
+}
+
+function heldBytes(res: Response): number {
+  const m = /bytes=0-(\d+)/.exec(res.headers.get('range') ?? '');
+  return m ? Number(m[1]) + 1 : 0;
+}
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(signal.reason);
+    const t = setTimeout(resolve, ms);
+    signal?.addEventListener(
+      'abort',
+      () => {
+        clearTimeout(t);
+        reject(signal.reason);
+      },
+      { once: true }
+    );
+  });
 }
 
 function toBase64(content: Uint8Array | ArrayBuffer | string): string {
