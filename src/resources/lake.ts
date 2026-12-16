@@ -220,7 +220,10 @@ export class LakeResource {
     if (!ticket.id || !ticket.uploadUrl) {
       throw new Error('the lake answered an upload without an upload URL');
     }
-    await sendChunks(ticket.uploadUrl, source, options);
+    await sendChunks(ticket.uploadUrl, source, {
+      ...options,
+      signal: options.signal ?? this.client.signal,
+    });
     return this.completeObjectUpload(ticket.id, {
       dataset: body.dataset,
       name: body.name,
@@ -290,6 +293,11 @@ async function sendChunks(
   while (offset < size) {
     const end = Math.min(offset + chunkSize, size);
     const data = await source.read(offset, end - offset);
+    if (data.byteLength !== end - offset) {
+      throw new Error(
+        `the upload source returned ${data.byteLength} bytes at ${offset}, not ${end - offset}: did the file change?`
+      );
+    }
     let res: Response;
     try {
       res = await doFetch(url, {
@@ -307,9 +315,16 @@ async function sendChunks(
     if (res.status === 200 || res.status === 201) {
       offset = size;
     } else if (res.status === 308) {
-      offset = heldBytes(res);
+      const held = heldBytes(res);
+      if (held <= offset) {
+        // Storage kept nothing of this chunk: retry it, but not forever.
+        offset = held;
+        await fail(`storage holds ${held} bytes after a chunk`);
+        continue;
+      }
+      offset = held;
       failures = 0;
-    } else if (res.status === 429 || res.status >= 500) {
+    } else if (res.status === 408 || res.status === 429 || res.status >= 500) {
       await fail(`HTTP ${res.status} ${answer}`.trim());
       continue;
     } else {
@@ -347,15 +362,15 @@ function heldBytes(res: Response): number {
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) return reject(signal.reason);
-    const t = setTimeout(resolve, ms);
-    signal?.addEventListener(
-      'abort',
-      () => {
-        clearTimeout(t);
-        reject(signal.reason);
-      },
-      { once: true }
-    );
+    const onAbort = () => {
+      clearTimeout(t);
+      reject(signal!.reason);
+    };
+    const t = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
   });
 }
 

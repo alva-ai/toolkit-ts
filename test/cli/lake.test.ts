@@ -494,6 +494,28 @@ describe('lake direct uploads', () => {
     });
   });
 
+  it('gives up when storage keeps nothing of a chunk', async () => {
+    const fake = fakeV2({ 'POST /me/dataset-object-uploads': () => ticket });
+    let puts = 0;
+    const unwrap = withStorage(() => {
+      puts++;
+      return new Response('', { status: 308 });
+    });
+    restore = () => {
+      unwrap();
+      fake.restore();
+    };
+    await expect(
+      client().lake.uploadObject(
+        { dataset: 'videos', name: 'a.mp4', sha256: 'ab'.repeat(32) },
+        { size: 10, read: () => new Uint8Array(10) },
+        { retries: 1 }
+      )
+    ).rejects.toThrow(/direct upload failed at byte 0/);
+    expect(puts).toBe(3); // chunk, status query, chunk
+    expect(fake.calls).toHaveLength(1); // never completed
+  });
+
   it('sends nothing when the lake already holds the content', async () => {
     const fake = fakeV2({
       'POST /me/dataset-object-uploads': () => ({
