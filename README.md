@@ -514,7 +514,6 @@ const response = await udf.call('analyze', { ticker: 'AAPL' });
 | `client.serviceAccount`            | `create()`, `list()`, `delete()`, `grant()`, `revoke()`                                                                                                                                                                                                                                                 |
 | `client.feedback`                  | `submit()`                                                                                                                                                                                                                                                                                              |
 | `client.sdk`                       | `doc()`, `partitions()`, `partitionSummary()`                                                                                                                                                                                                                                                           |
-| `client.comments`                  | `create()`, `pin()`, `unpin()`                                                                                                                                                                                                                                                                          |
 | `client.remix`                     | `save()`                                                                                                                                                                                                                                                                                                |
 | `client.steward`                   | `decide()`, `forward()`, `sendMessage()`, `recordBriefing()`, `heldDeliveries()`, `digest()`, `digestPendingDeliveries()`, `publishDigest()`                                                                                                                                                            |
 | `client.v1`                        | `secrets.get()`, `fs`, `trading.subscribe()`, `playbooks`, `playbookSkills`; deprecated: `steward`, `notifications.listFeed()`, `subscriptions`, `channelGroupSubscriptions` (0.x shapes; CHANGELOG, "Moved to `client.v1`")                                                                            |
@@ -631,7 +630,6 @@ alva secrets <create|list|get|update|delete>
 alva sdk <doc|partitions|partition-summary>
 alva skillhub <list|tags|get|file> [<user>/<name>] [<file>] [--tag <t>] [--username <u>] [--json]
 alva data-skills <list|summary|endpoint> [<skill>] [<file>] [--json]
-alva comments <create|pin|unpin>
 alva notification-preferences <list|enable-session-completed|disable-session-completed>
 alva alert <list|follows|enable|disable|history|preferences> [--automation <owner/name> | --automation-ids <a,b>] [--channel-id <channel_0…|current>]
 alva alert group <list|enable|disable> [--automation-ids <automation_id>]  # inside an IM-group sandbox

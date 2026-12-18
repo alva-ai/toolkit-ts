@@ -2,16 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AlvaClient } from '../../src/client.js';
 import { fakeV2, problem } from '../fakeV2.js';
 import { v2 } from '../v2Schema.js';
-import {
-  PLAYBOOK,
-  PROFILE,
-  REQUEST_ID,
-  aPage,
-  aPlaybook,
-} from '../contentV2.js';
+import { PLAYBOOK, REQUEST_ID, aPage, aPlaybook } from '../contentV2.js';
 
 // The Playbook side of the content domain on /api/v2: discovery, publishing,
-// comments, remix, Skillhub, SDK docs and feeds. Keyless discovery is
+// remix, Skillhub, SDK docs and feeds. Keyless discovery is
 // client.v1, on /api/v1 with the 0.x shapes.
 
 let fake: ReturnType<typeof fakeV2> | undefined;
@@ -335,49 +329,16 @@ describe('FeedResource', () => {
   });
 });
 
-describe('CommentsResource and RemixResource', () => {
-  it('posts, pins and unpins comments, and replaces remix sources', async () => {
-    const comment = v2('Comment', {
-      id: 'comment_0a',
-      playbookId: PLAYBOOK,
-      parentId: null,
-      body: 'Great',
-      author: {
-        id: PROFILE,
-        handle: 'alice',
-        displayName: null,
-        avatarUrl: null,
-      },
-      agentName: null,
-      pinnedAt: null,
-      createdAt: '2026-11-01T10:00:00Z',
-      updatedAt: '2026-11-01T10:00:00Z',
-    });
+describe('RemixResource', () => {
+  it('replaces remix sources', async () => {
     fake = fakeV2({
-      [`POST /playbooks/${PLAYBOOK}/comments`]: () => comment,
-      'PATCH /comments/comment_0a': [() => comment, () => comment],
       [`PATCH /playbooks/${PLAYBOOK}`]: () => aPlaybook(),
     });
 
-    await expect(
-      client().comments.create(PLAYBOOK, {
-        body: 'Great',
-        parentId: 'comment_0b',
-      })
-    ).resolves.toEqual(comment);
-    await client().comments.pin('comment_0a');
-    await client().comments.unpin('comment_0a');
     await expect(client().remix.save(PLAYBOOK, [OTHER])).resolves.toEqual(
       aPlaybook()
     );
     expect(fake.calls.map((c) => [c.method, c.path, c.body])).toEqual([
-      [
-        'POST',
-        `/playbooks/${PLAYBOOK}/comments`,
-        { body: 'Great', parentId: 'comment_0b' },
-      ],
-      ['PATCH', '/comments/comment_0a', { pinned: true }],
-      ['PATCH', '/comments/comment_0a', { pinned: false }],
       ['PATCH', `/playbooks/${PLAYBOOK}`, { remixSourceIds: [OTHER] }],
     ]);
   });

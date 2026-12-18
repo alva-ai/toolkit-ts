@@ -517,13 +517,6 @@ export const EMBEDDED_COMMAND_DEFINITIONS: readonly EmbeddedCommandDefinition[] 
     route('playbooks remix', 'remix', {
       values: ['child-username', 'child-name', 'parents'],
     }),
-    route('playbooks comments create', 'comments create', {
-      values: ['username', 'name', 'content', 'parent-id'],
-    }),
-    route('playbooks comments pin', 'comments pin', { values: ['comment-id'] }),
-    route('playbooks comments unpin', 'comments unpin', {
-      values: ['comment-id'],
-    }),
     route('playbooks follows list', 'subscriptions follows', {
       values: ['limit', 'cursor'],
     }),

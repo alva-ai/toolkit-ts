@@ -490,12 +490,6 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
     positionals: ['playbook skill identifier', 'file path'],
   }),
 
-  command('comments create', {
-    values: ['username', 'name', 'content', 'parent-id'],
-  }),
-  command('comments pin', { values: ['comment-id'] }),
-  command('comments unpin', { values: ['comment-id'] }),
-
   command('notification-history list-feed', {
     values: [
       'username',

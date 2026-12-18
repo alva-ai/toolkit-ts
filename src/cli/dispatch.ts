@@ -195,7 +195,6 @@ Commands:
   sdk         SDK documentation (doc, partitions, partition-summary)
   skillhub    Playbook skills (list, tags, get, file)
   data-skills Data-skill documentation from the Arrays backend (discover, list, summary, endpoint)
-  comments    Playbook comments (create, pin, unpin)
   notification-history  Feed notification delivery history (list-feed)
   notification-preferences  Notification preferences (list, enable-session-completed, disable-session-completed)
   feedback    Submit user-confirmed Alva platform feedback (submit)
@@ -1387,32 +1386,6 @@ Examples:
   alva skillhub get alva/ai-digest
   alva skillhub file alva/ai-digest README.md
   alva skillhub file alva/ai-digest references/api/example.md > out.md`,
-
-  comments: `Usage: alva comments <subcommand> [options]
-
-Manage comments on Alva playbooks. Supports top-level comments and threaded
-replies. One comment per playbook can be pinned (pinning a new one unpins
-the previous).
-
-Subcommands:
-  create     Post a comment on a playbook (or reply to an existing comment)
-  pin        Pin a top-level comment (owner/admin only)
-  unpin      Unpin a comment (owner/admin only)
-
-Create flags:
-  --username <user>      Playbook owner's username (required)
-  --name <name>          Playbook name (required)
-  --content <text>       Comment content (required)
-  --parent-id <id>       Parent comment ID (for threaded replies, omit for top-level)
-
-Pin/Unpin flags:
-  --comment-id <id>      Comment ID (required)
-
-Examples:
-  alva comments create --username alice --name btc-dashboard --content "Great analysis!"
-  alva comments create --username alice --name btc-dashboard --content "Thanks!" --parent-id comment_0abc
-  alva comments pin --comment-id comment_0abc
-  alva comments unpin --comment-id comment_0abc`,
 
   'notification-history': `Usage: alva notification-history <subcommand> [options]
 
@@ -6238,36 +6211,6 @@ export async function executeParsedCommand(
           throw new CliUsageError(
             `Unknown subcommand: skillhub ${subcommand}`,
             'skillhub'
-          );
-      }
-    }
-
-    case 'comments': {
-      if (!subcommand)
-        throw new CliUsageError('Missing subcommand for comments', 'comments');
-      switch (subcommand) {
-        case 'create': {
-          const username = requireFlag(flags, 'username', 'comments create');
-          const name = requireFlag(flags, 'name', 'comments create');
-          const body = requireFlag(flags, 'content', 'comments create');
-          const playbook = await client.playbooks.getBySlug(username, name);
-          return client.comments.create(playbook.id, {
-            body,
-            parentId: flags['parent-id'] || undefined,
-          });
-        }
-        case 'pin':
-          return client.comments.pin(
-            requireFlag(flags, 'comment-id', 'comments pin')
-          );
-        case 'unpin':
-          return client.comments.unpin(
-            requireFlag(flags, 'comment-id', 'comments unpin')
-          );
-        default:
-          throw new CliUsageError(
-            `Unknown subcommand: comments ${subcommand}`,
-            'comments'
           );
       }
     }

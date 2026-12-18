@@ -27,7 +27,6 @@ import { SecretsResource } from './resources/secrets.js';
 import { SdkDocsResource } from './resources/sdkDocs.js';
 import { DataSkillsResource } from './resources/dataSkills.js';
 import { PlaybookSkillsResource } from './resources/playbookSkills.js';
-import { CommentsResource } from './resources/comments.js';
 import { RemixResource } from './resources/remix.js';
 import { UserResource } from './resources/user.js';
 import { TradingResource } from './resources/trading.js';
@@ -196,7 +195,6 @@ export class AlvaClient {
   private _sdk?: SdkDocsResource;
   private _dataSkills?: DataSkillsResource;
   private _playbookSkills?: PlaybookSkillsResource;
-  private _comments?: CommentsResource;
   private _remix?: RemixResource;
   private _user?: UserResource;
   private _trading?: TradingResource;
@@ -276,9 +274,6 @@ export class AlvaClient {
   }
   get playbookSkills(): PlaybookSkillsResource {
     return (this._playbookSkills ??= new PlaybookSkillsResource(this));
-  }
-  get comments(): CommentsResource {
-    return (this._comments ??= new CommentsResource(this));
   }
   get remix(): RemixResource {
     return (this._remix ??= new RemixResource(this));

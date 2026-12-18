@@ -2,6 +2,16 @@
 
 Releases before 1.0.0 are listed under the repository's tags.
 
+## Unreleased
+
+### Removed
+
+- `alva comments` (`create`, `pin`, `unpin`), `alva playbooks comments`
+  and `client.comments` (`CommentsResource`): Playbook comments are retired
+  and gateway alva-ai/alva-gateway#1701 removes their /api/v2 routes.
+  Comments move to Theses (alva-ai/alva-backend
+  `docs/changelogs/2026-12-17-thesis-comments-and-likes.md`).
+
 ## 1.7.0 (2026-12-16)
 
 ### Added

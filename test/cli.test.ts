@@ -42,17 +42,6 @@ const AUTOMATION_VERSION = v2('AutomationVersion', {
   name: 'btc-ema',
   version: '1.0.0',
 });
-const COMMENT = v2('Comment', {
-  id: 'comment_0a',
-  playbookId: 'playbook_0abc',
-  parentId: null,
-  body: 'Great',
-  author: null,
-  agentName: null,
-  pinnedAt: null,
-  createdAt: null,
-  updatedAt: null,
-});
 import { aDelivery, aFeedback, aMe, aSecret } from './accountV2.js';
 import {
   aCronjob,
@@ -380,9 +369,6 @@ function makeClient(
     renewalNeeded: false,
     tier: 'PRO',
   });
-  client.comments.create = vi.fn().mockResolvedValue(COMMENT);
-  client.comments.pin = vi.fn().mockResolvedValue(COMMENT);
-  client.comments.unpin = vi.fn().mockResolvedValue(COMMENT);
   client.notifications.listFeed = vi
     .fn()
     .mockResolvedValue({ items: [aDelivery()], nextPageToken: null });
@@ -2631,25 +2617,6 @@ components: {}
     expect(client.sdk.doc).toHaveBeenCalledWith('ohlcv');
   });
 
-  it('dispatches comments create', async () => {
-    const client = makeClient();
-    await dispatch(client, [
-      'comments',
-      'create',
-      '--username',
-      'alice',
-      '--name',
-      'pb',
-      '--content',
-      'Nice!',
-    ]);
-    expect(client.playbooks.getBySlug).toHaveBeenCalledWith('alice', 'pb');
-    expect(client.comments.create).toHaveBeenCalledWith('playbook_0abc', {
-      body: 'Nice!',
-      parentId: undefined,
-    });
-  });
-
   it('dispatches notification-history list-feed to the /api/v2 deliveries of the named automation', async () => {
     const client = makeClient();
     const result = await dispatch(client, [
@@ -4102,7 +4069,6 @@ describe('help-text drift guard', () => {
     sdk: ['doc', 'partitions', 'partition-summary'],
     'data-skills': ['list', 'summary', 'endpoint', 'discover'],
     skillhub: ['list', 'tags', 'get', 'file'],
-    comments: ['create', 'pin', 'unpin'],
     feedback: ['submit'],
     trading: [
       'accounts',
