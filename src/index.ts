@@ -66,10 +66,6 @@ export {
   type PlaybookSkillsQuery,
   type PlaybookSkillTagsQuery,
 } from './resources/playbookSkills.js';
-export {
-  CommentsResource,
-  type CommentWriteOptions,
-} from './resources/comments.js';
 export { RemixResource } from './resources/remix.js';
 export {
   ReleaseResource,
