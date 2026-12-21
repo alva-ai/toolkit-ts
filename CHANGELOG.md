@@ -2,7 +2,7 @@
 
 Releases before 1.0.0 are listed under the repository's tags.
 
-## Unreleased
+## 1.8.0 (2026-12-21)
 
 ### Added
 
