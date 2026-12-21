@@ -191,6 +191,7 @@ export { XResource } from './resources/x.js';
 export type { TradeOptions } from './resources/trading.js';
 export {
   selectTradingKey,
+  tradingKeyRestId,
   TradingKeysResource,
   type TradingDirection,
   type TradingHolder,

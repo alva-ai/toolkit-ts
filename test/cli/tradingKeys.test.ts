@@ -3,6 +3,7 @@ import { AlvaClient } from '../../src/client.js';
 import { dispatchCli } from '../../src/cli/dispatch.js';
 import { dispatch as dispatchEmbedded } from '../../src/cli/embeddedDispatch.js';
 import { AlvaError, alvaErrorOutput, CliUsageError } from '../../src/error.js';
+import { tradingKeyRestId } from '../../src/resources/tradingKeys.js';
 import { fakeV2, problem } from '../fakeV2.js';
 import { page } from '../marketV2.js';
 import {
@@ -748,6 +749,60 @@ describe('alva trading keys describe', () => {
       await expect(
         dispatch(client(), ['trading', 'keys', 'describe', '--key-id', KEY])
       ).resolves.toEqual(withHoldings);
+    }
+  );
+});
+
+describe("a RequestTradingKey card's tk_ key id", () => {
+  // nodeid.Encode("TradingKey", ALXD_KEY) in alva-gateway pkg/v2/nodeid (Go).
+  const ALXD_KEY = 'tk_aaaqeayeaudaocajbifqydiob4';
+  const REST_KEY =
+    'trading_key_004eq8ttzc5gp2wb5c5wparbnchgpyrv1d9h6jskhf5j6jvv26g';
+
+  it('is the REST ID the gateway encodes; any other ID is kept as is', () => {
+    expect(tradingKeyRestId(ALXD_KEY)).toBe(REST_KEY);
+    expect(tradingKeyRestId(REST_KEY)).toBe(REST_KEY);
+    expect(tradingKeyRestId(KEY)).toBe(KEY);
+  });
+
+  it.each(dispatchers)(
+    '%s: describe and place send it as the REST ID and print that ID',
+    async (_, dispatch) => {
+      const placed = tradingOrder({ keyId: REST_KEY });
+      const f = fake({
+        [`GET /me/trading-keys/${REST_KEY}`]: () => description(),
+        [`POST /me/trading-keys/${REST_KEY}/orders`]: () => placed,
+      });
+
+      await expect(
+        dispatch(client(), [
+          'trading',
+          'keys',
+          'describe',
+          '--key-id',
+          ALXD_KEY,
+        ])
+      ).resolves.toEqual(description());
+      await expect(
+        dispatch(client(), [
+          'trading',
+          'keys',
+          'orders',
+          'place',
+          '--key-id',
+          ALXD_KEY,
+          '--account-id',
+          TRADING_ACCOUNT,
+          '--order',
+          ORDER,
+          '--idempotency-key',
+          'decision-1',
+        ])
+      ).resolves.toEqual({ ...placed, keyId: REST_KEY });
+      expect(f.calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+        `GET /me/trading-keys/${REST_KEY}`,
+        `POST /me/trading-keys/${REST_KEY}/orders`,
+      ]);
     }
   );
 });

@@ -11,9 +11,10 @@ import {
   type Schema,
   type V2Query,
 } from '../platformApi.js';
-import type {
-  TradingOrderRequest,
-  TradingTypedOrder,
+import {
+  tradingKeyRestId,
+  type TradingOrderRequest,
+  type TradingTypedOrder,
 } from '../resources/tradingKeys.js';
 import { allPages } from './pages.js';
 import { parseTickers, resolveTickers } from './watchlist.js';
@@ -1802,7 +1803,9 @@ Trading keys (hosted trading in alxd):
   keys orders get           One order of the key
   keys orders cancel        Cancel one of the key's orders (--key-id required)
 
-  --key-id <id>             The key. Required by place and cancel: take
+  --key-id <id>             The key: its ID (trading_key_0…), or alxd's tk_…
+                            id (RequestTradingKey's key_id), which is sent
+                            as its ID. Required by place and cancel: take
                             keyId from 'keys describe' (key.id), save it with
                             the idempotency key before placing, and pass both
                             on every retry. alxd dedupes an order per key, so
@@ -3660,8 +3663,10 @@ async function dispatchTradingKeys(
   }
   const command = ['trading', 'keys', ...path].join(' ');
   const keys = client.trading.keys;
+  const keyIdFlag = optionalIdFlag(flags, 'key-id', command);
   const selection = {
-    keyId: optionalIdFlag(flags, 'key-id', command),
+    // RequestTradingKey's card carries alxd's tk_ id; the routes take the REST ID.
+    keyId: keyIdFlag === undefined ? undefined : tradingKeyRestId(keyIdFlag),
     accountId: optionalIdFlag(flags, 'account-id', command),
   };
   const order = (): TradingOrderRequest => ({

@@ -217,6 +217,35 @@ function explanation(
   }
 }
 
+const CROCKFORD_BASE32 = '0123456789abcdefghjkmnpqrstvwxyz';
+
+/**
+ * The /api/v2 ID of a trading key. The REST routes take TradingKey Node IDs
+ * (`trading_key_0…`), while alxd's own key id (`tk_…`) is what
+ * RequestTradingKey's card carries as `key_id`. An alxd id is encoded as
+ * the gateway encodes it (alva-gateway pkg/v2/nodeid: "trading_key_0", then
+ * the tuple tag 1, the uvarint length and the UTF-8 bytes, in lower-case
+ * Crockford base32 without padding). Any other value is returned as it is.
+ */
+export function tradingKeyRestId(keyId: string): string {
+  const id = keyId.trim();
+  if (!/^tk_[A-Za-z0-9]{1,61}$/.test(id)) return keyId;
+  const bytes = [1, id.length, ...new TextEncoder().encode(id)]; // length < 128: one uvarint byte
+  let bits = 0;
+  let value = 0;
+  let out = '';
+  for (const byte of bytes) {
+    value = ((value << 8) | byte) & 0xffff;
+    bits += 8;
+    while (bits >= 5) {
+      out += CROCKFORD_BASE32[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+  }
+  if (bits > 0) out += CROCKFORD_BASE32[(value << (5 - bits)) & 31];
+  return `trading_key_0${out}`;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

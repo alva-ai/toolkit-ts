@@ -16,7 +16,10 @@ and the agent guide and CLI help carry the conversation flow.
   trade. The sandbox ships only the package's `dist`, so the agent learns
   the flow from `alva trading keys --help` and the error messages, not from
   this repository's docs.
-- Approvals reuse the sandbox's `RequestTradingKey` card (revised D7).
+- Approvals reuse the sandbox's `RequestTradingKey` card (revised D7). Its
+  `key_id` is alxd's `tk_…`, but the REST routes take TradingKey Node IDs
+  (`trading_key_0…`), so `describe --key-id <key_id>` would be refused as
+  "want a TradingKey id".
 - v2 keys can manage existing holdings (`holdings`), and `describe` should
   show them once alxd and the gateway serve them.
 
@@ -55,6 +58,11 @@ and the agent guide and CLI help carry the conversation flow.
   `TradingKeyDescription.key` and `TradingKeyList.items`. The CLI already
   passes the JSON through, so `describe` and `list` show holdings once the
   API returns them.
+- **`--key-id` takes alxd's `tk_…` id.** The id is sent as its REST ID,
+  encoded as the gateway's `pkg/v2/nodeid` does, and outputs and
+  `details.keyId` carry the REST ID (`tradingKeyRestId`, exported). Any
+  other value is sent as before. This is a separate commit, so it can be
+  dropped if the card gives the agent the REST ID instead.
 - **Dropped:** `alva trading keys request`, the approval-link generator from
   the first version of this PR. The revised D7 removed it in favor of the
   `RequestTradingKey` card.
@@ -75,6 +83,10 @@ The tests:
   check the new refusal messages.
 - `describe` shows `holdings` through both the terminal and the embedded
   dispatcher.
+- `tradingKeyRestId` matches the gateway's own Go encoder: `nodeid.Encode`
+  run on `tk_aaaqeayeaudaocajbifqydiob4` produces the expected value. With
+  a `tk_` `--key-id`, `describe` and `orders place` send and print the REST
+  ID, in both dispatchers.
 - `alva trading keys --help` contains the conversation flow.
 
 Falsifiability: each key line was reverted and the matching tests were
@@ -82,6 +94,8 @@ re-run.
 
 | Behavior                      | Mutation                                    | Result       |
 | ----------------------------- | ------------------------------------------- | ------------ |
+| `tk_` sent as the REST ID     | `--key-id` sent as given                    | 2 tests fail |
+| REST ID encoding              | Crockford alphabet swapped for RFC 4648     | 3 tests fail |
 | Conversation flow in the help | the RequestTradingKey step removed          | 1 test fails |
 | Conversation refusal messages | `TRADING_NOT_ALLOWED` text reverted to main | 7 tests fail |
 

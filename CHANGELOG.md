@@ -12,6 +12,9 @@ Releases before 1.0.0 are listed under the repository's tags.
 
 ### Changed
 
+- `alva trading keys ... --key-id` also takes alxd's `tk_…` key id (the
+  `key_id` of the sandbox's `RequestTradingKey` card) and sends it as the
+  key's /api/v2 ID; `tradingKeyRestId` does the same in the SDK.
 - Trading keys work in the user's own conversations too (an Alva channel,
   an IM direct chat, in their own sandbox), not only in scheduled tasks:
   `TRADING_KEY_NOT_FOUND`, `TRADING_NOT_ALLOWED` and key-selection messages,
