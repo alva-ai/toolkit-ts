@@ -640,7 +640,7 @@ alva trading-pairs search --symbol <ticker> [--market <market>] [--instrument-ty
 alva trading-pairs resolve --pair <trading-pair> [--json]
 alva trading-pairs resolve --symbol <ticker> [--market <market>] [--instrument-type <type>] [--underlying-type <type>] [--quote <quote>] [--json]
 alva trading <accounts|portfolio|orders|subscriptions|equity-history|risk-rules|subscribe|unsubscribe|execute|update-risk-rules>
-alva trading keys <list|describe> [--key-id <id>] [--account-id <TradingAccount ID>]   # in a scheduled task
+alva trading keys <list|describe> [--key-id <id>] [--account-id <TradingAccount ID>]   # in a scheduled task or the user's own conversation
 alva trading keys orders preview --account-id <TradingAccount ID> (--order <json> | --order-file <path>) [--key-id <id>]
 alva trading keys orders place --key-id <id> --account-id <TradingAccount ID> (--order <json> | --order-file <path>) --idempotency-key <key>
 alva trading keys orders <list|get> [--limit <1-500>] [--order-id <id>] [--key-id <id>]
@@ -731,15 +731,21 @@ terminal CLI and the embedded agent use the same `alva markets watchlist ...`
 and `alva people ...` paths; the embedded agent needs a Toolkit Dispatch
 artifact that includes these commands.
 
-### Trading with a trading key (scheduled tasks)
+### Trading with a trading key
 
-An Alva agent running in a scheduled task can trade with a trading key: what
-the user authorized with a passkey for that task in the Alva web app (its
-accounts, instruments, direction, funding and expiry). Orders go to alxd,
-Alva's secure trading zone, which holds the exchange credentials and checks
-every order against the key; the gateway only authenticates the run and
-forwards. Only a scheduled task that runs as its owner can trade: other runs
-and run-as tasks are refused with `TRADING_NOT_ALLOWED`.
+An Alva agent can trade with a trading key: what the user authorized with a
+passkey in the Alva web app or App (its accounts, instruments, direction,
+cash, the holdings it manages, and expiry), for a scheduled task or for
+"your Alva Agent". Orders go to alxd, Alva's secure trading zone, which
+holds the exchange credentials and checks every order against the key; the
+gateway only authenticates the run and forwards. A scheduled task that runs
+as its owner and the user's own conversations (an Alva channel, an IM direct
+chat) in their own sandbox can trade; group chats, other runs and run-as
+tasks are refused with `TRADING_NOT_ALLOWED`. In a conversation, when no key
+covers the plan, the agent asks the user to sign one with the sandbox's
+`RequestTradingKey` card. The agent guide is
+[docs/agent-trading-keys.md](docs/agent-trading-keys.md), and the same flow
+is in `alva trading keys --help`.
 
 ```sh
 alva trading keys list

@@ -3,6 +3,7 @@ import { AlvaClient } from '../../src/client.js';
 import { dispatchCli } from '../../src/cli/dispatch.js';
 import { dispatch as dispatchEmbedded } from '../../src/cli/embeddedDispatch.js';
 import { AlvaError, alvaErrorOutput, CliUsageError } from '../../src/error.js';
+import { tradingKeyRestId } from '../../src/resources/tradingKeys.js';
 import { fakeV2, problem } from '../fakeV2.js';
 import { page } from '../marketV2.js';
 import {
@@ -625,7 +626,7 @@ describe('alva trading keys', () => {
     ).rejects.toMatchObject({
       reason: 'TRADING_NOT_ALLOWED',
       message: expect.stringMatching(
-        /Only a scheduled task running as its owner can trade.*not a scheduled task running as its owner/
+        /Only a scheduled task running as its owner, or the user's own conversation .* can trade; this run cannot \(the run is not a scheduled task running as its owner\)/
       ),
     });
     await expect(
@@ -725,5 +726,166 @@ describe('alva trading keys', () => {
         /derive it from the decision|task, date, pair, side\)/i
       );
     }
+  });
+});
+
+describe('alva trading keys describe', () => {
+  it.each(dispatchers)(
+    '%s: shows the holdings the key manages when the API returns them',
+    async (_, dispatch) => {
+      const holdings = [
+        {
+          accountId: TRADING_ACCOUNT,
+          pair: 'OKX_SPOT_BTC_USDT',
+          quantity: '0.5',
+        },
+      ];
+      const withHoldings = {
+        ...description(),
+        key: { ...tradingKey(), holdings },
+      };
+      fake({ [`GET /me/trading-keys/${KEY}`]: () => withHoldings });
+
+      await expect(
+        dispatch(client(), ['trading', 'keys', 'describe', '--key-id', KEY])
+      ).resolves.toEqual(withHoldings);
+    }
+  );
+});
+
+describe("a RequestTradingKey card's tk_ key id", () => {
+  // nodeid.Encode("TradingKey", ALXD_KEY) in alva-gateway pkg/v2/nodeid (Go).
+  const ALXD_KEY = 'tk_aaaqeayeaudaocajbifqydiob4';
+  const REST_KEY =
+    'trading_key_004eq8ttzc5gp2wb5c5wparbnchgpyrv1d9h6jskhf5j6jvv26g';
+
+  it('is the REST ID the gateway encodes; any other ID is kept as is', () => {
+    expect(tradingKeyRestId(ALXD_KEY)).toBe(REST_KEY);
+    expect(tradingKeyRestId(REST_KEY)).toBe(REST_KEY);
+    expect(tradingKeyRestId(KEY)).toBe(KEY);
+  });
+
+  it.each(dispatchers)(
+    '%s: describe and place send it as the REST ID and print that ID',
+    async (_, dispatch) => {
+      const placed = tradingOrder({ keyId: REST_KEY });
+      const f = fake({
+        [`GET /me/trading-keys/${REST_KEY}`]: () => description(),
+        [`POST /me/trading-keys/${REST_KEY}/orders`]: () => placed,
+      });
+
+      await expect(
+        dispatch(client(), [
+          'trading',
+          'keys',
+          'describe',
+          '--key-id',
+          ALXD_KEY,
+        ])
+      ).resolves.toEqual(description());
+      await expect(
+        dispatch(client(), [
+          'trading',
+          'keys',
+          'orders',
+          'place',
+          '--key-id',
+          ALXD_KEY,
+          '--account-id',
+          TRADING_ACCOUNT,
+          '--order',
+          ORDER,
+          '--idempotency-key',
+          'decision-1',
+        ])
+      ).resolves.toEqual({ ...placed, keyId: REST_KEY });
+      expect(f.calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+        `GET /me/trading-keys/${REST_KEY}`,
+        `POST /me/trading-keys/${REST_KEY}/orders`,
+      ]);
+    }
+  );
+});
+
+describe('alva trading keys --help', () => {
+  it('carries the conversation flow, which the sandbox agent reads instead of the docs', async () => {
+    const help = (await dispatchCli(client(), [
+      'trading',
+      'keys',
+      '--help',
+    ])) as { text: string };
+    const text = help.text.replace(/\s+/g, ' ');
+    expect(text).toContain(
+      "the user's own conversations (an Alva channel, an IM direct chat)"
+    );
+    expect(text).toContain("'keys orders preview' every leg");
+    expect(text).toContain('place sells first, then buys');
+    expect(text).toContain(
+      'call RequestTradingKey for "your Alva Agent" with exactly the plan\'s accounts, cash (the buys) and holdings (the sells), and a short expiry'
+    );
+    expect(text).toContain(
+      "The user's next message resumes. Before any preview or place, 'keys describe --key-id <key_id the card gave>' must show the key"
+    );
+    expect(text).toContain('The passkey signature is the only confirmation');
+    expect(text).toContain('Group chats cannot trade');
+  });
+});
+
+describe('an unsigned RequestTradingKey card', () => {
+  // RequestTradingKey makes a new key on every call: asking again for an
+  // unsigned, unexpired card shows a second card, and two signed cards are
+  // two keys (twice the cash and holdings).
+  function guidesSafely(text: string, where: string): void {
+    const flat = text.replace(/\s+/g, ' ');
+    expect(flat, where).not.toMatch(/ask (the user )?again (for|to sign)/i);
+    expect(flat, where).not.toMatch(/same key \(?(with )?RequestTradingKey/i);
+    for (const again of flat.match(/RequestTradingKey again[^.;]*/g) ?? []) {
+      expect(again, where).toContain("only after that card's key expired");
+    }
+  }
+
+  it('is reminded, never requested again before its key expired: help and refusals', async () => {
+    const help = (
+      (await dispatchCli(client(), ['trading', 'keys', '--help'])) as {
+        text: string;
+      }
+    ).text;
+    fake({
+      [`GET /me/trading-keys/${KEY}`]: () =>
+        problem(404, 'NOT_FOUND', {
+          reason: 'TRADING_KEY_NOT_FOUND',
+          detail: 'no live key',
+        }),
+      'GET /me/trading-keys': () => page([]),
+    });
+    const notFound = await dispatchCli(client(), [
+      'trading',
+      'keys',
+      'describe',
+      '--key-id',
+      KEY,
+    ]).catch((e: Error) => e.message);
+    const none = await dispatchCli(client(), [
+      'trading',
+      'keys',
+      'describe',
+    ]).catch((e: Error) => e.message);
+
+    for (const [where, text] of [
+      ['help', help],
+      ['TRADING_KEY_NOT_FOUND', String(notFound)],
+    ] as const) {
+      expect(text.replace(/\s+/g, ' '), where).toContain(
+        'remind the user to sign the card already shown'
+      );
+      expect(text.replace(/\s+/g, ' '), where).toContain(
+        "RequestTradingKey again only after that card's key expired"
+      );
+      guidesSafely(text, where);
+    }
+    expect(String(none)).toContain(
+      'if a RequestTradingKey card you showed is still unsigned and unexpired, remind the user to sign it'
+    );
+    guidesSafely(String(none), 'no key');
   });
 });

@@ -516,7 +516,8 @@ trade; run-as tasks and other runs get TRADING_NOT_ALLOWED.
 
 Subcommands:
   list       The live keys this run holds
-  describe   What a key may trade: limits, availableUsd, each account's
+  describe   What a key may trade: limits, availableUsd, the holdings it
+             manages (key.holdings, once alxd serves them), each account's
              order fields and values (orders[].fields), and rules
   orders     preview|place|list|get|cancel
 
