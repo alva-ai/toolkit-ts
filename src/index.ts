@@ -199,6 +199,7 @@ export {
   type TradingKey,
   type TradingKeyAccount,
   type TradingKeyDescription,
+  type TradingKeyHolding,
   type TradingKeyList,
   type TradingKeyPosition,
   type TradingKeySelection,

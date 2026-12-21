@@ -4,6 +4,22 @@ Releases before 1.0.0 are listed under the repository's tags.
 
 ## Unreleased
 
+### Added
+
+- `TradingKey.holdings` (`TradingKeyHolding`): the holdings a v2 key
+  manages, in `trading keys describe` and `list` once the gateway serves
+  them.
+
+### Changed
+
+- Trading keys work in the user's own conversations too (an Alva channel,
+  an IM direct chat, in their own sandbox), not only in scheduled tasks:
+  `TRADING_KEY_NOT_FOUND`, `TRADING_NOT_ALLOWED` and key-selection messages,
+  `alva trading keys --help` and `docs/agent-trading-keys.md` describe both,
+  with the conversation flow (preview every leg; otherwise
+  `RequestTradingKey`; next message: describe, preview, place, sells first)
+  (mono-meta `docs/changelogs/2026-12-20-conversational-trading.md`).
+
 ### Removed
 
 - `alva comments` (`create`, `pin`, `unpin`), `alva playbooks comments`

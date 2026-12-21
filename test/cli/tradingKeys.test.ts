@@ -625,7 +625,7 @@ describe('alva trading keys', () => {
     ).rejects.toMatchObject({
       reason: 'TRADING_NOT_ALLOWED',
       message: expect.stringMatching(
-        /Only a scheduled task running as its owner can trade.*not a scheduled task running as its owner/
+        /Only a scheduled task running as its owner, or the user's own conversation .* can trade; this run cannot \(the run is not a scheduled task running as its owner\)/
       ),
     });
     await expect(
@@ -725,5 +725,53 @@ describe('alva trading keys', () => {
         /derive it from the decision|task, date, pair, side\)/i
       );
     }
+  });
+});
+
+describe('alva trading keys describe', () => {
+  it.each(dispatchers)(
+    '%s: shows the holdings the key manages when the API returns them',
+    async (_, dispatch) => {
+      const holdings = [
+        {
+          accountId: TRADING_ACCOUNT,
+          pair: 'OKX_SPOT_BTC_USDT',
+          quantity: '0.5',
+        },
+      ];
+      const withHoldings = {
+        ...description(),
+        key: { ...tradingKey(), holdings },
+      };
+      fake({ [`GET /me/trading-keys/${KEY}`]: () => withHoldings });
+
+      await expect(
+        dispatch(client(), ['trading', 'keys', 'describe', '--key-id', KEY])
+      ).resolves.toEqual(withHoldings);
+    }
+  );
+});
+
+describe('alva trading keys --help', () => {
+  it('carries the conversation flow, which the sandbox agent reads instead of the docs', async () => {
+    const help = (await dispatchCli(client(), [
+      'trading',
+      'keys',
+      '--help',
+    ])) as { text: string };
+    const text = help.text.replace(/\s+/g, ' ');
+    expect(text).toContain(
+      "the user's own conversations (an Alva channel, an IM direct chat)"
+    );
+    expect(text).toContain("'keys orders preview' every leg");
+    expect(text).toContain('place sells first, then buys');
+    expect(text).toContain(
+      'call RequestTradingKey for "your Alva Agent" with exactly the plan\'s accounts, cash (the buys) and holdings (the sells), and a short expiry'
+    );
+    expect(text).toContain(
+      "The user's next message resumes. Before any preview or place, 'keys describe --key-id <key_id the card gave>' must show the key"
+    );
+    expect(text).toContain('The passkey signature is the only confirmation');
+    expect(text).toContain('Group chats cannot trade');
   });
 });

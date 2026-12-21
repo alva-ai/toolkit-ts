@@ -1679,7 +1679,8 @@ must keep their stored full pair symbol instead of being resolved again.`,
 Manage trading accounts, orders, subscriptions, and risk rules. Results are
 the /api/v2 shapes; the account flag of these subcommands takes the
 BrokerAccount ID 'alva trading accounts' lists (broker_account_0…). 'keys'
-trades in alxd with a key the user authorized for a scheduled task (below).
+trades in alxd with a key the user authorized with a passkey, in a scheduled
+task or in the user's own conversation (below).
 
 Subcommands:
   accounts             List the accounts that trade (not read-only; a page)
@@ -1760,16 +1761,41 @@ Examples:
   alva trading update-risk-rules --max-daily-orders-value 50 --max-daily-orders-enabled true
 
 Trading keys (hosted trading in alxd):
-  A key is what the user authorized with a passkey for one scheduled task:
-  its accounts, instruments, direction, funding and expiry. alxd enforces it
-  on every order. Only a scheduled task that runs as its owner can use one
-  (TRADING_NOT_ALLOWED otherwise; run-as tasks cannot trade). IDs are opaque
-  Node IDs; --account-id here takes the TradingAccount ID 'keys describe'
-  lists, not a BrokerAccount ID.
+  A key is what the user authorized with a passkey, for a scheduled task or
+  for "your Alva Agent": its accounts, instruments, direction, cash
+  (fundedUsd), the holdings it manages, and expiry. alxd enforces it on every
+  order. Only a scheduled task that runs as its owner, and the user's own
+  conversations (an Alva channel, an IM direct chat) in their own sandbox,
+  can use one; group chats and run-as tasks get TRADING_NOT_ALLOWED. IDs are
+  opaque Node IDs; --account-id here takes the TradingAccount ID 'keys
+  describe' lists, not a BrokerAccount ID.
+
+  In a conversation (the user asked to trade):
+  1. Read the portfolio and plan the legs (account, pair, side, quantity,
+     limit price), possibly across accounts.
+  2. 'keys list', then 'keys describe' each key covering a leg's account,
+     and 'keys orders preview' every leg on it. A preview places nothing;
+     alxd's admission is the only test of whether a key covers a leg.
+  3. Every leg passes: place sells first, then buys; read each back with
+     'keys orders get'; report.
+  4. Otherwise call RequestTradingKey for "your Alva Agent" with exactly the
+     plan's accounts, cash (the buys) and holdings (the sells), and a short
+     expiry, say the plan, and end the turn: place nothing.
+  5. The user's next message resumes. Before any preview or place, 'keys
+     describe --key-id <key_id the card gave>' must show the key;
+     TRADING_KEY_NOT_FOUND means not signed yet (place nothing; ask again
+     for the same key). Then preview every leg against the key as signed
+     (the user may have changed it), place sells first, then buys, report.
+  The passkey signature is the only confirmation: never ask for a typed yes,
+  and never claim an order before 'keys orders get' shows it. A failed leg
+  stops the legs after it (report what was placed and what was not); an
+  unclear result is retried with the same --key-id and --idempotency-key,
+  never a new one. Group chats cannot trade.
 
   keys list                 The live keys this run holds (a page)
-  keys describe             What a key may trade: limits, availableUsd, each
-                            account's order fields and values, and rules
+  keys describe             What a key may trade: limits, availableUsd, the
+                            holdings it manages, each account's order fields
+                            and values, and rules
   keys orders preview       Run an order through admission; nothing is placed
   keys orders place         Place an order (--key-id required)
   keys orders list          The key's recent orders, newest first
@@ -1820,10 +1846,12 @@ Trading keys (hosted trading in alxd):
   protojson (SIDE_BUY).
 
   Refusals (error.reason; the message says what to do for that command):
-  TRADING_KEY_NOT_FOUND, this run holds no such live key (ask the user to
-  authorize this task in the Alva web app or App); TRADING_NOT_ALLOWED, this
-  run may not trade; IDEMPOTENCY_KEY_REUSED, the --idempotency-key was used
-  for a different order (use a new key for a new or changed order).
+  TRADING_KEY_NOT_FOUND, this run holds no such live key (in a conversation:
+  not signed yet, ask again for the same key with RequestTradingKey; in a
+  scheduled task: ask the user to authorize it in the Alva web app or App);
+  TRADING_NOT_ALLOWED, this run may not trade; IDEMPOTENCY_KEY_REUSED, the
+  --idempotency-key was used for a different order (use a new key for a new
+  or changed order).
   ORDER_REFUSED by command: place, fix the order from describe and place it
   with a new --idempotency-key; preview, fix the order and preview again (do
   not place); cancel, read the order (orders get) and never place a new

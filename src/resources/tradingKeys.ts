@@ -3,11 +3,13 @@ import { AlvaError } from '../error.js';
 import { collectAll, v2Path, type Page, type Schema } from '../platformApi.js';
 
 // Hosted trading in alxd (the secure zone) with a trading key the user
-// authorized with a passkey for one scheduled task: the REST routes of
-// alva-ai/alxd#19 ("CLI（agent）：REST /api/v2"). The gateway authenticates
-// the run, derives the key's holder (cronjob.<id>) from the run's execution
-// token, and forwards to alxd, which enforces the key's limits on every
-// order. IDs are opaque /api/v2 Node IDs and times RFC 3339.
+// authorized with a passkey: the REST routes of alva-ai/alxd#19 ("CLI
+// （agent）：REST /api/v2"). The gateway authenticates the run, derives the
+// key's holder from the run's execution token (cronjob.<id> for a scheduled
+// task, sandbox for the user's own conversations in their own sandbox:
+// mono-meta docs/changelogs/2026-12-20-conversational-trading.md, D1), and
+// forwards to alxd, which enforces the key's limits on every order. IDs are
+// opaque /api/v2 Node IDs and times RFC 3339.
 //
 // The spellings are #19's ("资源写法和 GraphQL 一致"): keys, positions and
 // orders have the field names and UPPER-case enum values of GraphQL's
@@ -24,8 +26,26 @@ import { collectAll, v2Path, type Page, type Schema } from '../platformApi.js';
 // TradingTypedOrder, written from alxd's proto (alxd api/proto/alxd/v1/alxd.proto,
 // TypedOrder).
 
-/** A trading key this run holds: the fields of GraphQL's TradingKey, as /api/v2 writes them. */
-export type TradingKey = Schema<'TradingKey'>;
+/**
+ * A holding the user handed to a key when signing it (alxd key document v2
+ * `holdings`): the key's cumulative quantity of a pair in one account, which
+ * became the key's open position (it is in `positions` too, with what the key
+ * traded since). Spelled like TradingKeyPosition.
+ */
+export interface TradingKeyHolding {
+  accountId: string;
+  pair: string;
+  quantity: string | null;
+}
+
+/**
+ * A trading key this run holds: the fields of GraphQL's TradingKey, as
+ * /api/v2 writes them. `holdings` is there once the gateway serves it (v2
+ * keys; mono-meta docs/changelogs/2026-12-20-conversational-trading.md, D4).
+ */
+export type TradingKey = Schema<'TradingKey'> & {
+  holdings?: TradingKeyHolding[];
+};
 /** A pair and its decimal quantity. */
 export type TradingPairQuantity = Schema<'PairQuantity'>;
 /** An instrument kind a key may trade (GraphQL's TradingInstrumentKind). */
@@ -39,13 +59,18 @@ export type TradingHolder = Schema<'TradingHolder'>;
 /** What a key holds in one pair of one account (GraphQL's TradingKeyPosition). */
 export type TradingKeyPosition = Schema<'TradingKeyPosition'>;
 /** The live keys this run holds: one page (`nextPageToken` is always empty). */
-export type TradingKeyList = Schema<'TradingKeyList'>;
+export type TradingKeyList = Omit<Schema<'TradingKeyList'>, 'items'> & {
+  items: TradingKey[];
+};
 /**
  * What a key may trade (alxd's DescribeTradingKeyResponse): its limits,
  * the USD available now, and for each of its accounts the typed orders alxd
  * accepts there, with the fields and values its policy leaves.
  */
-export type TradingKeyDescription = Schema<'TradingKeyDescription'>;
+export type TradingKeyDescription = Omit<
+  Schema<'TradingKeyDescription'>,
+  'key'
+> & { key: TradingKey };
 /** One account of a key and the orders alxd accepts on it. */
 export type TradingKeyAccount = Schema<'TradingKeyAccount'>;
 /**
@@ -164,9 +189,9 @@ function explanation(
     call.op === 'cancel' ? afterFailedCancel(call.keyId, call.orderId) : '';
   switch (reason) {
     case 'TRADING_KEY_NOT_FOUND':
-      return `This run holds no such live trading key (${detail}). The user has not authorized this scheduled task to trade, or the key was revoked or expired: ask the user to authorize this task in the Alva web app or App, then run it again.${cancel}`;
+      return `This run holds no such live trading key (${detail}): the user has not signed it yet, or it was revoked or expired. Place nothing with it. In a conversation, ask the user again to sign that same key (RequestTradingKey) and wait for them to sign; in a scheduled task, ask the user to authorize this task in the Alva web app or App, then run it again.${cancel}`;
     case 'TRADING_NOT_ALLOWED':
-      return `Only a scheduled task running as its owner can trade; this run cannot (${detail}). It is not a scheduled-task run, or the task runs as another account (run-as). Retrying does not help: tell the user.${cancel}`;
+      return `Only a scheduled task running as its owner, or the user's own conversation with Alva (an Alva channel or an IM direct chat) in their own sandbox, can trade; this run cannot (${detail}). Group chats, run-as tasks and runs another account pays for cannot trade. Retrying does not help: tell the user.${cancel}`;
     case 'ORDER_REFUSED':
       switch (call.op) {
         case 'place':
@@ -323,7 +348,7 @@ export function selectTradingKey(
   if (keys.length === 0) {
     throw new AlvaError(
       'NOT_FOUND',
-      'This run holds no live trading key. The user has not authorized this scheduled task to trade, or its key was revoked or expired: ask the user to authorize this task in the Alva web app or App, then run it again.',
+      'This run holds no live trading key: the user has not signed one for it, or its key was revoked or expired. In a conversation, ask the user to sign a key for the plan with RequestTradingKey; in a scheduled task, ask the user to authorize this task in the Alva web app or App, then run it again.',
       404,
       { candidates: [] },
       { reason: 'TRADING_KEY_NOT_FOUND' }
@@ -344,7 +369,7 @@ export function selectTradingKey(
   if (covering.length === 0) {
     throw new AlvaError(
       'NOT_FOUND',
-      `None of this run's ${keys.length} trading keys covers account ${accountId}: ${candidateText(keys)}. Use an account a key covers, or ask the user to authorize this task for that account.`,
+      `None of this run's ${keys.length} trading keys covers account ${accountId}: ${candidateText(keys)}. Use an account a key covers, or ask the user to authorize a key covering it (in a conversation, with RequestTradingKey; for a scheduled task, in the Alva web app or App).`,
       404,
       { candidates: all }
     );
@@ -358,9 +383,10 @@ export function selectTradingKey(
 }
 
 /**
- * Trading with a key the user authorized for this scheduled task
- * (alva-ai/alxd#19). Only a scheduled task running as its owner can use
- * these: any other caller is refused with TRADING_NOT_ALLOWED. alxd checks
+ * Trading with a key the user authorized with a passkey (alva-ai/alxd#19).
+ * Only a scheduled task running as its owner, and the user's own
+ * conversations in their own sandbox, can use these: any other caller (a
+ * group chat, a run-as task) is refused with TRADING_NOT_ALLOWED. alxd checks
  * every order against the key's accounts, instruments, direction, funding
  * and expiry; describe() says what the key may trade. Errors with reason
  * TRADING_KEY_NOT_FOUND (404), TRADING_NOT_ALLOWED (403), ORDER_REFUSED (409)

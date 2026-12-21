@@ -275,7 +275,7 @@ describe('trading-key refusals say what to do for the call that failed', () => {
         /no such live trading key.*authorize this task in the Alva web app or App/
       );
       expect((await refused(call, 'TRADING_NOT_ALLOWED')).message).toMatch(
-        /Only a scheduled task running as its owner can trade.*run-as/
+        /Only a scheduled task running as its owner, or the user's own conversation .* can trade.*Group chats, run-as tasks/
       );
     }
   );
