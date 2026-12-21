@@ -830,3 +830,62 @@ describe('alva trading keys --help', () => {
     expect(text).toContain('Group chats cannot trade');
   });
 });
+
+describe('an unsigned RequestTradingKey card', () => {
+  // RequestTradingKey makes a new key on every call: asking again for an
+  // unsigned, unexpired card shows a second card, and two signed cards are
+  // two keys (twice the cash and holdings).
+  function guidesSafely(text: string, where: string): void {
+    const flat = text.replace(/\s+/g, ' ');
+    expect(flat, where).not.toMatch(/ask (the user )?again (for|to sign)/i);
+    expect(flat, where).not.toMatch(/same key \(?(with )?RequestTradingKey/i);
+    for (const again of flat.match(/RequestTradingKey again[^.;]*/g) ?? []) {
+      expect(again, where).toContain("only after that card's key expired");
+    }
+  }
+
+  it('is reminded, never requested again before its key expired: help and refusals', async () => {
+    const help = (
+      (await dispatchCli(client(), ['trading', 'keys', '--help'])) as {
+        text: string;
+      }
+    ).text;
+    fake({
+      [`GET /me/trading-keys/${KEY}`]: () =>
+        problem(404, 'NOT_FOUND', {
+          reason: 'TRADING_KEY_NOT_FOUND',
+          detail: 'no live key',
+        }),
+      'GET /me/trading-keys': () => page([]),
+    });
+    const notFound = await dispatchCli(client(), [
+      'trading',
+      'keys',
+      'describe',
+      '--key-id',
+      KEY,
+    ]).catch((e: Error) => e.message);
+    const none = await dispatchCli(client(), [
+      'trading',
+      'keys',
+      'describe',
+    ]).catch((e: Error) => e.message);
+
+    for (const [where, text] of [
+      ['help', help],
+      ['TRADING_KEY_NOT_FOUND', String(notFound)],
+    ] as const) {
+      expect(text.replace(/\s+/g, ' '), where).toContain(
+        'remind the user to sign the card already shown'
+      );
+      expect(text.replace(/\s+/g, ' '), where).toContain(
+        "RequestTradingKey again only after that card's key expired"
+      );
+      guidesSafely(text, where);
+    }
+    expect(String(none)).toContain(
+      'if a RequestTradingKey card you showed is still unsigned and unexpired, remind the user to sign it'
+    );
+    guidesSafely(String(none), 'no key');
+  });
+});

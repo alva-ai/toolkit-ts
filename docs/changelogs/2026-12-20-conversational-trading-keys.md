@@ -37,9 +37,12 @@ and the agent guide and CLI help carry the conversation flow.
      turn without placing anything.
   5. The user's next message resumes. Before any preview or placement,
      `describe --key-id <key_id>` must show the key. `TRADING_KEY_NOT_FOUND`
-     means it is not signed yet: place nothing and ask again for the same
-     key. Then preview against the key as signed, place sells first, then
-     buys, and report.
+     means it is not signed yet: place nothing and remind the user to sign
+     the card already shown. `RequestTradingKey` makes a new key on every
+     call, so it is called again only after that card's key expired (or for
+     a different plan); otherwise two signed cards would be two keys. Then
+     preview against the key as signed, place sells first, then buys, and
+     report.
 
   The help and guide also say:
   - The passkey signature is the only confirmation. Never claim an order
@@ -74,7 +77,7 @@ and the agent guide and CLI help carry the conversation flow.
 | `npm run lint`         | ok                               |
 | `npm run format:check` | ok                               |
 | `npm run typecheck`    | ok                               |
-| `npm test`             | 83 files; 1551 passed, 2 skipped |
+| `npm test`             | 83 files; 1552 passed, 2 skipped |
 | `npm run build`        | ok                               |
 
 The tests:
@@ -88,16 +91,26 @@ The tests:
   a `tk_` `--key-id`, `describe` and `orders place` send and print the REST
   ID, in both dispatchers.
 - `alva trading keys --help` contains the conversation flow.
+- An unsigned card is never requested again before its key expired: the
+  help, the `TRADING_KEY_NOT_FOUND` explanation and the no-key selection
+  message say to remind the user to sign the card already shown, and every
+  "RequestTradingKey again" is limited to "only after that card's key
+  expired" (`RequestTradingKey` makes a new key on every call, so a second
+  signed card would be a second key).
 
 Falsifiability: each key line was reverted and the matching tests were
 re-run.
 
-| Behavior                      | Mutation                                    | Result       |
-| ----------------------------- | ------------------------------------------- | ------------ |
-| `tk_` sent as the REST ID     | `--key-id` sent as given                    | 2 tests fail |
-| REST ID encoding              | Crockford alphabet swapped for RFC 4648     | 3 tests fail |
-| Conversation flow in the help | the RequestTradingKey step removed          | 1 test fails |
-| Conversation refusal messages | `TRADING_NOT_ALLOWED` text reverted to main | 7 tests fail |
+| Behavior                      | Mutation                                                                    | Result       |
+| ----------------------------- | --------------------------------------------------------------------------- | ------------ |
+| `tk_` sent as the REST ID     | `--key-id` sent as given                                                    | 2 tests fail |
+| REST ID encoding              | Crockford alphabet swapped for RFC 4648                                     | 3 tests fail |
+| Conversation flow in the help | the RequestTradingKey step removed                                          | 1 test fails |
+| Conversation refusal messages | `TRADING_NOT_ALLOWED` text reverted to main                                 | 7 tests fail |
+| Unsigned card                 | help says "ask again for the same key"                                      | 1 test fails |
+| Unsigned card                 | refusal says "ask the user again to sign that same key (RequestTradingKey)" | 1 test fails |
+| Unsigned card                 | refusal says "call RequestTradingKey again now"                             | 1 test fails |
+| Unsigned card                 | no-key message drops the reminder                                           | 1 test fails |
 
 `describe` showing holdings is a passthrough: the CLI prints the API's JSON
 as it is. Its test pins that contract, but there is no line to revert.

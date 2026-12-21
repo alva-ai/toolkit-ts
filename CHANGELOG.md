@@ -20,7 +20,8 @@ Releases before 1.0.0 are listed under the repository's tags.
   `TRADING_KEY_NOT_FOUND`, `TRADING_NOT_ALLOWED` and key-selection messages,
   `alva trading keys --help` and `docs/agent-trading-keys.md` describe both,
   with the conversation flow (preview every leg; otherwise
-  `RequestTradingKey`; next message: describe, preview, place, sells first)
+  `RequestTradingKey`; next message: describe, preview, place, sells first;
+  an unsigned card is reminded, not requested again, until its key expired)
   (mono-meta `docs/changelogs/2026-12-20-conversational-trading.md`).
 
 ### Removed

@@ -78,9 +78,12 @@ confirmation.)
 
 6. Before any preview or placement, run `alva trading keys describe
 --key-id <key_id>` for the key the card asked for. If it is refused with
-   `TRADING_KEY_NOT_FOUND`, the key is not signed yet: place nothing, and
-   ask again for the **same key** (do not request a new one). Request a new
-   key only when the card's request expired: plan again first.
+   `TRADING_KEY_NOT_FOUND`, the key is not signed yet: place nothing and
+   **remind the user to sign the card already shown**. `RequestTradingKey`
+   makes a new key on every call, so a second call shows a second card, and
+   if the user signs both there are two keys (twice the cash and holdings).
+   Call `RequestTradingKey` again only after that card's key expired, or
+   when the user asks for a different plan: plan again first.
 7. The key exists: read it as signed (the user may have changed what was
    proposed), preview every leg with `--key-id`, place sells first, then
    buys, read each order back with `orders get`, and report.
@@ -91,8 +94,10 @@ report each order's `status` as it reads (`OPEN`, `PARTIALLY_FILLED`,
 
 ### When something goes wrong
 
-- **Not signed, or signed late (F1).** No key: place nothing and ask again
-  for the same key. The request expired: plan again and request a new key.
+- **Not signed, or signed late (F1).** No key: place nothing and remind the
+  user to sign the card already shown; never call `RequestTradingKey` again
+  for an unsigned card that has not expired. The card's key expired: plan
+  again and request a new key.
 - **The user changed the form (F2).** Act on the key as signed. A leg whose
   preview is refused is not placed; say which and why.
 - **A leg fails (F3).** Legs run sells first, then buys. When a leg's
@@ -280,15 +285,15 @@ again with the flag fixed.
 
 ## Refusals
 
-| `error.reason` (status)                     | Meaning                                                                                                         | What to do                                                                                                                    |
-| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `TRADING_KEY_NOT_FOUND` (404)               | This run holds no such live key: not signed yet, revoked, expired, or another holder's.                         | Place nothing. Conversation: ask again for the same key. Scheduled task: ask the user to authorize it in the web app.         |
-| `TRADING_NOT_ALLOWED` (403)                 | This run may not trade: a group chat, a run-as task, a run another account pays for, or a run started by a run. | Stop; retrying does not help. Tell the user where trading works (above).                                                      |
-| `ORDER_REFUSED` (409) on `orders place`     | alxd refused the order: outside the key's instruments, direction, funding or expiry, or against a rule.         | Fix the order from `describe`, preview it, and place it with a new idempotency key. Do not loop retrying.                     |
-| `ORDER_REFUSED` (409) on `orders preview`   | alxd would refuse the order. Nothing was placed.                                                                | Fix the order from `describe` and preview again. Do not place.                                                                |
-| `ORDER_REFUSED` (409) on `orders cancel`    | alxd refused the cancel.                                                                                        | Read the order (`orders get`): it may still be open, or already filled. Never place a new order to replace it.                |
-| `IDEMPOTENCY_KEY_REUSED` (422) on placement | The idempotency key was already used for a different order.                                                     | If you meant to retry, send the same order unchanged with that key and `--key-id`. For a new or changed order, use a new key. |
-| `IDEMPOTENCY_KEY_REUSED` (422) on cancel    | The idempotency key was already used for a different request.                                                   | Cancel with a new key (cancelling twice never takes effect twice), and read the order. Never place a new order.               |
+| `error.reason` (status)                     | Meaning                                                                                                         | What to do                                                                                                                                                                     |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `TRADING_KEY_NOT_FOUND` (404)               | This run holds no such live key: not signed yet, revoked, expired, or another holder's.                         | Place nothing. Conversation: remind the user to sign the card already shown; request again only after it expired. Scheduled task: ask the user to authorize it in the web app. |
+| `TRADING_NOT_ALLOWED` (403)                 | This run may not trade: a group chat, a run-as task, a run another account pays for, or a run started by a run. | Stop; retrying does not help. Tell the user where trading works (above).                                                                                                       |
+| `ORDER_REFUSED` (409) on `orders place`     | alxd refused the order: outside the key's instruments, direction, funding or expiry, or against a rule.         | Fix the order from `describe`, preview it, and place it with a new idempotency key. Do not loop retrying.                                                                      |
+| `ORDER_REFUSED` (409) on `orders preview`   | alxd would refuse the order. Nothing was placed.                                                                | Fix the order from `describe` and preview again. Do not place.                                                                                                                 |
+| `ORDER_REFUSED` (409) on `orders cancel`    | alxd refused the cancel.                                                                                        | Read the order (`orders get`): it may still be open, or already filled. Never place a new order to replace it.                                                                 |
+| `IDEMPOTENCY_KEY_REUSED` (422) on placement | The idempotency key was already used for a different order.                                                     | If you meant to retry, send the same order unchanged with that key and `--key-id`. For a new or changed order, use a new key.                                                  |
+| `IDEMPOTENCY_KEY_REUSED` (422) on cancel    | The idempotency key was already used for a different request.                                                   | Cancel with a new key (cancelling twice never takes effect twice), and read the order. Never place a new order.                                                                |
 
 `ORDER_REFUSED` is 409 for alxd's `PermissionDenied` and `FailedPrecondition`
 (while alxd's `InvalidArgument` is a plain 400 without a reason).

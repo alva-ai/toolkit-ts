@@ -189,7 +189,7 @@ function explanation(
     call.op === 'cancel' ? afterFailedCancel(call.keyId, call.orderId) : '';
   switch (reason) {
     case 'TRADING_KEY_NOT_FOUND':
-      return `This run holds no such live trading key (${detail}): the user has not signed it yet, or it was revoked or expired. Place nothing with it. In a conversation, ask the user again to sign that same key (RequestTradingKey) and wait for them to sign; in a scheduled task, ask the user to authorize this task in the Alva web app or App, then run it again.${cancel}`;
+      return `This run holds no such live trading key (${detail}): the user has not signed it yet, or it was revoked or expired. Place nothing with it. In a conversation, when this is the key a RequestTradingKey card named, it is not signed yet: remind the user to sign the card already shown, and call RequestTradingKey again only after that card's key expired or the user asks for a different plan (every call makes a new key, and two signed cards would be two keys); in a scheduled task, ask the user to authorize this task in the Alva web app or App, then run it again.${cancel}`;
     case 'TRADING_NOT_ALLOWED':
       return `Only a scheduled task running as its owner, or the user's own conversation with Alva (an Alva channel or an IM direct chat) in their own sandbox, can trade; this run cannot (${detail}). Group chats, run-as tasks and runs another account pays for cannot trade. Retrying does not help: tell the user.${cancel}`;
     case 'ORDER_REFUSED':
@@ -377,7 +377,7 @@ export function selectTradingKey(
   if (keys.length === 0) {
     throw new AlvaError(
       'NOT_FOUND',
-      'This run holds no live trading key: the user has not signed one for it, or its key was revoked or expired. In a conversation, ask the user to sign a key for the plan with RequestTradingKey; in a scheduled task, ask the user to authorize this task in the Alva web app or App, then run it again.',
+      'This run holds no live trading key: the user has not signed one for it, or its key was revoked or expired. In a conversation, if a RequestTradingKey card you showed is still unsigned and unexpired, remind the user to sign it; otherwise ask for a key for the plan with RequestTradingKey; in a scheduled task, ask the user to authorize this task in the Alva web app or App, then run it again.',
       404,
       { candidates: [] },
       { reason: 'TRADING_KEY_NOT_FOUND' }
@@ -398,7 +398,7 @@ export function selectTradingKey(
   if (covering.length === 0) {
     throw new AlvaError(
       'NOT_FOUND',
-      `None of this run's ${keys.length} trading keys covers account ${accountId}: ${candidateText(keys)}. Use an account a key covers, or ask the user to authorize a key covering it (in a conversation, with RequestTradingKey; for a scheduled task, in the Alva web app or App).`,
+      `None of this run's ${keys.length} trading keys covers account ${accountId}: ${candidateText(keys)}. Use an account a key covers, or ask the user to authorize a key covering it (in a conversation, with RequestTradingKey, unless a card you showed for it is still unsigned and unexpired: then remind the user to sign that card; for a scheduled task, in the Alva web app or App).`,
       404,
       { candidates: all }
     );

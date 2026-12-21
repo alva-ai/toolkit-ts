@@ -1783,10 +1783,14 @@ Trading keys (hosted trading in alxd):
      plan's accounts, cash (the buys) and holdings (the sells), and a short
      expiry, say the plan, and end the turn: place nothing.
   5. The user's next message resumes. Before any preview or place, 'keys
-     describe --key-id <key_id the card gave>' must show the key;
-     TRADING_KEY_NOT_FOUND means not signed yet (place nothing; ask again
-     for the same key). Then preview every leg against the key as signed
-     (the user may have changed it), place sells first, then buys, report.
+     describe --key-id <key_id the card gave>' must show the key.
+     TRADING_KEY_NOT_FOUND for the key the card named means it is not
+     signed yet: place nothing and remind the user to sign the card already
+     shown. RequestTradingKey makes a new key on every call, so call it
+     again only after that card's key expired (or the user asks for a
+     different plan); two signed cards would be two keys. Once the key
+     exists, preview every leg against it as signed (the user may have
+     changed it), place sells first, then buys, report.
   The passkey signature is the only confirmation: never ask for a typed yes,
   and never claim an order before 'keys orders get' shows it. A failed leg
   stops the legs after it (report what was placed and what was not); an
@@ -1849,9 +1853,11 @@ Trading keys (hosted trading in alxd):
   protojson (SIDE_BUY).
 
   Refusals (error.reason; the message says what to do for that command):
-  TRADING_KEY_NOT_FOUND, this run holds no such live key (in a conversation:
-  not signed yet, ask again for the same key with RequestTradingKey; in a
-  scheduled task: ask the user to authorize it in the Alva web app or App);
+  TRADING_KEY_NOT_FOUND, this run holds no such live key (in a conversation,
+  for the key a card named: not signed yet, remind the user to sign the card
+  already shown, and call RequestTradingKey again only after that card's key
+  expired; in a scheduled task: ask the user to authorize it in the Alva web
+  app or App);
   TRADING_NOT_ALLOWED, this run may not trade; IDEMPOTENCY_KEY_REUSED, the
   --idempotency-key was used for a different order (use a new key for a new
   or changed order).
