@@ -1954,10 +1954,10 @@ Other flags:
   Images: public creation only, at most 20 in display order. Upload selected files
        with the existing host upload tool after publication confirmation. Private
        images and local/ALFS paths are not supported; this flag does not upload.
-  --remixed-from  Publishes a Remix of another author's Thesis (its id, e.g.
-       thesis_0abc): the new Thesis shows "Remixed from" that Thesis and its
-       author is told. Refused with reason THESIS_REMIX_OWN for your own
-       Thesis, THESIS_REMIX_SOURCE_NOT_FOUND when there is no such Thesis.
+  --remixed-from  Publishes a Remix of a Thesis, your own included (its id,
+       e.g. thesis_0abc): the new Thesis shows "Remixed from" that Thesis and
+       its author, when not you, is told. Refused with reason
+       THESIS_REMIX_SOURCE_NOT_FOUND when there is no such Thesis.
   --entity-stances  '[{"assetId":"asset_0abc","stance":"BEARISH"}]': a direction
        (UNKNOWN, BULLISH, BEARISH or NONE) for --entity-ids assets; the others
        are UNKNOWN.
