@@ -883,6 +883,77 @@ for (const [name, dispatch] of RUNTIMES) {
       });
     });
 
+    it('starts an Overview refresh once, keyed by the request ID', async () => {
+      const refresh = {
+        state: 'RUNNING',
+        outcome: null,
+        requestedAt: '2026-12-25T10:00:00Z',
+        finishedAt: null,
+      };
+      const path = `POST /theses/${THESIS}/overview/refresh`;
+      fake = fakeV2({ [path]: () => refresh });
+      const argv = ['thesis', 'overview', 'refresh', '--id', THESIS];
+
+      await expect(
+        dispatch(client(), [...argv, '--request-id', REQUEST_ID])
+      ).resolves.toEqual(refresh);
+      await expect(dispatch(client(), argv)).resolves.toEqual(refresh);
+
+      expect(fake.calls).toHaveLength(2);
+      expect(fake.calls[0].body).toBeUndefined();
+      expect(fake.calls[0].headers['Idempotency-Key']).toBe(KEY);
+      expect(fake.calls[1].headers['Idempotency-Key']).toMatch(
+        /^"[0-9a-f-]{36}"$/
+      );
+      expect(fake.calls[1].headers['Idempotency-Key']).not.toBe(KEY);
+    });
+
+    it('follows its own refresh by repeating the same request ID', async () => {
+      const running = {
+        state: 'RUNNING',
+        outcome: null,
+        requestedAt: '2026-12-25T10:00:00Z',
+        finishedAt: null,
+      };
+      const done = {
+        ...running,
+        state: 'DONE',
+        outcome: 'UPDATED',
+        finishedAt: '2026-12-25T10:02:00Z',
+      };
+      let asked = 0;
+      fake = fakeV2({
+        [`POST /theses/${THESIS}/overview/refresh`]: () =>
+          asked++ === 0 ? running : done,
+      });
+      const argv = ['thesis', 'overview', 'refresh', '--id', THESIS];
+      argv.push('--request-id', REQUEST_ID);
+
+      await expect(dispatch(client(), argv)).resolves.toEqual(running);
+      await expect(dispatch(client(), argv)).resolves.toEqual(done);
+      expect(fake.calls.map((c) => c.headers['Idempotency-Key'])).toEqual([
+        KEY,
+        KEY,
+      ]);
+    });
+
+    it('reports a refused Overview refresh without asking again', async () => {
+      fake = fakeV2({
+        [`POST /theses/${THESIS}/overview/refresh`]: () =>
+          problem(409, 'CONFLICT', { reason: 'THESIS_OVERVIEW_REFRESH_BUSY' }),
+      });
+      await expect(
+        dispatch(client(), ['thesis', 'overview', 'refresh', '--id', THESIS])
+      ).rejects.toMatchObject({
+        status: 409,
+        reason: 'THESIS_OVERVIEW_REFRESH_BUSY',
+      });
+      await expect(
+        dispatch(client(), ['thesis', 'overview', 'refresh'])
+      ).rejects.toThrow("--id is required for 'thesis overview refresh'");
+      expect(fake.calls).toHaveLength(1);
+    });
+
     it('refuses an unknown trade mode and a missing proposal before any request', async () => {
       fake = fakeV2({});
       await expect(
@@ -1040,6 +1111,26 @@ for (const [name, dispatch] of RUNTIMES) {
         dispatch(client(), ['thesis', 'related', '--id', THESIS])
       ).rejects.toMatchObject({ reason: 'RELATED_THESES_GENERATING' });
       expect(fake.calls).toHaveLength(1);
+    });
+
+    it('reads the Overview with its newest refresh', async () => {
+      const overview = {
+        updatedDate: '2026-12-25',
+        supports: [{ text: 'Margins held', signals: [] }],
+        challenges: [],
+        days: [],
+        provisional: true,
+        refresh: {
+          state: 'DONE',
+          outcome: 'UPDATED',
+          requestedAt: '2026-12-25T10:00:00Z',
+          finishedAt: '2026-12-25T10:02:00Z',
+        },
+      };
+      fake = fakeV2({ [`GET /theses/${THESIS}/overview`]: () => overview });
+      await expect(
+        dispatch(client(), ['thesis', 'overview', 'get', '--id', THESIS])
+      ).resolves.toEqual(overview);
     });
 
     it('passes asset-candidates, return and watchpoints flags through', async () => {
