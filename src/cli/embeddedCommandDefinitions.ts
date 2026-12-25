@@ -160,6 +160,10 @@ export const EMBEDDED_COMMAND_DEFINITIONS: readonly EmbeddedCommandDefinition[] 
       booleans: ['detail'],
     }),
     route('thesis watchpoints', 'thesis watchpoints', { values: ['id'] }),
+    route('thesis overview get', 'thesis overview get', { values: ['id'] }),
+    route('thesis overview refresh', 'thesis overview refresh', {
+      values: ['id', 'request-id'],
+    }),
     route('thesis trade-mode get', 'thesis trade-mode get', { values: ['id'] }),
     route('thesis trade-mode set', 'thesis trade-mode set', {
       values: ['id', 'mode'],

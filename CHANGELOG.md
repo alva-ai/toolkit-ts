@@ -2,6 +2,15 @@
 
 Releases before 1.0.0 are listed under the repository's tags.
 
+## Unreleased
+
+### Added
+
+- `alva thesis overview get|refresh` (`client.theses.overview()`,
+  `refreshOverview()`), in the terminal and embedded CLIs: read a Thesis's
+  Overview, or refresh it now. A refresh returns at once and costs the caller
+  credits only when it updates the Overview.
+
 ## 1.8.0 (2026-12-21)
 
 ### Added

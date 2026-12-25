@@ -156,6 +156,36 @@ export class ThesesResource {
   }
 
   /**
+   * The Thesis's Overview: Alva's current judgment and the newest days with an
+   * update. `refresh` is the newest on-demand refresh, whatever its outcome,
+   * or null; `provisional` says one is being shown.
+   */
+  async overview(id: string): Promise<Schema<'ThesisOverview'>> {
+    return this.client._v2Request('GET', v2Path`/theses/${id}/overview`);
+  }
+
+  /**
+   * Starts a refresh of the Overview and returns at once: poll `overview()`
+   * until its `refresh.state` is DONE. Any signed-in caller who can read the
+   * Thesis can ask; every reader sees the result. The caller's credits pay by
+   * actual usage, and only for outcome UPDATED. CONFLICT with reason
+   * THESIS_OVERVIEW_REFRESH_BUSY (one is already running),
+   * THESIS_OVERVIEW_REFRESH_UNAVAILABLE or INSUFFICIENT_CREDITS starts
+   * nothing. Retry a lost answer with the same `idempotencyKey` only: a new
+   * one can start, and charge for, a second refresh.
+   */
+  async refreshOverview(
+    id: string,
+    options: ThesisWriteOptions = {}
+  ): Promise<Schema<'ThesisOverviewRefresh'>> {
+    return this.client._v2Request(
+      'POST',
+      v2Path`/theses/${id}/overview/refresh`,
+      { idempotencyKey: options.idempotencyKey }
+    );
+  }
+
+  /**
    * Who decides a rebalance of one of the caller's Theses after a watchpoint
    * condition triggers: the trade mode, which `/api/v2` calls the decision
    * mode. MANUAL asks the author every time, AUTO trades a confident
