@@ -65,7 +65,10 @@ both to PRD with the release in the week of 2026-12-28.
   - R2 (medium): a BUSY refusal does not say who pays. The skill no longer infers it.
   - R3 (low): a group guest can read but not refresh. Texts say signed-in reader.
 
+- Skill checks on `e6f028d8`: doc eval ok; mutation smoke 264/264, run in shards.
+- Round 2: both agents accept toolkit-ts `c9d2e6cf` and skills `e6f028d8`; later commits change
+  only this record.
+
 ## 8. Remaining work
 
-- Cross-agent review.
 - STG and PRD releases, and the STG acceptance (first real refresh, actual cost).
