@@ -908,6 +908,35 @@ for (const [name, dispatch] of RUNTIMES) {
       expect(fake.calls[1].headers['Idempotency-Key']).not.toBe(KEY);
     });
 
+    it('follows its own refresh by repeating the same request ID', async () => {
+      const running = {
+        state: 'RUNNING',
+        outcome: null,
+        requestedAt: '2026-12-25T10:00:00Z',
+        finishedAt: null,
+      };
+      const done = {
+        ...running,
+        state: 'DONE',
+        outcome: 'UPDATED',
+        finishedAt: '2026-12-25T10:02:00Z',
+      };
+      let asked = 0;
+      fake = fakeV2({
+        [`POST /theses/${THESIS}/overview/refresh`]: () =>
+          asked++ === 0 ? running : done,
+      });
+      const argv = ['thesis', 'overview', 'refresh', '--id', THESIS];
+      argv.push('--request-id', REQUEST_ID);
+
+      await expect(dispatch(client(), argv)).resolves.toEqual(running);
+      await expect(dispatch(client(), argv)).resolves.toEqual(done);
+      expect(fake.calls.map((c) => c.headers['Idempotency-Key'])).toEqual([
+        KEY,
+        KEY,
+      ]);
+    });
+
     it('reports a refused Overview refresh without asking again', async () => {
       fake = fakeV2({
         [`POST /theses/${THESIS}/overview/refresh`]: () =>

@@ -2018,10 +2018,13 @@ Other flags:
        is the newest on-demand refresh, however old, or null:
        {state, outcome, requestedAt, finishedAt}.
   overview refresh --id <thesis-id> [--request-id <uuid>]
-       Starts a refresh and returns at once with state RUNNING; read
-       overview get later until its refresh.state is DONE. Anyone who can
-       read the Thesis can refresh it and every reader sees the result. It
-       costs you credits by actual usage, only when the outcome is UPDATED.
+       Starts a refresh and returns at once with state RUNNING. Any signed-in
+       reader of the Thesis can refresh it (not a group guest) and every
+       reader sees the result. It costs you credits by actual usage, only
+       when the outcome is UPDATED. Repeating the command with the same
+       --request-id returns this refresh's current state and never starts or
+       charges for a second one; overview get shows the Thesis's newest
+       refresh, which can be someone else's (compare requestedAt).
          NOTHING_NEW  no new Signal and no unusual price move; not charged
          FAILED       not charged
          BUSY         another run held the Thesis; not charged
@@ -2029,8 +2032,8 @@ Other flags:
        is in progress), THESIS_OVERVIEW_REFRESH_UNAVAILABLE (not now, such
        as around the daily run at about 08:05 New York) or
        INSUFFICIENT_CREDITS. After a lost answer reuse the same --request-id
-       (generated when omitted), or read overview get first: a new request
-       can start, and charge for, a second refresh.
+       (generated when omitted): a new one can start, and charge for, a
+       second refresh.
   trade-mode get --id <thesis-id>
   trade-mode set --id <thesis-id> --mode manual|auto|yolo
        Who decides a rebalance after a condition triggers: {mode}. manual asks
@@ -2141,7 +2144,7 @@ or newline conversion.
 Examples:
   alva thesis create --request-id 123e4567-e89b-42d3-a456-426614174000 --body $'line one\\r\\nline two' --visibility private
   alva thesis version get --number 42 --version 3
-  alva thesis overview refresh --id thesis_0abc
+  alva thesis overview refresh --id thesis_0abc --request-id 123e4567-e89b-42d3-a456-426614174000
   alva thesis set-visibility --id thesis_0abc --visibility private
   alva thesis update --id thesis_0abc --request-id 123e4567-e89b-42d3-a456-426614174000 --expected-author-version-id thesis_version_0abd --body-file ./thesis.md --visibility private
   printf '%s' 'Draft body' | alva thesis rewrite --body-stdin --mode shorten`,

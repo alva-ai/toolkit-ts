@@ -14,8 +14,10 @@ neither a user nor an agent can refresh an Overview.
 
 - **B1** `alva thesis overview get --id <id>` prints the Overview and its newest refresh.
 - **B2** `alva thesis overview refresh --id <id> [--request-id <uuid>]` starts a refresh and
-  returns at once; the result is read with B1. The request ID is the `Idempotency-Key`,
-  generated when omitted.
+  returns at once. The request ID is the `Idempotency-Key`, generated when omitted.
+  Repeating the command with the same ID returns that refresh's current state and starts
+  nothing, so that is how a refresh is followed; the new content is read with B1, whose
+  `refresh` is the Thesis's newest one and can be another reader's.
 - **B3** An agent reads the Overview for a question about it, and refreshes it only when the
   user asks, without a second confirmation, saying that it costs credits.
 - **F1** A refusal (`THESIS_OVERVIEW_REFRESH_BUSY`, `THESIS_OVERVIEW_REFRESH_UNAVAILABLE`,
@@ -28,7 +30,7 @@ backend or gateway change.
 
 - **D1** `overview get|refresh`, not `overview-refresh`: AGENTS.md asks for resource-shaped
   subcommands, the same path in both catalogs.
-- **D2** `refresh` does not wait. A run can take minutes, and `get` already shows its state.
+- **D2** `refresh` does not wait. A run can take minutes, and repeating the request shows its state.
 - **D3** `--request-id` is optional, unlike `create`: the client keys every write itself. The
   flag exists so that a lost answer can be retried without a second charge.
 
@@ -54,7 +56,14 @@ both to PRD with the release in the week of 2026-12-28.
 ## 7. Outcome and evidence
 
 - `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test`, `npm run build`: ok;
-  83 test files, 1558 passed, 2 skipped.
+  83 test files, 1560 passed, 2 skipped.
+- Codex review, session `4872d208-87fc-4231-8a24-daac61868744` (child of
+  `ef87ab33-1eaa-40d8-b853-90a738c295ac`, same VM). Round 1 on `993e3c14` (skills `ca8b9b4a`),
+  changes requested, all accepted and fixed:
+  - R1 (high): polling `overview get` could report another reader's outcome and charge as the
+    caller's. Follow the refresh by its request ID instead; replay test added.
+  - R2 (medium): a BUSY refusal does not say who pays. The skill no longer infers it.
+  - R3 (low): a group guest can read but not refresh. Texts say signed-in reader.
 
 ## 8. Remaining work
 

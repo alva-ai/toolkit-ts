@@ -165,9 +165,12 @@ export class ThesesResource {
   }
 
   /**
-   * Starts a refresh of the Overview and returns at once: poll `overview()`
-   * until its `refresh.state` is DONE. Any signed-in caller who can read the
-   * Thesis can ask; every reader sees the result. The caller's credits pay by
+   * Starts a refresh of the Overview and returns at once. Repeating the call
+   * with the same `idempotencyKey` returns this refresh's current state and
+   * never starts or charges for a second one, so poll that way until `state`
+   * is DONE; `overview().refresh` is the Thesis's newest refresh, which can be
+   * someone else's. Any signed-in reader of the Thesis can ask (not a group
+   * guest); every reader sees the result. The caller's credits pay by
    * actual usage, and only for outcome UPDATED. CONFLICT with reason
    * THESIS_OVERVIEW_REFRESH_BUSY (one is already running),
    * THESIS_OVERVIEW_REFRESH_UNAVAILABLE or INSUFFICIENT_CREDITS starts
