@@ -522,8 +522,9 @@ export class TradingKeysResource {
 
   /**
    * Sets, moves or removes the stop on a position the key holds, and returns
-   * the position. The venue confirms it later: the position is protected only
-   * once `stop.price` is there. A stop change has no request id at alxd, so a
+   * the position. The venue confirms it later, and the old stop may rest until
+   * then: a set is done once `stop.price` is the price asked for and
+   * `stop.pending` is false, a removal once `stop` is null. A stop change has no request id at alxd, so a
    * late retry of an older change can undo a newer one: change one position's
    * stop one call at a time, and read the position after an unclear result.
    */

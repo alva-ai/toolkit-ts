@@ -1842,11 +1842,14 @@ Trading keys (hosted trading in alxd):
                             order adding to a position names the position's
                             own leverage; one that closes names none
   --pair <pair>             stops: the pair, as key.positions names it
-  --stop-price <decimal>    stops set: the trigger price. The position is
-                            protected only once describe shows its
-                            stop.price; stop.problem says why it is not. Make
-                            one stop change at a time and read describe after
-                            an unclear result, before changing it again
+  --stop-price <decimal>    stops set: the trigger price. The venue confirms
+                            a stop change later, and the old stop may rest
+                            until then. A set is done when describe shows
+                            stop.price at the price asked for and pending
+                            false; a remove, when the position has no stop.
+                            stop.problem says why one failed. Make one stop
+                            change at a time and read describe after an
+                            unclear result, before changing it again
   --idempotency-key <key>   Required by place and cancel. Reuse the same key
                             when retrying the same intended order (after a
                             timeout or an unclear result): the retry returns
@@ -3739,7 +3742,9 @@ async function dispatchTradingKeys(
     if (selection.keyId === undefined) {
       throw new AlvaError(
         'INVALID_ARGUMENT',
-        `'${command}' requires --key-id: take keyId from 'alva trading keys describe' (key.id), save it with the --idempotency-key before placing, and pass both on every retry. A command that trades never chooses the key, since a retry on another key could place the order twice.`,
+        noun === 'stops'
+          ? `'${command}' requires --key-id: take keyId from 'alva trading keys describe' (key.id), the key that holds the position. A stop change never chooses the key. After an unclear result, read describe before changing the stop again.`
+          : `'${command}' requires --key-id: take keyId from 'alva trading keys describe' (key.id), save it with the --idempotency-key before placing, and pass both on every retry. A place or cancel never chooses the key, since a retry on another key could place the order twice.`,
         400,
         undefined,
         { invalidParams: [{ name: '--key-id', reason: 'required' }] }

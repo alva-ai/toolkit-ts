@@ -40,12 +40,18 @@ const TRADING_KEY_STOPS_HELP = `Usage:
 Puts, moves or removes the stop on a position the key holds, and prints the
 position. All flags are required; take --pair from key.positions in describe.
 
-A successful answer is not protection yet: the venue confirms the stop later.
-Run 'alva trading keys describe --key-id <id>' and tell the user the position
-is protected only when its stop.price shows the price; stop.problem says why
-it does not. Make one stop change at a time. After an unclear result (a
-timeout), read the position first and never repeat an older change after a
-newer one: it could move or remove the newer stop.`;
+A successful answer is not the change done yet: the venue confirms it later,
+and until then the old stop may still rest there. Read
+'alva trading keys describe --key-id <id>' and look at the position's stop:
+  set      done when stop.price is the price you asked for and stop.pending is
+           false. A different stop.price is the old stop; none means the
+           position is not known to be protected.
+  remove   done when the position has no stop. A stop with pending true may
+           still rest at the venue and fill.
+stop.problem says why a change failed. Tell the user only what describe
+shows. Make one change at a time. After an unclear result (a timeout), read
+describe before changing anything again, and never repeat an older change
+after a newer one: it could move or remove the newer stop.`;
 
 export const AGENT_COMMAND_HELP: Readonly<Record<string, string>> = {
   lake: LAKE_HELP,

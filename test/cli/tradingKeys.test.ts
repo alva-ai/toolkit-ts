@@ -180,7 +180,11 @@ describe('alva trading keys', () => {
       await expect(run('set', '--key-id', KEY, ...on)).rejects.toThrow(
         /--stop-price is required/
       );
-      await expect(run('remove', ...on)).rejects.toThrow(/requires --key-id/);
+      const missing = await run('remove', ...on).catch((e: unknown) => e);
+      expect(String(missing)).toMatch(
+        /'trading keys stops remove' requires --key-id.*read describe before changing the stop again/
+      );
+      expect(String(missing)).not.toContain('--idempotency-key');
       expect(f.calls).toHaveLength(2);
     }
   );

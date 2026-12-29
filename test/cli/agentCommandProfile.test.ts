@@ -268,7 +268,8 @@ describe('Slim Alva Agent command profile', () => {
     expect(agentHelpFor(['run', '--help'])).not.toContain('--args-stdin');
     for (const leaf of ['set', 'remove']) {
       const help = agentHelpFor(['trading', 'keys', 'stops', leaf, '--help']);
-      expect(help).toContain('A successful answer is not protection yet');
+      expect(help).toContain('the old stop may still rest there');
+      expect(help).toContain('stop.pending is\n           false');
       expect(help).toContain('never repeat an older change');
     }
   });
