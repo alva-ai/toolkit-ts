@@ -6881,6 +6881,24 @@
         ],
         "type": "object"
       },
+      "NewPositionStop": {
+        "additionalProperties": false,
+        "properties": {
+          "pair": {
+            "type": "string"
+          },
+          "remove": {
+            "type": "boolean"
+          },
+          "stopPrice": {
+            "$ref": "#/components/schemas/Decimal"
+          }
+        },
+        "required": [
+          "pair"
+        ],
+        "type": "object"
+      },
       "NewRelease": {
         "additionalProperties": false,
         "properties": {
@@ -7021,8 +7039,32 @@
           "accountId": {
             "$ref": "#/components/schemas/TradingAccountID"
           },
+          "label": {
+            "type": "string"
+          },
+          "leverage": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "limit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TradingLimitOrder"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "openShort": {
+            "type": "boolean"
+          },
           "order": {
-            "description": "Any JSON value: a JSON object, which the request requires: one alxd TypedOrder (alxd.v1.TypedOrder in alva-ai/alxd api/proto/alxd/v1/alxd.proto) in protobuf JSON: exactly one member naming the venue and product (GET /me/trading-keys/{keyId} lists them per account as typedOrderField, such as okxSpot; okx_spot is accepted too), whose value is that venue's order (its fields and values are listed beside it, as the order spells them: baseQty, SIDE_BUY). account and clientOrderId are set by alxd. Requests are read strictly: an unknown member is refused."
+            "description": "Any JSON value: a JSON object; a request carries exactly one of order and limit: one alxd TypedOrder (alxd.v1.TypedOrder in alva-ai/alxd api/proto/alxd/v1/alxd.proto) in protobuf JSON: exactly one member naming the venue and product (GET /me/trading-keys/{keyId} lists them per account as typedOrderField, such as okxSpot; okx_spot is accepted too), whose value is that venue's order (its fields and values are listed beside it, as the order spells them: baseQty, SIDE_BUY). account and clientOrderId are set by alxd. Requests are read strictly: an unknown member is refused."
+          },
+          "releaseSeq": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
@@ -16145,6 +16187,13 @@
         ],
         "type": "string"
       },
+      "TradingEnvironment": {
+        "enum": [
+          "PAPER",
+          "LIVE"
+        ],
+        "type": "string"
+      },
       "TradingHolder": {
         "properties": {
           "automationId": {
@@ -16245,6 +16294,12 @@
           "holder": {
             "$ref": "#/components/schemas/TradingHolder"
           },
+          "holdings": {
+            "items": {
+              "$ref": "#/components/schemas/TradingKeyHolding"
+            },
+            "type": "array"
+          },
           "id": {
             "$ref": "#/components/schemas/TradingKeyID"
           },
@@ -16253,6 +16308,10 @@
               "$ref": "#/components/schemas/TradingInstrumentKind"
             },
             "type": "array"
+          },
+          "maxLeverage": {
+            "format": "int32",
+            "type": "integer"
           },
           "positions": {
             "items": {
@@ -16304,8 +16363,10 @@
           "expiresAt",
           "fundedUsd",
           "holder",
+          "holdings",
           "id",
           "kinds",
+          "maxLeverage",
           "positions",
           "reservedUsd",
           "revokedAt",
@@ -16319,6 +16380,16 @@
         "properties": {
           "accountId": {
             "$ref": "#/components/schemas/TradingAccountID"
+          },
+          "environment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TradingEnvironment"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "externalAccount": {
             "type": [
@@ -16347,11 +16418,81 @@
         },
         "required": [
           "accountId",
+          "environment",
           "externalAccount",
           "orders",
           "reason",
           "tradable",
           "venue"
+        ],
+        "type": "object"
+      },
+      "TradingKeyAccountSnapshot": {
+        "properties": {
+          "availableUsd": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "cashUsd": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "equityUsd": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "feeRate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "$ref": "#/components/schemas/TradingAccountID"
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/TradingOrder"
+            },
+            "type": "array"
+          },
+          "pairs": {
+            "items": {
+              "$ref": "#/components/schemas/TradingPairFacts"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "availableUsd",
+          "cashUsd",
+          "equityUsd",
+          "feeRate",
+          "id",
+          "orders",
+          "pairs"
         ],
         "type": "object"
       },
@@ -16392,6 +16533,32 @@
           "id",
           "key",
           "rules"
+        ],
+        "type": "object"
+      },
+      "TradingKeyHolding": {
+        "properties": {
+          "accountId": {
+            "$ref": "#/components/schemas/TradingAccountID"
+          },
+          "pair": {
+            "type": "string"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "accountId",
+          "pair",
+          "quantity"
         ],
         "type": "object"
       },
@@ -16438,6 +16605,20 @@
               }
             ]
           },
+          "leverage": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "marginUsd": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "pair": {
             "type": "string"
           },
@@ -16450,13 +16631,50 @@
                 "type": "null"
               }
             ]
+          },
+          "stop": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TradingPositionStop"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
           "accountId",
           "averagePrice",
+          "leverage",
+          "marginUsd",
           "pair",
-          "quantity"
+          "quantity",
+          "stop"
+        ],
+        "type": "object"
+      },
+      "TradingLimitOrder": {
+        "additionalProperties": false,
+        "properties": {
+          "pair": {
+            "type": "string"
+          },
+          "price": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "quantity": {
+            "$ref": "#/components/schemas/Decimal"
+          },
+          "side": {
+            "$ref": "#/components/schemas/OrderSide"
+          }
+        },
+        "required": [
+          "pair",
+          "price",
+          "quantity",
+          "side"
         ],
         "type": "object"
       },
@@ -16510,6 +16728,16 @@
           "keyId": {
             "$ref": "#/components/schemas/TradingKeyID"
           },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "leverage": {
+            "format": "int32",
+            "type": "integer"
+          },
           "pair": {
             "type": "string"
           },
@@ -16521,6 +16749,13 @@
               {
                 "type": "null"
               }
+            ]
+          },
+          "releaseSeq": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
             ]
           },
           "request": {
@@ -16542,8 +16777,11 @@
           "filledQuantity",
           "id",
           "keyId",
+          "label",
+          "leverage",
           "pair",
           "quantity",
+          "releaseSeq",
           "request",
           "side",
           "status"
@@ -16703,6 +16941,7 @@
       "TradingOrderStatus": {
         "enum": [
           "SUBMITTING",
+          "AWAITING_APPROVAL",
           "OPEN",
           "PARTIALLY_FILLED",
           "FILLED",
@@ -16769,6 +17008,172 @@
         ],
         "type": "object"
       },
+      "TradingPairFacts": {
+        "properties": {
+          "buyPrice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "closable": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "held": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lot": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "maxLeverage": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "maxQuantity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mid": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "minBuyNotional": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "minQuantity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "minSellNotional": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "multiplier": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "openShortPrice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pair": {
+            "type": "string"
+          },
+          "sellPrice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unavailable": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TradingPairUnavailable"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "buyPrice",
+          "closable",
+          "detail",
+          "held",
+          "lot",
+          "maxLeverage",
+          "maxQuantity",
+          "mid",
+          "minBuyNotional",
+          "minQuantity",
+          "minSellNotional",
+          "multiplier",
+          "openShortPrice",
+          "pair",
+          "sellPrice",
+          "unavailable"
+        ],
+        "type": "object"
+      },
       "TradingPairID": {
         "description": "The ID of a TradingPair.",
         "maxLength": 4096,
@@ -16794,6 +17199,88 @@
         "required": [
           "items",
           "nextPageToken"
+        ],
+        "type": "object"
+      },
+      "TradingPairUnavailable": {
+        "enum": [
+          "NOT_TRADABLE",
+          "NOT_ALLOWED",
+          "MARKET_CLOSED",
+          "NO_PRICE"
+        ],
+        "type": "string"
+      },
+      "TradingPositionStop": {
+        "properties": {
+          "confirmedAt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateTime"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "orderId": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TradingOrderID"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "pending": {
+            "type": "boolean"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "problem": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "wantedPrice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Decimal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "confirmedAt",
+          "orderId",
+          "pending",
+          "price",
+          "problem",
+          "quantity",
+          "wantedPrice"
         ],
         "type": "object"
       },
@@ -23832,7 +24319,7 @@
     },
     "/me/trading-keys": {
       "get": {
-        "description": "Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED.",
+        "description": "Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call that names a key; a path without a keyId needs none. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED.",
         "parameters": [
           {
             "in": "query",
@@ -23864,12 +24351,17 @@
           "default": {
             "$ref": "#/components/responses/Problem"
           }
-        }
+        },
+        "security": [
+          {
+            "executionToken": []
+          }
+        ]
       }
     },
     "/me/trading-keys/{keyId}": {
       "get": {
-        "description": "Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED.",
+        "description": "Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call that names a key; a path without a keyId needs none. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED.",
         "parameters": [
           {
             "in": "path",
@@ -23894,12 +24386,140 @@
           "default": {
             "$ref": "#/components/responses/Problem"
           }
-        }
+        },
+        "security": [
+          {
+            "executionToken": []
+          }
+        ]
+      }
+    },
+    "/me/trading-keys/{keyId}/accounts/{accountId}": {
+      "get": {
+        "description": "Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call that names a key; a path without a keyId needs none. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "keyId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TradingKeyID"
+            }
+          },
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TradingAccountID"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pair",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "label",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradingKeyAccountSnapshot"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "executionToken": []
+          }
+        ]
+      }
+    },
+    "/me/trading-keys/{keyId}/accounts/{accountId}/position-stop": {
+      "post": {
+        "description": "Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call that names a key; a path without a keyId needs none. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "keyId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TradingKeyID"
+            }
+          },
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TradingAccountID"
+            }
+          },
+          {
+            "description": "A unique key of this request, the same on every retry: a retry runs again without repeating the effect, and the key is refused for any other request for 1 hour. Send a UUIDv4 as an RFC 9651 string.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "pattern": "^(\"[!#-\\[\\]-~]{1,255}\"|[!#-\\[\\]-~]{1,255})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPositionStop"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradingKeyPosition"
+                }
+              }
+            },
+            "description": "OK."
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "security": [
+          {
+            "executionToken": []
+          }
+        ]
       }
     },
     "/me/trading-keys/{keyId}/order-previews": {
       "post": {
-        "description": "Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED.",
+        "description": "Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call that names a key; a path without a keyId needs none. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED.",
         "parameters": [
           {
             "in": "path",
@@ -23934,12 +24554,17 @@
           "default": {
             "$ref": "#/components/responses/Problem"
           }
-        }
+        },
+        "security": [
+          {
+            "executionToken": []
+          }
+        ]
       }
     },
     "/me/trading-keys/{keyId}/orders": {
       "get": {
-        "description": "Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED.",
+        "description": "Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call that names a key; a path without a keyId needs none. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED.",
         "parameters": [
           {
             "in": "path",
@@ -23979,10 +24604,15 @@
           "default": {
             "$ref": "#/components/responses/Problem"
           }
-        }
+        },
+        "security": [
+          {
+            "executionToken": []
+          }
+        ]
       },
       "post": {
-        "description": "Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED.",
+        "description": "Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call that names a key; a path without a keyId needs none. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED.",
         "parameters": [
           {
             "in": "path",
@@ -24027,12 +24657,17 @@
           "default": {
             "$ref": "#/components/responses/Problem"
           }
-        }
+        },
+        "security": [
+          {
+            "executionToken": []
+          }
+        ]
       }
     },
     "/me/trading-keys/{keyId}/orders/{orderId}": {
       "get": {
-        "description": "Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED.",
+        "description": "Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call that names a key; a path without a keyId needs none. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED.",
         "parameters": [
           {
             "in": "path",
@@ -24065,12 +24700,17 @@
           "default": {
             "$ref": "#/components/responses/Problem"
           }
-        }
+        },
+        "security": [
+          {
+            "executionToken": []
+          }
+        ]
       }
     },
     "/me/trading-keys/{keyId}/orders/{orderId}/cancel": {
       "post": {
-        "description": "Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED.",
+        "description": "Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call that names a key; a path without a keyId needs none. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED.",
         "parameters": [
           {
             "in": "path",
@@ -24086,6 +24726,14 @@
             "required": true,
             "schema": {
               "$ref": "#/components/schemas/TradingOrderID"
+            }
+          },
+          {
+            "in": "query",
+            "name": "releaseSeq",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
             }
           },
           {
@@ -24113,7 +24761,12 @@
           "default": {
             "$ref": "#/components/responses/Problem"
           }
-        }
+        },
+        "security": [
+          {
+            "executionToken": []
+          }
+        ]
       }
     },
     "/me/wallet": {

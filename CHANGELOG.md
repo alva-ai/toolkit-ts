@@ -2,6 +2,19 @@
 
 Releases before 1.0.0 are listed under the repository's tags.
 
+## Unreleased
+
+### Added
+
+- `alva trading keys orders preview|place --leverage <1-3>`
+  (`TradingOrderRequest.leverage`): the leverage a perpetual opens at, on
+  isolated margin. Left out, it is 1.
+- `alva trading keys stops set|remove`
+  (`client.trading.keys.setPositionStop()`): the stop on a position a key
+  holds.
+- `maxLeverage` of keys and pairs, `leverage` of orders, and `leverage`,
+  `marginUsd` and `stop` of positions, from alva-gateway#1819.
+
 ## 1.9.0 (2026-12-25)
 
 ### Added

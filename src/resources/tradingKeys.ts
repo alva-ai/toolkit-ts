@@ -119,6 +119,18 @@ export type TradingOrderRequest = Omit<Schema<'NewTradingOrder'>, 'order'> & {
   order: TradingTypedOrder;
 };
 
+/** A stop on a position the key holds: exactly one of `stopPrice` and `remove`. */
+export type TradingPositionStopRequest = {
+  /** The pair as the key's `positions` name it. */
+  pair: string;
+} & (
+  | { stopPrice: string; remove?: never }
+  | { remove: true; stopPrice?: never }
+);
+
+/** The position after a stop change, its `stop` included. */
+export type TradingPositionStopResult = Schema<'TradingKeyPosition'>;
+
 /**
  * What admitting an order would do (alxd's PreviewOrderResponse); nothing is
  * recorded. `order` is the order as alxd would send it (sales made
@@ -172,6 +184,7 @@ export interface TradingKeySelection {
 type TradingKeyCall =
   | { op: 'list' }
   | { op: 'describe' | 'orders' | 'preview' | 'place'; keyId: string }
+  | { op: 'stop'; keyId: string }
   | { op: 'order' | 'cancel'; keyId: string; orderId: string };
 
 /** What an agent must do after a cancel of `orderId` failed, whatever the reason. */
@@ -198,6 +211,8 @@ function explanation(
           return `alxd refused the order: ${detail}. Nothing was placed. Fit the order to the key's limits and rules (describe), preview it, and place it with a new idempotency key.`;
         case 'preview':
           return `alxd would refuse this order: ${detail}. Nothing was placed. Using the key's limits and rules (describe), fix the order and preview it again.`;
+        case 'stop':
+          return `alxd refused the stop: ${detail}. The position's stop is unchanged. Read the position (alva trading keys describe --key-id ${call.keyId}, key.positions) and tell the user whether it has one.`;
         case 'cancel':
           return `alxd refused to cancel order ${call.orderId}: ${detail}.${cancel}`;
         default:
@@ -501,6 +516,30 @@ export class TradingKeysResource {
         'POST',
         v2Path`/me/trading-keys/${keyId}/orders`,
         { body, idempotencyKey }
+      );
+    });
+  }
+
+  /**
+   * Sets, moves or removes the stop on a position the key holds, and returns
+   * the position. The venue confirms it later, and the old stop may rest until
+   * then: a set is done once `stop.price` is the price asked for and
+   * `stop.pending` is false, a removal once `stop` is null. A stop change has no request id at alxd, so a
+   * late retry of an older change can undo a newer one: change one position's
+   * stop one call at a time, and read the position after an unclear result.
+   */
+  async setPositionStop(
+    keyId: string,
+    accountId: string,
+    body: TradingPositionStopRequest
+  ): Promise<TradingPositionStopResult> {
+    return explained({ op: 'stop', keyId }, () => {
+      requireKeyId(keyId, 'setPositionStop');
+      this.client._requireAuth();
+      return this.client._v2Request<TradingPositionStopResult>(
+        'POST',
+        v2Path`/me/trading-keys/${keyId}/accounts/${accountId}/position-stop`,
+        { body }
       );
     });
   }

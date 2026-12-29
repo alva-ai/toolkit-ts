@@ -116,6 +116,80 @@ describe('alva trading keys', () => {
   );
 
   it.each(dispatchers)(
+    '%s: --leverage goes with the order, and only 1 to 3',
+    async (_, dispatch) => {
+      const f = fake({
+        [`POST /me/trading-keys/${KEY}/order-previews`]: () => preview(),
+        [`POST /me/trading-keys/${KEY}/orders`]: () => tradingOrder(),
+      });
+      const run = (leaf: string, leverage: string, ...more: string[]) =>
+        dispatch(client(), [
+          'trading',
+          'keys',
+          'orders',
+          leaf,
+          '--key-id',
+          KEY,
+          '--account-id',
+          TRADING_ACCOUNT,
+          '--order',
+          ORDER,
+          '--leverage',
+          leverage,
+          ...more,
+        ]);
+
+      await run('preview', '3');
+      await run('place', '2', '--idempotency-key', 'k-1');
+      const body = { accountId: TRADING_ACCOUNT, order: OKX_SPOT_ORDER };
+      expect(f.calls.map((c) => c.body)).toEqual([
+        { ...body, leverage: 3 },
+        { ...body, leverage: 2 },
+      ]);
+      for (const bad of ['0', '4', '1.5', 'max']) {
+        await expect(run('preview', bad)).rejects.toThrow(
+          /--leverage must be an integer between 1 and 3/
+        );
+      }
+      expect(f.calls).toHaveLength(2);
+    }
+  );
+
+  it.each(dispatchers)(
+    '%s: sets and removes the stop of a position on a named key',
+    async (_, dispatch) => {
+      const position = { pair: 'HYPERLIQUID_PERP_BTC_USDC', stop: null };
+      const f = fake({
+        [`POST /me/trading-keys/${KEY}/accounts/${TRADING_ACCOUNT}/position-stop`]:
+          () => position,
+      });
+      const run = (leaf: string, ...flags: string[]) =>
+        dispatch(client(), ['trading', 'keys', 'stops', leaf, ...flags]);
+      const on = ['--account-id', TRADING_ACCOUNT, '--pair', position.pair];
+
+      await expect(
+        run('set', '--key-id', KEY, ...on, '--stop-price', '47000')
+      ).resolves.toEqual({ ...position, keyId: KEY });
+      await run('remove', '--key-id', KEY, ...on);
+      expect(f.calls.map((c) => c.body)).toEqual([
+        { pair: position.pair, stopPrice: '47000' },
+        { pair: position.pair, remove: true },
+      ]);
+
+      // A missing price never reads as a removal, nor a missing key as any key.
+      await expect(run('set', '--key-id', KEY, ...on)).rejects.toThrow(
+        /--stop-price is required/
+      );
+      const missing = await run('remove', ...on).catch((e: unknown) => e);
+      expect(String(missing)).toMatch(
+        /'trading keys stops remove' requires --key-id.*read describe before changing the stop again/
+      );
+      expect(String(missing)).not.toContain('--idempotency-key');
+      expect(f.calls).toHaveLength(2);
+    }
+  );
+
+  it.each(dispatchers)(
     '%s: place and cancel without --key-id are refused before any request',
     async (_, dispatch) => {
       const f = fake({ 'GET /me/trading-keys': () => page([tradingKey()]) });

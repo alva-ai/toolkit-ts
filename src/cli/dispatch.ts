@@ -1806,6 +1806,9 @@ Trading keys (hosted trading in alxd):
   keys orders list          The key's recent orders, newest first
   keys orders get           One order of the key
   keys orders cancel        Cancel one of the key's orders (--key-id required)
+  keys stops set            Put or move the stop on a position the key holds
+                            (--key-id, --account-id, --pair, --stop-price)
+  keys stops remove         Remove it (--key-id, --account-id, --pair)
 
   --key-id <id>             The key: its ID (trading_key_0…), or alxd's tk_…
                             id (RequestTradingKey's key_id), which is sent
@@ -1832,6 +1835,21 @@ Trading keys (hosted trading in alxd):
                             values (SIDE_BUY, ORDER_TYPE_LIMIT); decimals as
                             strings
   --order-file <path>       Read the order JSON from a local file instead
+  --leverage <1-3>          preview, place: the leverage a perpetual order
+                            opens at, on isolated margin (default 1). At most
+                            the key's maxLeverage and the pair's. Use more
+                            than 1 only when the user asked for leverage. An
+                            order adding to a position names the position's
+                            own leverage; one that closes names none
+  --pair <pair>             stops: the pair, as key.positions names it
+  --stop-price <decimal>    stops set: the trigger price. The venue confirms
+                            a stop change later, and the old stop may rest
+                            until then. A set is done when describe shows
+                            stop.price at the price asked for and pending
+                            false; a remove, when the position has no stop.
+                            stop.problem says why one failed. Make one stop
+                            change at a time and read describe after an
+                            unclear result, before changing it again
   --idempotency-key <key>   Required by place and cancel. Reuse the same key
                             when retrying the same intended order (after a
                             timeout or an unclear result): the retry returns
@@ -3690,7 +3708,10 @@ async function dispatchTradingKeys(
   deps?: DispatchRuntimeDeps
 ): Promise<unknown> {
   const [noun, leaf] = path;
-  if (noun === undefined || (noun === 'orders' && leaf === undefined)) {
+  if (
+    noun === undefined ||
+    ((noun === 'orders' || noun === 'stops') && leaf === undefined)
+  ) {
     return { _help: true, text: COMMAND_HELP.trading };
   }
   const command = ['trading', 'keys', ...path].join(' ');
@@ -3704,6 +3725,8 @@ async function dispatchTradingKeys(
   const order = (): TradingOrderRequest => ({
     accountId: requireIdFlag(flags, 'account-id', command),
     order: tradingOrderFlag(flags, command, deps),
+    // Left out: 1x, as alxd reads it.
+    leverage: optionalBoundedIntegerFlag(flags, 'leverage', command, 1, 3),
   });
   const idempotencyKey = (): string => {
     const key = requireIdFlag(flags, 'idempotency-key', command);
@@ -3719,7 +3742,9 @@ async function dispatchTradingKeys(
     if (selection.keyId === undefined) {
       throw new AlvaError(
         'INVALID_ARGUMENT',
-        `'${command}' requires --key-id: take keyId from 'alva trading keys describe' (key.id), save it with the --idempotency-key before placing, and pass both on every retry. A place or cancel never chooses the key, since a retry on another key could place the order twice.`,
+        noun === 'stops'
+          ? `'${command}' requires --key-id: take keyId from 'alva trading keys describe' (key.id), the key that holds the position. A stop change never chooses the key. After an unclear result, read describe before changing the stop again.`
+          : `'${command}' requires --key-id: take keyId from 'alva trading keys describe' (key.id), save it with the --idempotency-key before placing, and pass both on every retry. A place or cancel never chooses the key, since a retry on another key could place the order twice.`,
         400,
         undefined,
         { invalidParams: [{ name: '--key-id', reason: 'required' }] }
@@ -3766,6 +3791,22 @@ async function dispatchTradingKeys(
       const key = idempotencyKey();
       return {
         ...(await keys.cancelOrder(keyId, orderId, { idempotencyKey: key })),
+        keyId,
+      };
+    }
+    case 'stops set':
+    case 'stops remove': {
+      const keyId = writeKeyId();
+      const accountId = requireIdFlag(flags, 'account-id', command);
+      const pair = requireIdFlag(flags, 'pair', command);
+      return {
+        ...(await keys.setPositionStop(
+          keyId,
+          accountId,
+          leaf === 'set'
+            ? { pair, stopPrice: requireIdFlag(flags, 'stop-price', command) }
+            : { pair, remove: true }
+        )),
         keyId,
       };
     }

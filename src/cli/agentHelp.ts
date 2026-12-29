@@ -32,6 +32,27 @@ Commands:
 
 Run 'alva <command> --help' for a command tree.`;
 
+/** One text for set and remove: what a stop change does not promise matters for both. */
+const TRADING_KEY_STOPS_HELP = `Usage:
+  alva trading keys stops set --key-id <id> --account-id <id> --pair <pair> --stop-price <decimal>
+  alva trading keys stops remove --key-id <id> --account-id <id> --pair <pair>
+
+Puts, moves or removes the stop on a position the key holds, and prints the
+position. All flags are required; take --pair from key.positions in describe.
+
+A successful answer is not the change done yet: the venue confirms it later,
+and until then the old stop may still rest there. Read
+'alva trading keys describe --key-id <id>' and look at the position's stop:
+  set      done when stop.price is the price you asked for and stop.pending is
+           false. A different stop.price is the old stop; none means the
+           position is not known to be protected.
+  remove   done when the position has no stop. A stop with pending true may
+           still rest at the venue and fill.
+stop.problem says why a change failed. Tell the user only what describe
+shows. Make one change at a time. After an unclear result (a timeout), read
+describe before changing anything again, and never repeat an older change
+after a newer one: it could move or remove the newer stop.`;
+
 export const AGENT_COMMAND_HELP: Readonly<Record<string, string>> = {
   lake: LAKE_HELP,
   x: `Usage: alva x <status|following|posts> [options]
@@ -538,6 +559,7 @@ Subcommands:
              manages (key.holdings, once alxd serves them), each account's
              order fields and values (orders[].fields), and rules
   orders     preview|place|list|get|cancel
+  stops      set|remove: the stop on a position the key holds
 
 Workflow: list -> describe -> orders preview -> orders place -> orders get.
 Run describe (it may pick the key) and save its key.id as keyId, together
@@ -566,6 +588,10 @@ idempotency key; preview, fix the order and preview again (do not place);
 cancel, read the order (orders get) and never place a new order to replace
 it.`,
 
+  'trading keys stops': TRADING_KEY_STOPS_HELP,
+  'trading keys stops set': TRADING_KEY_STOPS_HELP,
+  'trading keys stops remove': TRADING_KEY_STOPS_HELP,
+
   'trading keys orders': `Usage: alva trading keys orders <subcommand>
 
 Subcommands:
@@ -575,6 +601,11 @@ Subcommands:
   get       One order (--order-id)
   cancel    Cancel one order (--key-id, --order-id, --idempotency-key
             required)
+
+preview and place take --leverage <1-3> for a perpetual that opens (isolated
+margin; default 1; at most the key's maxLeverage). Use more than 1 only when
+the user asked for leverage. An order adding to a position names that
+position's leverage; one that closes names none.
 
 preview and place take --account-id <TradingAccount ID> and --order <json>,
 one typed order such as {"okxSpot": {"pair": "OKX_SPOT_BTC_USDT", "side":
@@ -593,7 +624,7 @@ with a different order is refused (IDEMPOTENCY_KEY_REUSED). A cancel takes
 its own key.
 
 An order reads back as {id, keyId, accountId, pair, side (BUY|SELL), effect
-(OPEN|CLOSE), quantity, filledQuantity, filledNotional, status, error,
+(OPEN|CLOSE), leverage, quantity, filledQuantity, filledNotional, status, error,
 createdAt, request}. status is SUBMITTING, OPEN, PARTIALLY_FILLED, FILLED,
 CANCELED, REJECTED, EXPIRED or UNKNOWN, and may take new values: a status
 you do not know is not final. Only request (the order as sent) is spelled
