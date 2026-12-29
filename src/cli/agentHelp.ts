@@ -32,6 +32,21 @@ Commands:
 
 Run 'alva <command> --help' for a command tree.`;
 
+/** One text for set and remove: what a stop change does not promise matters for both. */
+const TRADING_KEY_STOPS_HELP = `Usage:
+  alva trading keys stops set --key-id <id> --account-id <id> --pair <pair> --stop-price <decimal>
+  alva trading keys stops remove --key-id <id> --account-id <id> --pair <pair>
+
+Puts, moves or removes the stop on a position the key holds, and prints the
+position. All flags are required; take --pair from key.positions in describe.
+
+A successful answer is not protection yet: the venue confirms the stop later.
+Run 'alva trading keys describe --key-id <id>' and tell the user the position
+is protected only when its stop.price shows the price; stop.problem says why
+it does not. Make one stop change at a time. After an unclear result (a
+timeout), read the position first and never repeat an older change after a
+newer one: it could move or remove the newer stop.`;
+
 export const AGENT_COMMAND_HELP: Readonly<Record<string, string>> = {
   lake: LAKE_HELP,
   x: `Usage: alva x <status|following|posts> [options]
@@ -566,6 +581,10 @@ command: place, fix the order from describe and place it with a new
 idempotency key; preview, fix the order and preview again (do not place);
 cancel, read the order (orders get) and never place a new order to replace
 it.`,
+
+  'trading keys stops': TRADING_KEY_STOPS_HELP,
+  'trading keys stops set': TRADING_KEY_STOPS_HELP,
+  'trading keys stops remove': TRADING_KEY_STOPS_HELP,
 
   'trading keys orders': `Usage: alva trading keys orders <subcommand>
 

@@ -266,6 +266,11 @@ describe('Slim Alva Agent command profile', () => {
       /--args-stdin is not supported/
     );
     expect(agentHelpFor(['run', '--help'])).not.toContain('--args-stdin');
+    for (const leaf of ['set', 'remove']) {
+      const help = agentHelpFor(['trading', 'keys', 'stops', leaf, '--help']);
+      expect(help).toContain('A successful answer is not protection yet');
+      expect(help).toContain('never repeat an older change');
+    }
   });
 
   it('moves portfolio reads out of trading', () => {
