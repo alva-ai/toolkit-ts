@@ -5980,7 +5980,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED. */
+        /** @description Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call that names a key; a path without a keyId needs none. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED. */
         get: {
             parameters: {
                 query?: {
@@ -6020,7 +6020,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED. */
+        /** @description Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call that names a key; a path without a keyId needs none. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED. */
         get: {
             parameters: {
                 query?: never;
@@ -6052,6 +6052,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/trading-keys/{keyId}/accounts/{accountId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call that names a key; a path without a keyId needs none. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED. */
+        get: {
+            parameters: {
+                query?: {
+                    pair?: string[];
+                    label?: string;
+                };
+                header?: never;
+                path: {
+                    keyId: components["schemas"]["TradingKeyID"];
+                    accountId: components["schemas"]["TradingAccountID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TradingKeyAccountSnapshot"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/trading-keys/{keyId}/accounts/{accountId}/position-stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call that names a key; a path without a keyId needs none. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED. */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description A unique key of this request, the same on every retry: a retry runs again without repeating the effect, and the key is refused for any other request for 1 hour. Send a UUIDv4 as an RFC 9651 string. */
+                    "Idempotency-Key": string;
+                };
+                path: {
+                    keyId: components["schemas"]["TradingKeyID"];
+                    accountId: components["schemas"]["TradingAccountID"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NewPositionStop"];
+                };
+            };
+            responses: {
+                /** @description OK. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TradingKeyPosition"];
+                    };
+                };
+                default: components["responses"]["Problem"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/trading-keys/{keyId}/order-previews": {
         parameters: {
             query?: never;
@@ -6061,7 +6151,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED. */
+        /** @description Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call that names a key; a path without a keyId needs none. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED. */
         post: {
             parameters: {
                 query?: never;
@@ -6102,7 +6192,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED. */
+        /** @description Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call that names a key; a path without a keyId needs none. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED. */
         get: {
             parameters: {
                 query?: {
@@ -6130,7 +6220,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** @description Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED. */
+        /** @description Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call that names a key; a path without a keyId needs none. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED. */
         post: {
             parameters: {
                 query?: never;
@@ -6174,7 +6264,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED. */
+        /** @description Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call that names a key; a path without a keyId needs none. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED. */
         get: {
             parameters: {
                 query?: never;
@@ -6216,10 +6306,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED. */
+        /** @description Requires an execution token; trading:write is granted by the trading key the user signed for this agent with a passkey (alxd-permit), not by the token, and is checked on every call that names a key; a path without a keyId needs none. Sessions and API keys get 403 CREDENTIAL_NOT_ACCEPTED. */
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    releaseSeq?: number;
+                };
                 header: {
                     /** @description A unique key of this request, the same on every retry: a retry runs again without repeating the effect, and the key is refused for any other request for 1 hour. Send a UUIDv4 as an RFC 9651 string. */
                     "Idempotency-Key": string;
@@ -11564,6 +11656,11 @@ export interface components {
             title?: string;
             tradingSymbols?: string[];
         };
+        NewPositionStop: {
+            pair: string;
+            remove?: boolean;
+            stopPrice?: components["schemas"]["Decimal"];
+        };
         NewRelease: {
             automations?: components["schemas"]["AutomationPin"][];
             changelog?: string;
@@ -11592,8 +11689,15 @@ export interface components {
         };
         NewTradingOrder: {
             accountId: components["schemas"]["TradingAccountID"];
-            /** @description Any JSON value: a JSON object, which the request requires: one alxd TypedOrder (alxd.v1.TypedOrder in alva-ai/alxd api/proto/alxd/v1/alxd.proto) in protobuf JSON: exactly one member naming the venue and product (GET /me/trading-keys/{keyId} lists them per account as typedOrderField, such as okxSpot; okx_spot is accepted too), whose value is that venue's order (its fields and values are listed beside it, as the order spells them: baseQty, SIDE_BUY). account and clientOrderId are set by alxd. Requests are read strictly: an unknown member is refused. */
+            label?: string;
+            /** Format: int32 */
+            leverage?: number;
+            limit?: components["schemas"]["TradingLimitOrder"] | null;
+            openShort?: boolean;
+            /** @description Any JSON value: a JSON object; a request carries exactly one of order and limit: one alxd TypedOrder (alxd.v1.TypedOrder in alva-ai/alxd api/proto/alxd/v1/alxd.proto) in protobuf JSON: exactly one member naming the venue and product (GET /me/trading-keys/{keyId} lists them per account as typedOrderField, such as okxSpot; okx_spot is accepted too), whose value is that venue's order (its fields and values are listed beside it, as the order spells them: baseQty, SIDE_BUY). account and clientOrderId are set by alxd. Requests are read strictly: an unknown member is refused. */
             order?: unknown;
+            /** Format: int64 */
+            releaseSeq?: number;
         };
         /** @enum {string} */
         NewVisibility: "PUBLIC" | "PRIVATE";
@@ -13355,6 +13459,8 @@ export interface components {
         TradingAccountID: string;
         /** @enum {string} */
         TradingDirection: "BUY_SELL" | "SELL_ONLY";
+        /** @enum {string} */
+        TradingEnvironment: "PAPER" | "LIVE";
         TradingHolder: {
             automationId: components["schemas"]["AutomationID"] | null;
             ref: string | null;
@@ -13373,8 +13479,11 @@ export interface components {
             expiresAt: components["schemas"]["DateTime"] | null;
             fundedUsd: components["schemas"]["Decimal"] | null;
             holder: components["schemas"]["TradingHolder"];
+            holdings: components["schemas"]["TradingKeyHolding"][];
             id: components["schemas"]["TradingKeyID"];
             kinds: components["schemas"]["TradingInstrumentKind"][];
+            /** Format: int32 */
+            maxLeverage: number;
             positions: components["schemas"]["TradingKeyPosition"][];
             reservedUsd: components["schemas"]["Decimal"] | null;
             revokedAt: components["schemas"]["DateTime"] | null;
@@ -13385,11 +13494,21 @@ export interface components {
         };
         TradingKeyAccount: {
             accountId: components["schemas"]["TradingAccountID"];
+            environment: components["schemas"]["TradingEnvironment"] | null;
             externalAccount: string | null;
             orders: components["schemas"]["TradingOrderSchema"][];
             reason: string | null;
             tradable: boolean;
             venue: string;
+        };
+        TradingKeyAccountSnapshot: {
+            availableUsd: components["schemas"]["Decimal"] | null;
+            cashUsd: components["schemas"]["Decimal"] | null;
+            equityUsd: components["schemas"]["Decimal"] | null;
+            feeRate: components["schemas"]["Decimal"] | null;
+            id: components["schemas"]["TradingAccountID"];
+            orders: components["schemas"]["TradingOrder"][];
+            pairs: components["schemas"]["TradingPairFacts"][];
         };
         TradingKeyDescription: {
             accounts: components["schemas"]["TradingKeyAccount"][];
@@ -13397,6 +13516,11 @@ export interface components {
             id: components["schemas"]["TradingKeyID"];
             key: components["schemas"]["TradingKey"];
             rules: string[];
+        };
+        TradingKeyHolding: {
+            accountId: components["schemas"]["TradingAccountID"];
+            pair: string;
+            quantity: components["schemas"]["Decimal"] | null;
         };
         /** @description The ID of a TradingKey. */
         TradingKeyID: string;
@@ -13407,8 +13531,18 @@ export interface components {
         TradingKeyPosition: {
             accountId: components["schemas"]["TradingAccountID"];
             averagePrice: components["schemas"]["Decimal"] | null;
+            /** Format: int32 */
+            leverage: number;
+            marginUsd: components["schemas"]["Decimal"] | null;
             pair: string;
             quantity: components["schemas"]["Decimal"] | null;
+            stop: components["schemas"]["TradingPositionStop"] | null;
+        };
+        TradingLimitOrder: {
+            pair: string;
+            price: components["schemas"]["Decimal"];
+            quantity: components["schemas"]["Decimal"];
+            side: components["schemas"]["OrderSide"];
         };
         TradingOrder: {
             accountId: components["schemas"]["TradingAccountID"];
@@ -13419,8 +13553,13 @@ export interface components {
             filledQuantity: components["schemas"]["Decimal"] | null;
             id: components["schemas"]["TradingOrderID"];
             keyId: components["schemas"]["TradingKeyID"];
+            label: string | null;
+            /** Format: int32 */
+            leverage: number;
             pair: string;
             quantity: components["schemas"]["Decimal"] | null;
+            /** Format: int64 */
+            releaseSeq: number | null;
             /** @description Any JSON value: a JSON object: one alxd TypedOrder (alxd.v1.TypedOrder in alva-ai/alxd api/proto/alxd/v1/alxd.proto) in protobuf JSON: exactly one member naming the venue and product (GET /me/trading-keys/{keyId} lists them per account as typedOrderField, such as okxSpot; okx_spot is accepted too), whose value is that venue's order (its fields and values are listed beside it, as the order spells them: baseQty, SIDE_BUY). account and clientOrderId are set by alxd. Requests are read strictly: an unknown member is refused. */
             request: unknown;
             side: components["schemas"]["OrderSide"];
@@ -13458,7 +13597,7 @@ export interface components {
             typedOrderField: string;
         };
         /** @enum {string} */
-        TradingOrderStatus: "SUBMITTING" | "OPEN" | "PARTIALLY_FILLED" | "FILLED" | "CANCELED" | "REJECTED" | "EXPIRED" | "UNKNOWN";
+        TradingOrderStatus: "SUBMITTING" | "AWAITING_APPROVAL" | "OPEN" | "PARTIALLY_FILLED" | "FILLED" | "CANCELED" | "REJECTED" | "EXPIRED" | "UNKNOWN";
         TradingPair: {
             base: string;
             description: string | null;
@@ -13470,11 +13609,41 @@ export interface components {
             symbol: string;
             type: string;
         };
+        TradingPairFacts: {
+            buyPrice: components["schemas"]["Decimal"] | null;
+            closable: components["schemas"]["Decimal"] | null;
+            detail: string | null;
+            held: components["schemas"]["Decimal"] | null;
+            lot: components["schemas"]["Decimal"] | null;
+            /** Format: int32 */
+            maxLeverage: number;
+            maxQuantity: components["schemas"]["Decimal"] | null;
+            mid: components["schemas"]["Decimal"] | null;
+            minBuyNotional: components["schemas"]["Decimal"] | null;
+            minQuantity: components["schemas"]["Decimal"] | null;
+            minSellNotional: components["schemas"]["Decimal"] | null;
+            multiplier: components["schemas"]["Decimal"] | null;
+            openShortPrice: components["schemas"]["Decimal"] | null;
+            pair: string;
+            sellPrice: components["schemas"]["Decimal"] | null;
+            unavailable: components["schemas"]["TradingPairUnavailable"] | null;
+        };
         /** @description The ID of a TradingPair. */
         TradingPairID: string;
         TradingPairList: {
             items: components["schemas"]["TradingPair"][];
             nextPageToken: string | null;
+        };
+        /** @enum {string} */
+        TradingPairUnavailable: "NOT_TRADABLE" | "NOT_ALLOWED" | "MARKET_CLOSED" | "NO_PRICE";
+        TradingPositionStop: {
+            confirmedAt: components["schemas"]["DateTime"] | null;
+            orderId: components["schemas"]["TradingOrderID"] | null;
+            pending: boolean;
+            price: components["schemas"]["Decimal"] | null;
+            problem: string | null;
+            quantity: components["schemas"]["Decimal"] | null;
+            wantedPrice: components["schemas"]["Decimal"] | null;
         };
         /** @enum {string} */
         TradingSession: "REGULAR" | "PRE_MARKET" | "AFTER_HOURS" | "EXTENDED_HOURS" | "CLOSED" | "CONTINUOUS";

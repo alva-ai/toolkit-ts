@@ -646,10 +646,10 @@ export const EMBEDDED_COMMAND_DEFINITIONS: readonly EmbeddedCommandDefinition[] 
       values: ['key-id', 'account-id'],
     }),
     route('trading keys orders preview', 'trading keys orders preview', {
-      values: ['key-id', 'account-id', 'order'],
+      values: ['key-id', 'account-id', 'order', 'leverage'],
     }),
     route('trading keys orders place', 'trading keys orders place', {
-      values: ['key-id', 'account-id', 'order', 'idempotency-key'],
+      values: ['key-id', 'account-id', 'order', 'leverage', 'idempotency-key'],
     }),
     route('trading keys orders list', 'trading keys orders list', {
       values: ['key-id', 'account-id', 'limit'],
@@ -659,5 +659,11 @@ export const EMBEDDED_COMMAND_DEFINITIONS: readonly EmbeddedCommandDefinition[] 
     }),
     route('trading keys orders cancel', 'trading keys orders cancel', {
       values: ['key-id', 'account-id', 'order-id', 'idempotency-key'],
+    }),
+    route('trading keys stops set', 'trading keys stops set', {
+      values: ['key-id', 'account-id', 'pair', 'stop-price'],
+    }),
+    route('trading keys stops remove', 'trading keys stops remove', {
+      values: ['key-id', 'account-id', 'pair'],
     }),
   ];

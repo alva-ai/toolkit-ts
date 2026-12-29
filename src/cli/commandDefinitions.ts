@@ -694,10 +694,17 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
   command('trading keys describe', { values: ['key-id', 'account-id'] }),
   command('trading keys orders'),
   command('trading keys orders preview', {
-    values: ['key-id', 'account-id', 'order', 'order-file'],
+    values: ['key-id', 'account-id', 'order', 'order-file', 'leverage'],
   }),
   command('trading keys orders place', {
-    values: ['key-id', 'account-id', 'order', 'order-file', 'idempotency-key'],
+    values: [
+      'key-id',
+      'account-id',
+      'order',
+      'order-file',
+      'leverage',
+      'idempotency-key',
+    ],
   }),
   command('trading keys orders list', {
     values: ['key-id', 'account-id', 'limit'],
@@ -707,6 +714,13 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
   }),
   command('trading keys orders cancel', {
     values: ['key-id', 'account-id', 'order-id', 'idempotency-key'],
+  }),
+  command('trading keys stops'),
+  command('trading keys stops set', {
+    values: ['key-id', 'account-id', 'pair', 'stop-price'],
+  }),
+  command('trading keys stops remove', {
+    values: ['key-id', 'account-id', 'pair'],
   }),
 
   command('broker', { passthrough: true }),

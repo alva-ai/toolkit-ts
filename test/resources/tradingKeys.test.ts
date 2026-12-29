@@ -203,7 +203,14 @@ type Reason = (typeof REFUSALS)[number][0];
 
 type Keys = ReturnType<typeof client>['trading']['keys'];
 const CALLS: Record<
-  'list' | 'describe' | 'preview' | 'place' | 'orders' | 'order' | 'cancel',
+  | 'list'
+  | 'describe'
+  | 'preview'
+  | 'place'
+  | 'orders'
+  | 'order'
+  | 'cancel'
+  | 'stop',
   { route: string; run: (keys: Keys) => Promise<unknown> }
 > = {
   list: { route: 'GET /me/trading-keys', run: (k) => k.list() },
@@ -230,6 +237,11 @@ const CALLS: Record<
   cancel: {
     route: `POST /me/trading-keys/${KEY}/orders/${TRADING_ORDER}/cancel`,
     run: (k) => k.cancelOrder(KEY, TRADING_ORDER, { idempotencyKey: 'c-1' }),
+  },
+  stop: {
+    route: `POST /me/trading-keys/${KEY}/accounts/${TRADING_ACCOUNT}/position-stop`,
+    run: (k) =>
+      k.setPositionStop(KEY, TRADING_ACCOUNT, { pair: 'P', stopPrice: '1' }),
   },
 };
 type Call = keyof typeof CALLS;
@@ -286,6 +298,12 @@ describe('trading-key refusals say what to do for the call that failed', () => {
     );
     expect((await refused('place', 'IDEMPOTENCY_KEY_REUSED')).message).toMatch(
       /already used for a different order.*retry that same order unchanged.*new idempotency key/
+    );
+  });
+
+  it('stop: a refused stop says the position keeps the one it had', async () => {
+    expect((await refused('stop', 'ORDER_REFUSED')).message).toMatch(
+      /^alxd refused the stop: .*stop is unchanged\. Read the position/
     );
   });
 

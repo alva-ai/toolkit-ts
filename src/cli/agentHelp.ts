@@ -538,6 +538,7 @@ Subcommands:
              manages (key.holdings, once alxd serves them), each account's
              order fields and values (orders[].fields), and rules
   orders     preview|place|list|get|cancel
+  stops      set|remove: the stop on a position the key holds
 
 Workflow: list -> describe -> orders preview -> orders place -> orders get.
 Run describe (it may pick the key) and save its key.id as keyId, together
@@ -576,6 +577,11 @@ Subcommands:
   cancel    Cancel one order (--key-id, --order-id, --idempotency-key
             required)
 
+preview and place take --leverage <1-3> for a perpetual that opens (isolated
+margin; default 1; at most the key's maxLeverage). Use more than 1 only when
+the user asked for leverage. An order adding to a position names that
+position's leverage; one that closes names none.
+
 preview and place take --account-id <TradingAccount ID> and --order <json>,
 one typed order such as {"okxSpot": {"pair": "OKX_SPOT_BTC_USDT", "side":
 "SIDE_BUY", "type": "ORDER_TYPE_LIMIT", "baseQty": "0.001", "price":
@@ -593,7 +599,7 @@ with a different order is refused (IDEMPOTENCY_KEY_REUSED). A cancel takes
 its own key.
 
 An order reads back as {id, keyId, accountId, pair, side (BUY|SELL), effect
-(OPEN|CLOSE), quantity, filledQuantity, filledNotional, status, error,
+(OPEN|CLOSE), leverage, quantity, filledQuantity, filledNotional, status, error,
 createdAt, request}. status is SUBMITTING, OPEN, PARTIALLY_FILLED, FILLED,
 CANCELED, REJECTED, EXPIRED or UNKNOWN, and may take new values: a status
 you do not know is not final. Only request (the order as sent) is spelled
