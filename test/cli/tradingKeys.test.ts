@@ -156,6 +156,47 @@ describe('alva trading keys', () => {
   );
 
   it.each(dispatchers)(
+    '%s: --open-short goes with the order, and is left out otherwise',
+    async (_, dispatch) => {
+      const f = fake({
+        [`POST /me/trading-keys/${KEY}/order-previews`]: () => preview(),
+        [`POST /me/trading-keys/${KEY}/orders`]: () => tradingOrder(),
+      });
+      const run = (leaf: string, ...more: string[]) =>
+        dispatch(client(), [
+          'trading',
+          'keys',
+          'orders',
+          leaf,
+          '--key-id',
+          KEY,
+          '--account-id',
+          TRADING_ACCOUNT,
+          '--order',
+          ORDER,
+          ...more,
+        ]);
+
+      await run('preview', '--open-short');
+      await run(
+        'place',
+        '--open-short',
+        '--leverage',
+        '2',
+        '--idempotency-key',
+        'k-1'
+      );
+      await run('preview');
+      const body = { accountId: TRADING_ACCOUNT, order: OKX_SPOT_ORDER };
+      expect(f.calls.map((c) => c.body)).toEqual([
+        { ...body, openShort: true },
+        { ...body, openShort: true, leverage: 2 },
+        body,
+      ]);
+    }
+  );
+
+  it.each(dispatchers)(
     '%s: sets and removes the stop of a position on a named key',
     async (_, dispatch) => {
       const position = { pair: 'HYPERLIQUID_PERP_BTC_USDC', stop: null };

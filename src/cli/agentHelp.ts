@@ -607,6 +607,11 @@ margin; default 1; at most the key's maxLeverage). Use more than 1 only when
 the user asked for leverage. An order adding to a position names that
 position's leverage; one that closes names none.
 
+preview and place take --open-short for a limit sale that opens a short
+position or adds to one; without it a sale only closes what the key holds. Use
+it only when the user asked to go short and describe's rules say the key may
+open one. A buy closes a short, without this flag.
+
 preview and place take --account-id <TradingAccount ID> and --order <json>,
 one typed order such as {"okxSpot": {"pair": "OKX_SPOT_BTC_USDT", "side":
 "SIDE_BUY", "type": "ORDER_TYPE_LIMIT", "baseQty": "0.001", "price":

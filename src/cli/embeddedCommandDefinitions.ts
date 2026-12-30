@@ -647,9 +647,11 @@ export const EMBEDDED_COMMAND_DEFINITIONS: readonly EmbeddedCommandDefinition[] 
     }),
     route('trading keys orders preview', 'trading keys orders preview', {
       values: ['key-id', 'account-id', 'order', 'leverage'],
+      booleans: ['open-short'],
     }),
     route('trading keys orders place', 'trading keys orders place', {
       values: ['key-id', 'account-id', 'order', 'leverage', 'idempotency-key'],
+      booleans: ['open-short'],
     }),
     route('trading keys orders list', 'trading keys orders list', {
       values: ['key-id', 'account-id', 'limit'],

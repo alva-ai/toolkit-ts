@@ -1841,6 +1841,12 @@ Trading keys (hosted trading in alxd):
                             than 1 only when the user asked for leverage. An
                             order adding to a position names the position's
                             own leverage; one that closes names none
+  --open-short              preview, place: this limit sale opens a short
+                            position or adds to one. Without it a sale only
+                            closes what the key holds. Use it only when the
+                            user asked to go short and describe's rules say
+                            the key may open one. A buy closes a short,
+                            without this flag
   --pair <pair>             stops: the pair, as key.positions names it
   --stop-price <decimal>    stops set: the trigger price. The venue confirms
                             a stop change later, and the old stop may rest
@@ -3727,6 +3733,8 @@ async function dispatchTradingKeys(
     order: tradingOrderFlag(flags, command, deps),
     // Left out: 1x, as alxd reads it.
     leverage: optionalBoundedIntegerFlag(flags, 'leverage', command, 1, 3),
+    // Left out: a sale only closes what the key holds.
+    openShort: flags['open-short'] === 'true' ? true : undefined,
   });
   const idempotencyKey = (): string => {
     const key = requireIdFlag(flags, 'idempotency-key', command);
