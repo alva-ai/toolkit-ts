@@ -695,6 +695,7 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
   command('trading keys orders'),
   command('trading keys orders preview', {
     values: ['key-id', 'account-id', 'order', 'order-file', 'leverage'],
+    booleans: ['open-short'],
   }),
   command('trading keys orders place', {
     values: [
@@ -705,6 +706,7 @@ export const COMMAND_DEFINITIONS: readonly CommandDefinition[] = [
       'leverage',
       'idempotency-key',
     ],
+    booleans: ['open-short'],
   }),
   command('trading keys orders list', {
     values: ['key-id', 'account-id', 'limit'],

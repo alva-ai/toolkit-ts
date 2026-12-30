@@ -9,6 +9,9 @@ Releases before 1.0.0 are listed under the repository's tags.
 - `alva trading keys orders preview|place --leverage <1-3>`
   (`TradingOrderRequest.leverage`): the leverage a perpetual opens at, on
   isolated margin. Left out, it is 1.
+- `alva trading keys orders preview|place --open-short`
+  (`TradingOrderRequest.openShort`): the sale opens a short position or adds
+  to one. Without it a sale only closes.
 - `alva trading keys stops set|remove`
   (`client.trading.keys.setPositionStop()`): the stop on a position a key
   holds.
